@@ -125,7 +125,7 @@ function arrange(b,t){
     // Include rank separation in the stride to keep the support foot planted.
     // A charge is a long bound, not a walk played at six times speed.
     // Backward steps when shooting on retreat run the gait in reverse.
-    const stride=u.charge!=null?2.36:u.type===4?1.26:1.55
+    const stride=u.charge!=null?2.36:u.passUntil>time?2.04:u.type===4?1.26:1.55
     if(p.placed&&(u.moving||shuffle)){
       const d=(u.x+p.dx-p.x)*p.facing
       p.gait=(p.gait+d/stride+1)%1
@@ -397,7 +397,7 @@ function fighter({draw,b,t,selected},u,p){
   const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
   const hipX=shift-.045*damage
   const lunge=hit*(guard?.148:heavy?.193:ranger?.012:.133)*(special?1.22:1)
-  const torso=.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)-damage*.179-.046*parry+(miner?.079:0)
+  const torso=(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)-damage*.179-.046*parry+(miner?.079:0)
   const lean=hipX+torso
   const bob=-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
   const shoulder=1.575+bob,hips=.978+bob*.63,headX=.051+lean-.066*damage,headY=1.982+bob-.042*damage-.068*stagger
@@ -412,7 +412,7 @@ function fighter({draw,b,t,selected},u,p){
   if(chosen){
     for(let i=0;i<16;i++){
       const angle=i*tau/16
-      part(5,i%2?0xffe798:brass,.775*Math.sin(angle),.066,.775*Math.cos(angle),.31,.048,.095,0,angle)
+      part(5,blade&&b.passReady>b.time&&i/16<(b.passReady-b.time)/6?0x58402c:i%2?0xffe798:brass,.775*Math.sin(angle),.066,.775*Math.cos(angle),.31,.048,.095,0,angle)
     }
 
   }

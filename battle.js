@@ -50,7 +50,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
  initTerrain(b)
- b.skillReady=0;b.guardUntil=0;b.guardReady=0;b.parries=0
+ b.passReady=0;b.skillReady=0;b.guardUntil=0;b.guardReady=0;b.parries=0
  b.command=order=>{
   if(order===1&&b.order!==1&&b.time>=b.guardReady&&!b.result){
    b.guardUntil=b.time+.9;b.guardReady=b.time+6
@@ -65,7 +65,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  let rally=false,serial=0,wave=0,rank=0
  b.flankSize=()=>wave%2===1?swordReserve(b):0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
-  state:{veins:b.veins,ally:b.ally?{...b.ally}:null,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
+  state:{veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
   marked:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
@@ -73,7 +73,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(data.version!==2||stage!==data.stage||saved.units.length>44||saved.bases.length!==2||!Number.isFinite(saved.time))throw Error('Invalid battle')
   seed=data.seed;rally=data.rally;serial=data.serial;wave=data.wave;rank=data.rank
   for(const field of ['round','breaches','time','units','order','gold','queue','losses','kills','earned','mana','wave','bases'])b[field]=saved[field]
-  for(const key of ["veins","guardUntil","guardReady","parries","control","captured","nextStone","locked","siegeHit","aimed","siegeX","line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
+  for(const key of ["veins","passReady","guardUntil","guardReady","parries","control","captured","nextStone","locked","siegeHit","aimed","siegeX","line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
   if(b.terrain&&saved.terrain)Object.assign(b.terrain,saved.terrain)
   if(!saved.nextStone)b.nextStone=Math.max(140,20*(1+Math.floor(b.time/20)))
   b.shots=(saved.shots||[]).map(a=>({...a,to:a.to<0?b.bases[-1-a.to]:b.units[a.to]})).filter(a=>a.to)
@@ -120,6 +120,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // Commands store indices only in the replay. A live mark follows the
  // same soldier when other units leave the field.
  b.lead=(action,arg)=>{
+  if(b.result)return
   const unit=b.units[arg]
   if(action==='select'){
    b.selected=unit?.side===1&&unit.type?unit:null
@@ -128,7 +129,14 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   }else if(b.selected&&action==='mark'&&unit?.side===-1&&unit.hp>0){
    b.marked=unit;b.selected.goal=null
   }else if(b.selected&&action==='move'){
-   b.marked=null;b.selected.goal=arg
+   if(!Number.isFinite(arg))return
+   const u=b.selected
+   b.marked=null;u.goal=Math.max(-20,Math.min(20,arg))
+   const dir=Math.sign(u.goal-u.x)
+   if(u.type===1&&b.time>=b.passReady&&u.charge==null&&b.units.some(v=>
+    v.side<0&&v.hp>0&&(v.x-u.x)*dir>0&&Math.abs(v.x-u.x)<=2.8&&(u.goal-v.x)*dir>=.3)){
+    u.passUntil=b.time+.6;u.passDir=dir;u.passed=false;b.passReady=b.time+6
+   }
   }
  }
  b.cast=()=>{if(!b.result&&stage>=6&&!b.banned(2)&&b.mana>=18){b.mana=0;b.units.forEach(u=>{if(u.side===-1)u.hp-=u.type===3?24:48});return true}return false}
@@ -259,7 +267,22 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   target=b.marked;d=Math.abs(target.x-u.x)
   if(d>u.range){move(target.x);continue}
  }
- if(manual&&u.goal!=null&&Math.abs(u.x-u.goal)>.15){move(u.goal);continue}
+ if(manual&&u.goal!=null&&Math.abs(u.x-u.goal)>.15){
+  if(u.passUntil>b.time&&Math.sign(u.goal-u.x)===u.passDir){
+   cancel(u)
+   const start=u.x
+   u.x+=u.passDir*Math.min(Math.abs(u.goal-u.x),7.2*dt)
+   u.moving=true;u.walk+=dt*16
+   for(const v of b.units){
+    if(u.passed||v.side>0||v.hp<=0||v.boss||v.type===4)continue
+    if((v.x-start)*u.passDir>=0&&(v.x-u.x)*u.passDir<=0){
+     cancel(v);v.cd=Math.max(v.cd,.8);u.passed=true
+     b.events.push(['flanked',v.x,v.z,v.side,v])
+    }
+   }
+  }else move(u.goal)
+  continue
+ }
  if(manual)u.goal=null
  if(!manual&&s===1&&b.order===0&&u.x>-19)move(-19.1)
  else if(d<=u.range)attack(b,u,target)

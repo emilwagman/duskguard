@@ -243,6 +243,16 @@ function arrow(x,y,z,dx,dy,javelin=false){
 }
 // Use the projectile's actual launch height and trajectory. Project the
 // dots onto a plane in front of the ranks so helmets can't hide the aim.
+function destination({selected:u,aim,result}){
+ if(!u||u.goal==null||aim||result||u.charge!=null)return
+ const x=u.goal,z=1.84,dir=Math.sign(x-u.x)
+ if(Math.abs(x-u.x)<.55)return
+ for(const sign of [-1,1]){
+  const angle=-sign*dir*.51
+  draw(5,0x38211a,x,.35+sign*.122,z,.66,.2,.08,angle)
+  draw(5,0xffdc83,x,.37+sign*.122,z+.06,.56,.106,.08,angle)
+ }
+}
 function aimGuide({selected,aim,result}){
  if(!selected||!aim||result)return
  const target=aim.target?.hp>0?aim.target:null
@@ -451,6 +461,7 @@ export function render(b,t,dt){
  actors(ctx)
  if(!b.pageant)siege(b,still?0:t)
  overlays(b,t)
+ destination(b)
  aimGuide(b)
  if(!still){casualties(b,dt);strikes(b)}
  projectiles(b,dt)

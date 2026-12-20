@@ -212,7 +212,7 @@ function guide(back,section=0){
  let html='<section class="fieldbook"><div class="book-head"><small>Field guide</small><button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
   html+='<p>Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
-  const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Cuts through spears. Cleave hits up to three enemies.','Punishes swords. Snipe reaches a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
+  const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes.','Punishes swords. Snipe reaches a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
  buttons(html+'</section>',{back,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
@@ -563,7 +563,7 @@ canvas.onpointerup=e=>{
   }
  }else if(unit){
   lead('select',b.units.indexOf(unit));begin()
-  banner('Drag '+skills[unit.type]+' to a foe and lift · Tap for quick strike',2.4)
+  banner(unit.type===1?'Tap past a nearby foe to flank · Drag Cleave to lunge':'Drag '+skills[unit.type]+' to a foe and lift · Tap for quick strike',2.4)
  }else if(b.selected)lead('move',x)
  hud()
 }
@@ -671,6 +671,10 @@ function frame(now){
   if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+' · Hit',.85)
   if(!calm)impactPause=.05
   vibrate(19);continue
+ }
+ if(name==='flanked'){
+  if(!b.warning)banner('Flanked · Guard staggered',1)
+  sound('block');vibrate(14);burst('block',x,z,value,victim);continue
  }
  if(name==='windup'){sound('rally');continue}
  if(name==='repel'){banner('Parried · Aldren is staggered · Attack',2);sound('upgrade');continue}
