@@ -802,6 +802,11 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
 #first-light h1{font:700 clamp(20px,7dvh,42px) Cinzel,Georgia,serif;letter-spacing:.11em;margin:0}
 #first-light p{position:absolute;bottom:max(5dvh,env(safe-area-inset-bottom));width:94%;margin:0 3%;font:600 clamp(15px,3.8dvh,22px)/1.35 Georgia,serif;text-align:center;color:#fff4d5}
 #first-light button{background:#121927b8;border:1px solid #ffc67694;color:#ffdfaa;padding:7px 17px;border-radius:4px;min-height:40px}
+#first-light button{flex:none;white-space:nowrap;touch-action:manipulation}
+@media (orientation:portrait){
+ #first-light h1{font-size:clamp(20px,7vw,34px);letter-spacing:.065em;white-space:nowrap}
+ #first-light p{font-size:clamp(15px,4.7vw,21px);text-wrap:balance}
+}
 </style></head>
 <body>
 <div id="error">Lighting the beacons…</div>
