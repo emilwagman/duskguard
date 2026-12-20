@@ -4,9 +4,9 @@ import * as T from './three.js'
 // perspective into its vertices so no distant geometry needs a shadow pass.
 const regions=[
  // zenith, horizon, high crags, pasture, thicket, river, sunlight
- [0x5591bc,0xffebc3,0x687e94,0x98b256,0x133f37,0x64a6ac,0xffedb5],
- [0x526fa1,0xffe0c8,0x798eac,0xb6ccd9,0x23475b,0x699aba,0xfff1de],
- [0x397fae,0xffe3b2,0x748598,0xc1aa53,0x394e31,0x389da9,0xffe9aa],
+ [0x5591bc,0xffebc3,0x425f82,0x8eae4b,0x0d4042,0x64a6ac,0xffedb5],
+ [0x526fa1,0xffe0c8,0x4b709c,0xb6ccd9,0x23475b,0x699aba,0xfff1de],
+ [0x397fae,0xffe3b2,0x426987,0xc1aa53,0x394e31,0x389da9,0xffe9aa],
  [0x434e68,0xffc48e,0x5c5770,0xa87950,0x483939,0x7d848b,0xffc782],
  [0x3f4a78,0xffb395,0x58537a,0x836254,0x38354b,0x887d96,0xffce98]
 ]
@@ -93,7 +93,7 @@ export function valley(scene){
      const w=sat((8-abs(u))*.32)
      return rise+(saddle-8.5*(v-.5)**2-rise)*w
     }
-    return .45+v*2.55+sin(v*Math.PI)*(.58+.67*sin(a)+.17*cos(2*a))+.29*v*cos(a*2)
+    return .45+v*2.75+sin(v*Math.PI)*(.63+.55*sin(a)+.14*cos(2*a))+.29*v*cos(a*2)
    }
    function point(x,v,h=hill(x,v)){
     const d=distance+span*v
@@ -162,8 +162,8 @@ export function valley(scene){
       const snow=sat((h-[6.47,5.2,6.6,6.55,6.16][level-1]+.28*sin(x*2.1)+.21*cos(x*4.3+v))*3)
       const ice=snowBlue.clone().lerp(snowLight,face)
       const mist=sat((5.54-h)*.35)
-      q.tint=rock.clone().multiplyScalar(.54+.54*face).lerp(gold,.11*face)
-       .lerp(ice,snow).lerp(glow,.22+.38*mist).lerp(haze,.07+.22*mist)
+      q.tint=rock.clone().multiplyScalar(.43+.7*face).lerp(gold,.11*face)
+       .lerp(ice,snow).lerp(glow,.12+.38*mist).lerp(haze,.04+.22*mist)
      }else if(layer===1){
       const gap=h-waterline(v)
       const sunlit=.5+.5*cos(.48*x+phase+v*4.2)
@@ -177,9 +177,9 @@ export function valley(scene){
       const sunlit=.5+.5*sin(x*.32+phase+4*v+sin(x*.48))
       const field=.5+.5*sin(x*.85+3*sin(v*1.9+phase)+.46*cos(x*.97))
       const warmth=.5+.5*cos(.47*x+v*5)
-      q.tint=grass.clone().lerp(pine,.05+.34*v*(1-sunlit)+.1*field)
+      q.tint=grass.clone().lerp(pine,.03+.49*v*(1-sunlit)+.13*field)
        .lerp(shade,.12*(1-sunlit)).lerp(gold,.19*sunlit+.07*warmth)
-       .lerp(haze,.36-.25*v)
+       .lerp(haze,.34-.25*v)
      }
      row.push(q)
      if(!i||!j)continue
@@ -189,33 +189,148 @@ export function valley(scene){
     }
     line.splice(0,line.length,...row)
    }
+   if(layer===2){
+    // Offset the field strips along the slope. A separate local pattern
+    // keeps distant silhouettes stable when a field changes shape.
+    const frost=level===2
+    const crop=grass.clone().lerp(gold,frost?.19:.38).lerp(glow,.14)
+    const hedge=pine.clone().lerp(grass,.36).lerp(glow,.29)
+    const trail=gold.clone().lerp(haze,.27).lerp(shade,.21)
+    function terrainPoint(x,v,col){
+     const p=point(x,v,hill(x,v)+.048)
+     p.tint=col
+     return p
+    }
+    function strip(xa,xb,n,position,color){
+     let a,b
+     for(let k=0;k<=n;k++){
+      const t=k/n,x=xa+(xb-xa)*t
+      const [left,right]=position(x,t)
+      const c=terrainPoint(x,left,color),d=terrainPoint(x,right,color)
+      if(k){painted(a,c,d);painted(a,d,b)}
+      a=c;b=d
+     }
+    }
+    for(let i=-5;i<=5;i++){
+     const x0=i*5.84+sin(stage*.78+i*17)
+     const depth=.49+.12*sin(2*i+phase)
+     const boundary=(x,t)=>depth+.022*sin(x*.93+phase)+.066*t
+     // Thin field boundaries follow the ground and taper at each end.
+     const band=(x,t)=>.10+.035*cos(x*.61+phase)
+     if(!frost&&i%3!==0){
+      strip(x0,x0+4.9,22,(x,t)=>[boundary(x,t),boundary(x,t)+band(x,t)],crop)
+      for(let j=1;j<=3;j++)strip(x0,x0+4.9,22,(x,t)=>{
+       const v=boundary(x,t)+band(x,t)*j/4
+       return [v,v+.008]
+      },crop.clone().lerp(hedge,.23))
+     }
+     strip(x0,x0+4.9,22,(x,t)=>{
+      const v=boundary(x,t)
+      return [v-.019*sin(t*Math.PI),v]
+     },hedge.clone().lerp(grass,frost?.72:.36))
+    }
+    // A cart track wanders up the valley towards the settlement.
+    let a,b
+    for(let j=0;j<=56;j++){
+     const v=.12+.76*j/56
+     const x=site+(.74*sin(v*13+stage)+.46*cos(v*8))*(1.9-v)
+     const w=.265-.2*v
+     const color=trail.clone().lerp(grass,sat((.44-v)*2.8))
+     const c=terrainPoint(x-w,v,color),d=terrainPoint(x+w,v,color)
+     if(j){painted(a,c,d);painted(a,d,b)}
+     a=c;b=d
+    }
+   }
+   if(layer===1&&!bridge){
+    // Houses share walls, pitched roofs and deep eaves. Sink their footings
+    // into the hill so the cluster follows its actual elevation.
+    function cottage(x,v,w,h){
+     const y=hill(x,v)-.025
+     if(y<waterline(v)+.08)return
+     const p=point(x,v,y)
+     const corner=(a,b,c)=>new T.Vector3(p.x+w*a,p.y+h*b,p.z+w*c)
+     const roof=level===2?snowLight:C(level===1?0x985434:level===3?0xa35f3a:0x493b47)
+     const lime=C(0xdfc692),wood=C(0x463436)
+     function wall(a,b,c,d,paint){
+      tri(a,b,c,paint,.29);tri(a,c,d,paint,.29)
+     }
+     wall(corner(-.5,-1,.3),corner(.5,-1,.3),corner(.5,1,.3),corner(-.5,1,.3),lime)
+     for(const s of [-1,1]){
+      const a=corner(s*.5,-1,-.3),b=corner(s*.5,-1,.3)
+      const c=corner(s*.5,1,.3),d=corner(s*.5,1,-.3)
+      wall(a,b,c,d,lime)
+      tri(c,d,corner(s*.5,1.74,0),lime,.29)
+      wall(corner(-.58,.9,.39*s),corner(.58,.9,.39*s),corner(.58,1.75,0),corner(-.58,1.75,0),roof)
+      const q=.245*s
+      wall(corner(q-.068,.42,.31),corner(q+.068,.42,.31),corner(q+.068,.8,.31),corner(q-.068,.8,.31),wood)
+     }
+     wall(corner(-.08,0,.32),corner(.08,0,.32),corner(.08,.72,.32),corner(-.08,.72,.32),wood)
+     wall(corner(.21,1.25,.12),corner(.31,1.25,.12),corner(.31,2,.12),corner(.21,2,.12),wood)
+    }
+    const inland=level!==3
+    for(const dir of [-1,1])for(let i=0;i<4;i++){
+     const x=site+dir*(1.15+.51*i+.11*sin(stage+i))
+     cottage(x,.42-.028*(i%3),.38+.12*cos(3*i+phase),.22+.09*sin(i+phase))
+    }
+    if(inland){
+     let a,b
+     for(let j=0;j<=48;j++){
+      const v=.12+j/144
+      const x=site+1.9*sin((v-.45)*21)*(1.3-2*v)
+      const c=point(x-.089,v,hill(x-.089,v)+.085)
+      const d=point(x+.089,v,hill(x+.089,v)+.085)
+      const chalk=haze.clone().lerp(grass,.42)
+      if(j&&hill(x,v)>waterline(v)){tri(a,c,d,chalk,.34);tri(a,d,b,chalk,.34)}
+      a=c;b=d
+     }
+    }
+   }
    // Uneven groves gather along the high banks. Keep the near slope open.
    if(layer)for(let k=0;k<24;k++){
     const cx=rand()*65-32.5,cv=.46+rand()*.46
     for(let l=0;l<11;l++){
      const x=cx+(rand()-.5)*3.9,v=cv+rand()*.08,h=hill(x,v)
-     if(layer===1&&(h<waterline(v)+.15||abs(x-site)<2.15)||layer===2&&v<.73)continue
-     const p=point(x,v,h-.08),size=(.34+rand()*.69)*(layer===1?.59:.88)
+     if(layer===1&&(h<waterline(v)+.15||abs(x-site)<2.15)||layer===2&&v<.77)continue
+     const p=point(x,v,h-.08),size=(.34+rand()*.69)*(layer===1?.61:.82)
      const fir=level===2||level===4||k%3===0
      const tint=pine.clone().lerp(grass,rand()*.32)
-     const f=layer===1?.32:.16
+     const f=layer===1?.32:.21
      const offset=(x,y,z)=>p.clone().add(new T.Vector3(x*size,y*size,z*size))
      // Trunk, skirt and second whorl on firs. Oaks have a broader lit crown.
      const trunk=tint.clone().multiplyScalar(.53)
      tri(offset(-.055,0,0),offset(.055,0,0),offset(0,.84,0),trunk,f)
-     const tip=offset(.06,fir?1.56:1.13,0)
+     if(!fir){
+      // Three overlapping leaf masses give each oak a low, uneven spread.
+      // Keep trunks and shaded lower branches visible on the sky side.
+      const lightLeaf=level===1?C(0xadba53):level===3?C(0xc29d46):C(0xba6b36)
+      const leaves=tint.clone().lerp(lightLeaf,.12+.17*(1+sin(x*14)))
+      const crown=(cx,cy,r)=>{
+       const base=offset(cx,cy-.55*r,0),tip=offset(cx+.07*r,cy+.88*r,0)
+       const ring=[]
+       for(let j=0;j<6;j++){
+        const a=x+j*Math.PI/3
+        ring.push(offset(cx+.93*r*cos(a),cy+.13*r*sin(5*a),.66*r*sin(a)))
+       }
+       for(let j=0;j<6;j++){
+        const a=ring[j],b=ring[(j+1)%6]
+        tri(b,a,tip,leaves,f)
+        tri(a,b,base,tint,f)
+       }
+      }
+      crown(-.24,.63,.46)
+      crown(.27,.65+.12*sin(x*5),.44)
+      crown(.04,.91+.08*sin(x*9),.55)
+      continue
+     }
+     const tip=offset(.06,1.56,0)
      const ring=(y,r)=>Array.from({length:7},(_,i)=>{
       const a=i*2*Math.PI/7+x
       return offset(cos(a)*r,y+.038*sin(4*a),sin(a)*r)
      })
-     const skirt=ring(.32,fir?.35:.38),top=ring(fir?.75:.82,fir?.28:.48)
+     const skirt=ring(.32,.35),top=ring(.75,.28)
      for(let q=0;q<7;q++){
       const n=(q+1)%7
-      if(fir)tri(skirt[n],skirt[q],offset(0,1.22,0),tint,f)
-      else{
-       tri(skirt[n],skirt[q],top[q],tint,f)
-       tri(skirt[n],top[q],top[n],tint,f)
-      }
+      tri(skirt[n],skirt[q],offset(0,1.22,0),tint,f)
       tri(top[n],top[q],tip,tint.clone().lerp(grass,.23),f)
       tri(skirt[q],skirt[n],offset(0,.21,0),trunk,f)
      }
