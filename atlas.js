@@ -1,6 +1,17 @@
 import {oaths,feat} from './orders.js'
 // The same journey runs west to east on wide displays and south to north on phones.
 const provinces = ['The West March','Northern Passes','Southern Coast','The Borderlands','The Capital']
+// Benefits start at the named stage. Forge points and Night Watch are
+// awarded after victory, so their wording is deliberately different.
+const recruits={2:'Archers',4:'Spearmen',6:'Volley',8:'Knights'}
+function reward(n,cleared){
+  if(n<=cleared)return ''
+  if(recruits[n])return (n===cleared+1?'New · ':'Unlocks here · ')+recruits[n]
+  if(n===3)return 'Win · Forge +1 & Night Watch'
+  if(n%3===0)return 'Win · Forge +1'
+  if(recruits[n+1])return 'Next · '+recruits[n+1]
+  return ''
+}
 const style=`
 #atlas .atlas-shell .oath[hidden]{display:none}
 #atlas .atlas-shell .oath{width:100%;margin:7px 0 0;padding:5px;font:700 13px Georgia,serif;min-height:36px;border-radius:1px;color:#ffe0a4;white-space:normal}
@@ -120,6 +131,51 @@ const style=`
   #atlas .panorama::after{display:none}
 }
 @media(max-width:370px){#atlas .smith{gap:4px;padding:7px}#atlas .dispatch{min-width:0}#atlas .counter{letter-spacing:.03em}}
+#atlas .atlas-shell .ledger{display:flex;align-items:center;gap:14px;margin:0 12px;color:#ffe1a0;font:700 15px Georgia,serif;font-variant-numeric:tabular-nums}
+#atlas .ledger span{display:flex;align-items:center;gap:5px}
+#atlas .ledger svg{width:23px;height:27px}
+#atlas .ledger b{color:#ffd27a;font-size:19px}
+#atlas .marker .seal{position:absolute;left:calc(50% + var(--pin)*.5 - 8px);top:calc(50% - var(--pin)*.5 - 4px);width:16px;height:19px;filter:drop-shadow(0 1px 1px #2008);z-index:1}
+#atlas .atlas-shell .marker[data-state=open] span{
+  background:radial-gradient(ellipse at 38% 18%,#bc5740,#862b36 60%,#42131d);
+  box-shadow:inset 0 0 0 1.5px #ffda84,0 1px 3px #311712,0 0 0 4px #ffdf97a8
+}
+#atlas .marker[data-state=open]::after{content:'';position:absolute;pointer-events:none;width:calc(var(--pin) + 10px);height:calc(var(--pin) + 10px);border:1.5px solid #83222a;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+  #atlas .marker[data-state=open]::after{animation:map-ripple 2.4s ease-out infinite}
+  @keyframes map-ripple{0%,12%{opacity:.9;transform:scale(.92)}80%,100%{opacity:0;transform:scale(1.48)}}
+}
+#atlas .record[data-benefit=yes]{color:#ffdc94;letter-spacing:.02em;line-height:1.2}
+#atlas .record[data-benefit=yes]::before{content:'◆';margin-right:5px;font-size:.81em;color:#e5ad5d}
+#atlas .feat{margin-top:7px;color:#f4d396;font-size:13px;font-weight:600;line-height:1.25}
+#atlas .feat:empty{display:none}
+#atlas .brief[data-replay=yes] .objective{min-height:0}
+#atlas .brief[data-replay=yes][data-sworn=no] .objective{display:none}
+#atlas .atlas-shell .oath[data-won=yes]{background:linear-gradient(115deg,#51212a,#381b24);border-color:#b2885f;color:#ffdca5}
+#atlas .brief[data-replay=yes][data-sworn=no] .feat{margin-top:0}
+#atlas .atlas-shell .launch{position:sticky;bottom:0;z-index:1}
+@media(max-height:460px),(max-aspect-ratio:6/5) and (max-height:740px){
+  #atlas .brief[data-replay=no] .feat{display:none}
+  #atlas .brief[data-replay=yes] .panorama{min-height:0;margin:0 0 6px;padding:0;background:none}
+  #atlas .brief[data-replay=yes] :is(.vista,.etch),#atlas .brief[data-replay=yes] .panorama::after{display:none}
+  #atlas .atlas-shell .ledger{font-size:13px;gap:10px;margin:0 5px}
+  #atlas .ledger svg{width:19px;height:22px}
+  #atlas .atlas-shell .oath{min-height:36px;font-size:12px}
+  #atlas .feat{font-size:12px}
+}
+@media(max-height:295px){
+  #atlas .brief[data-replay=yes] .province{display:none}
+  #atlas .atlas-shell .oath{margin-top:4px;min-height:34px}
+  #atlas .record[data-benefit=yes]{font-size:11px}
+  #atlas .atlas-shell .marker .seal{width:14px;height:16px}
+}
+@media(max-width:620px){
+  #atlas .atlas-shell .ledger{display:none}
+}
+@media(min-height:461px) and (min-aspect-ratio:6/5), (min-height:741px) and (max-aspect-ratio:6/5){
+  #atlas .brief[data-replay=yes][data-sworn=no] .objective{display:block}
+}
+
 `
 
 const make=(tag,cls,content='')=>{
@@ -132,11 +188,23 @@ const hammer='<svg viewBox="0 0 24 24"><path fill="currentColor" d="M1 6H14V4H22
 
 const etched='<svg viewBox="0 0 300 14" preserveAspectRatio="none"><path stroke="#b48b52" stroke-width="1" d="M0 7H126L135 3L144 7L135 11L126 7M300 7H174L165 3L156 7L165 11L174 7M150 0L157 7L150 14L143 7Z"/><path d="M150 3L154 7L150 11L146 7Z M0 4L8 7L0 10Z M300 4L292 7L300 10Z" fill="#ffe2a5"/></svg>'
 const house='<svg viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M2 11L12 3L22 11M5 9V21H10V14H14V21H19V9"/></svg>'
+const seal=`<svg viewBox="0 0 30 36" aria-hidden="true">
+  <path d="M8 16L4 34L11 30L15 35L19 30L26 34L22 16Z" fill="#79222c" stroke="#41171c"/>
+  <path d="M15 1L19 3L24 4L26 9L29 13L27 18L25 23L20 25L15 28L10 26L5 24L3 19L1 14L3 9L6 4L11 3Z" fill="#b03d31" stroke="#52201c" stroke-width="1.5"/>
+  <circle cx="15" cy="14" r="10.5" stroke="#ffca72" stroke-width="1.5" fill="#841e24"/>
+  <path fill="#ffe4a0" d="M7.5 10L12 13L15 7L18 13L22.5 10L21 18H9ZM9 19H21V21H9Z"/>
+</svg>`
 export function atlas({stages,cleared,current,onPlay,onForge,onBack,onTitle,best={},available=0}){
   let selected=Math.min(stages.length,Math.max(1,current||1))
   const root=make('div','atlas-shell')
   root.append(make('style','',style))
   const banner=make('div','atlas-top','<div class="crest">'+crest+'</div><div class="dispatch"><div class="wordmark">DUSKGUARD</div><div class="counter">Campaign · '+cleared+' / '+stages.length+' cleared</div></div>')
+  const score=stages.slice(0,cleared).reduce((total,_,i)=>total+Math.min(3,Math.max(1,Number(best[i+1]?.stars)||1)),0)
+  const seals=stages.slice(0,cleared).filter((_,i)=>best[i+1]?.oath).length
+  const ledger=make('div','ledger',`<span><b>★</b>${score} / ${stages.length*3}</span><span>${seal}${seals} / ${stages.length}</span>`)
+  ledger.title=score+' battle stars · '+seals+' oath seals'
+  ledger.setAttribute('aria-label',ledger.title)
+  banner.append(ledger)
   const forge=make('button','smith',hammer+'Forge')
   if(available>0){
     const pip=make('span','spark')
@@ -163,10 +231,10 @@ export function atlas({stages,cleared,current,onPlay,onForge,onBack,onTitle,best
   const panorama=make('div','panorama'),vista=make('img','vista'),record=make('div','record')
   vista.alt=''
   panorama.append(vista,region,name,record)
-  const oath=make('button','oath')
+  const oath=make('button','oath'),challenge=make('div','feat')
   let sworn=false
   oath.onclick=()=>{sworn=!sworn;refresh()}
-  panel.append(panorama,make('div','etch',etched),objective,oath,play)
+  panel.append(panorama,make('div','etch',etched),objective,challenge,oath,play)
   panel.setAttribute('aria-live','polite')
   root.append(banner,land,panel)
   play.onclick=()=>{if(selected<=cleared+1)onPlay(selected,sworn)}
@@ -175,7 +243,9 @@ export function atlas({stages,cleared,current,onPlay,onForge,onBack,onTitle,best
     const n=index+1
     const pin=make('button','marker','<span>'+n+'</span>')
     pin.dataset.state=n<=cleared?'done':n===cleared+1?'open':'locked'
-    pin.setAttribute('aria-label',n+' · '+title+(n>cleared+1?', locked':n<=cleared?', cleared with '+stars(n)+' of 3 stars':''))
+    if(n===cleared+1)pin.setAttribute('aria-current','step')
+    if(best[n]?.oath&&n<=cleared)pin.append(make('i','seal',seal))
+    pin.setAttribute('aria-label',n+' · '+title+(n>cleared+1?', locked':n<=cleared?', cleared with '+stars(n)+' of 3 stars'+(best[n]?.oath?', oath seal earned':''):', current destination'))
     if(stars(n))pin.append(make('div','rating','★'.repeat(stars(n))))
     pin.onclick=()=>{selected=n;sworn=false;refresh()}
     land.append(pin)
@@ -188,12 +258,18 @@ export function atlas({stages,cleared,current,onPlay,onForge,onBack,onTitle,best
     const url=globalThis.paintedRegions?.[province]||'region'+(province+1)+'.jpg'
     if(vista.dataset.region!==url){vista.dataset.region=url;vista.src=url}
     const seconds=Math.round(best[selected]?.time)
+    const benefit=reward(selected,cleared)
+    record.dataset.benefit=benefit?'yes':'no'
+    panel.dataset.replay=selected<=cleared?'yes':'no'
+    panel.dataset.sworn=sworn?'yes':'no'
     record.textContent=stars(selected)?'★'.repeat(stars(selected))+'☆'.repeat(3-stars(selected))+
-      (Number.isFinite(seconds)?'  ·  Best '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):''):''
+      (Number.isFinite(seconds)?'  ·  Best '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):''):benefit
     name.textContent=title
-    objective.textContent=sworn?oaths[province][1]:brief+(selected<=cleared?'  ★ '+feat(selected)[0]:'')
+    objective.textContent=sworn?oaths[province][1]:brief
+    challenge.textContent=sworn||selected>cleared+1?'':'★ '+feat(selected)[0]
+    oath.dataset.won=best[selected]?.oath?'yes':'no'
     oath.hidden=selected>cleared
-    oath.textContent=(best[selected]?.oath?'✓ ':'')+(sworn?'Cancel oath':'Take oath')+' · '+oaths[province][0]
+    oath.textContent=(sworn?'Cancel oath':best[selected]?.oath?'✓ Sealed':'Take oath')+' · '+oaths[province][0]
     oath.setAttribute('aria-pressed',String(sworn))
     play.disabled=selected>cleared+1
     play.textContent=sworn?'Fight under oath':play.disabled?'Clear stage '+(selected-1)+' first':selected<=cleared?'Replay battle':'Start battle'
@@ -293,6 +369,17 @@ function illustrate(w,h,cleared){
     <path d="${coast}" stroke="#454a38" stroke-width="1.3" transform="translate(0 8)"/>
     <path d="${land}" fill="url(#vellum)" stroke="${ink}" stroke-width="3"/>
     <g clip-path="url(#mainland)">`)
+  // Provincial ink washes. Follow natural boundaries and let the river,
+  // hatching and towns show through the thin pigments.
+  const borders=[
+    'M-10 -10H250L270 89Q265 129 298 149L257 198L207 256L218 286L312 337L318 487H-10Z',
+    'M250 -10H586L583 89C567 145 492 153 526 206S492 264 470 307L365 321L312 337L218 286L207 256L257 198L298 149Q265 129 270 89Z',
+    'M312 337L365 321L470 307L521 274L632 314L676 318L674 504H318Z',
+    'M586 -10H923L923 54C893 95 942 127 880 167S800 175 793 241L748 279L676 318L632 314L521 274L470 307C492 264 544 259 526 206S567 145 583 89Z',
+    'M923 -10H1010V518H674L676 318L748 279L793 241C800 175 818 207 880 167S893 95 923 54Z'
+  ]
+  const washes=['#97ab5b','#98adbd','#55a49b','#cc8352','#af5050']
+  borders.forEach((d,i)=>add(`<path d="${d}" fill="${washes[i]}" fill-opacity=".19" stroke="#6b492e" stroke-width="1.6" stroke-dasharray="3 5" stroke-opacity=".42"/>`))
   for(let i=0;i<82;i++){
     const x=rand()*1000,y=rand()*470
     add(`<ellipse cx="${x|0}" cy="${y|0}" rx="${15+rand()*65|0}" ry="${10+rand()*31|0}" opacity=".085" fill="${['#fff7d1','#8c6338','#94a066'][i%3]}" transform="rotate(${rand()*60-30|0} ${x|0} ${y|0})"/>`)
@@ -335,8 +422,19 @@ function illustrate(w,h,cleared){
       stamp('house',x+a*14*scale,y+Math.abs(a)*5*scale,scale*(a?.65:1))
     }
   }
-  for(const [u,v,s] of [[82,256,.84],[278,380,.87],[417,164,1.08],[533,440,.85],[618,314,.95],[733,159,.8],[907,253,1.36]]){
-    stamp('burg',...point([u,v]),scale*s,u>650?red:blue)
+  // The garrisons change banners as the player takes their roads.
+  for(const [u,v,s,stage] of [[82,256,.84,2],[278,380,.87,3],[417,164,1.08,6],[533,440,.85,9],[618,314,.95,10],[733,159,.8,12],[907,253,1.36,15]]){
+    stamp('burg',...point([u,v]),scale*s,stage<=cleared?blue:red)
+  }
+  // Set geographic names only where the lettering clears the map pins.
+  if(scale>.7){
+    const labels=[[125,115,'West March'],[386,66,'Northern Passes'],[466,339,'Southern Coast'],[679,74,'Borderlands'],[886,112,'Capital']]
+    for(const [u,v,title] of labels){
+      const [x,y]=point([u,v])
+      const font=Math.min(17,15*scale)
+      if(points.some(([a,b])=>Math.abs(a-x)<font*title.length*.39+size*.7&&Math.abs(b-y)<size+font))continue
+      add(`<text x="${x}" y="${y}" text-anchor="middle" fill="#5a3822" stroke="#ead2a3" stroke-width="${font*.3}" paint-order="stroke" font-family="Georgia,serif" font-size="${font}" font-style="italic" font-weight="bold" letter-spacing="${font*.06}">${title}</text>`)
+    }
   }
   // Ink route under the actual HTML controls. Paper edging separates it from relief.
   for(let i=1;i<points.length;i++){

@@ -1,3 +1,4 @@
+import {siege as trebuchet} from './siege.js'
 import {makeRoad} from './road.js'
 import * as T from './three.js'
 import {actors,actorPosition} from './actors.js'
@@ -356,6 +357,7 @@ export function render(b,t,dt){
  sky.style.backgroundPosition=(50+focus*1.8)+'% 52%'
  landmarks({...ctx,t:still?0:t,draw:(i,c,x,y,z,w,h,d,r,a)=>draw(i,c,x,y*.51-1.6,z,w*.76,h*.51,d,r,a)})
  terrain({...ctx,t:still?0:t})
+ if(b.engine&&b.time>=120)trebuchet(ctx)
  actors(ctx)
  siege(b,still?0:t)
  overlays(b,t)

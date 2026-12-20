@@ -81,3 +81,29 @@ export function feat(n){
  ][n-1]
 }
 function count(b,type){return b.units.filter(u=>u.type===type&&u.side===1).length}
+
+// Spotters on the far bank guide stones onto the gate. If they fall back,
+// the crew tries to break the nearest enemy line instead.
+export function siegeStep(b,dt){
+ if(!b.engine||b.time<120)return
+ if(b.time-dt<120)b.events.push(['engine',-18,0])
+ if(b.time>=b.nextStone-1&&b.locked!==b.nextStone){
+  b.locked=b.nextStone
+  b.aimed=b.bases[1].hp>0&&b.units.filter(u=>u.side===1&&u.type&&u.hp>0&&u.x>=0).length>=2
+  b.siegeX=b.aimed?21:Math.max(3,Math.min(18,...b.units.filter(u=>u.side<0).map(u=>u.x)))
+  b.events.push(['launch',-18,0])
+ }
+ if(b.time<b.nextStone)return
+ b.siegeHit=b.time
+ b.nextStone+=20
+ if(b.aimed){
+  const gate=b.bases[1]
+  gate.hp-=Math.round(gate.max*.16)
+  gate.flash=b.time
+ }else{
+  for(const u of b.units)if(u.side===-1&&Math.abs(u.x-b.siegeX)<2.5){
+   u.hp-=85;u.flash=b.time
+  }
+ }
+ b.events.push(['stone',b.siegeX,0,b.aimed])
+}
