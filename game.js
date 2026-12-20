@@ -104,7 +104,7 @@ function letters(stage,back){
 }
 function toggle(back){save.muted=!save.muted;mute(save.muted);if(!save.muted)unlock();persist();back()}
 function guide(back){
- let html='<small>Field guide</small><h1>Command the line</h1><p>Train up to 20 units. Hold sets a shield line at your front soldier. When the horn sounds, Hold blocks 88% of the incoming volley. Attack again once it lands.</p><p><strong>Parry.</strong> Switch to Hold just before a melee blow. For 0.9 seconds your Swordsmen, Spearmen and Knights block 88% of the damage and delay the attacker. The gold bar refills in 6 seconds. Hold still works against volleys while it refills.</p><p> Fall back calls the army to your gate. Attack follows the front. Flick to scout or drag the strip above. Tap an order to follow your army.</p><p>Tap a fighter to take control. Tap the ground to move or tap a red soldier to pursue them. Your special attack prioritizes that target in range. Use Cleave against groups, Snipe to pick off archers, Bash to push attackers back or Crush to break a gate. Release returns it to formation. Volley calls down arrows every 18 seconds. Both keeps fire on attackers. From Stonebridge through Salt Road, tower volleys hit up to four troops near the gate. At Stonebridge, damaging the gate to half strength disables the extra bows. Keep your bows back. From Stonebridge, a trebuchet joins sieges after two minutes. Keep two soldiers beyond the midpoint when it fires to hit the gate. Otherwise it targets the road.</p>'
+ let html='<small>Field guide</small><h1>Command the line</h1><p>Train up to 20 units. Hold sets a shield line at your front soldier. When the horn sounds, Hold blocks 88% of the incoming volley. Attack again once it lands.</p><p><strong>Parry.</strong> Switch to Hold just before a melee blow. For 0.9 seconds your Swordsmen, Spearmen and Knights block 88% of the damage and delay the attacker. The gold bar refills in 6 seconds. Hold still works against volleys while it refills.</p><p> Fall back calls the army to your gate. Attack follows the front. Flick to scout or drag the strip above. Tap an order to follow your army.</p><p>Tap a fighter to take control. Tap the ground to move or tap a red soldier to pursue them. Your special attack prioritizes that target in range. Use Cleave against groups, Snipe to pick off archers, Bash to push attackers back or Crush to break a gate. Release returns it to formation. Volley calls down arrows every 18 seconds. Both keeps fire on attackers. From Stonebridge through Salt Road, tower volleys hit up to four troops near the gate. At Stonebridge, damaging the gate to half strength disables the extra bows. Keep your bows back. From Stonebridge, a trebuchet joins sieges after two minutes. Keep two soldiers beyond the midpoint when it fires to hit the gate. Otherwise it targets the road. From Pine Ridge, untimed Standard and Veteran campaign sieges become duels at 3:00. Push two troops across before each shot or your gate takes 25% damage. Oaths and daily raids are exempt.</p>'
  const tips=['Delivers gold. Each extra miner earns less. Limit four.','Closes quickly and cuts through Spearmen.','Shoots over your front line. Weak against shields.','Blocks arrows and stops Knights. Protects Archers.','Hammer strikes hit nearby troops and smash gates.']
  roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · '+cost+'</strong>'+tips[i]+'</span></div>')
  buttons(html+'<button id="back" class="primary">Back</button>',{back})
@@ -388,13 +388,16 @@ function frame(now){
  accumulator-=1/30
  let time=b.time
  b.step(1/30);recording.step()
- if(time<165&&b.time>=165)banner('Treasury · Gold income increased')
+ if(time<165&&b.time>=165&&(!b.duel||b.daily))banner('Treasury · Gold income increased')
  for(let [name,x,z,value] of b.events){
  if(name==='gold'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
  const label=document.createElement('span')
  label.className='deposit';label.textContent='+'+value
  $('#hud').append(label);setTimeout(()=>label.remove(),900)
  }
+ if(name==='flank'){banner('Swords flanking your spears · Train archers',2.5);sound('rally');continue}
+ if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
+ if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
  if(name==='terrain'){banner(value,2.4);sound(b.stage===6?'select':b.stage===14?'bell':'forge');continue}
  if(name==='parry'){banner('Parried · Attacker staggered',1.25);if(!calm)impactPause=.059}
  if(name==='wagon'){banner('Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
@@ -415,6 +418,10 @@ function frame(now){
  }
  }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
+ }
+ if(!b.result&&b.duel&&!b.daily&&b.bases[1].hp>0&&b.nextStone>=180&&b.nextStone-b.time<=6){
+  const ahead=b.locked===b.nextStone?b.aimed:b.units.filter(u=>u.type&&u.side===1&&u.x>=0).length>=2
+  banner((ahead?'Their gate targeted':'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
  if(b.warning>0&&!b.result)banner((b.order===1?'Shields up':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  $('#hud').classList.toggle('danger',b.warning>0&&b.order!==1&&!b.result)

@@ -101,11 +101,14 @@ function gatehouse({b,draw,t},u){
     draw(i,c,x+a+shake,y,z+l,w,h,d,r,turn)
   }
   function block(c,a,y,l,w,h,d,r=0){
-    const start=Math.min(y, .11+h*.43)
+    const start=Math.min(y, .11+Math.min(.63,h)*.43)
     const phase=Math.sin(67*a+11*y+3*l)
     const travel=clamp(drop*(1.15+.18*phase))
     const yy=y-(y-start)*travel*travel
-    piece(0,c,a+travel*phase*.76,yy,l+travel*.28,w,h,d,r+travel*phase*1.23)
+    // Shatter tall rails into staves as they fall clear of the arch.
+    if(h>1.3&&travel>.18){
+      for(const sign of sides)piece(0,c,a+travel*phase*.92+sign*travel*.62,yy+sign*h*.25*(1-travel),l+travel*.28,w,h*.5,d,r+travel*sign*1.48)
+    }else piece(0,c,a+travel*phase*.76,yy,l+travel*.28,w,h,d,r+travel*phase*1.23)
   }
   function standard(a,y,dir){
     piece(6,hide,a,y+.51,-.14,.056,1.44,.056)
@@ -123,9 +126,11 @@ function gatehouse({b,draw,t},u){
   }
   piece(6,0x443832,0,.022,0,5.87,.06,2.77,0,.39)
   // Recessed gate and iron lattice.
-  block(0x5e584d,0,1.75,-.26,3.98,3.5,1.43)
+  if(hp>0)block(0x5e584d,0,1.75,-.26,3.98,3.5,1.43)
+  else for(let j=0;j<7;j++)for(let i=-2;i<=2;i++)
+    block(stones[(i+2+3*j)%6],i*.79,.25+j*.5,-.26,.79,.5,1.43)
   for(let j=0;j<10;j++)block(stones[j%6],0,.171+j*.34,.417,2.68,.321,.23)
-  block(0x201c1a,0,.98,.564,1.82,1.98,.12)
+  if(hp>0)block(0x201c1a,0,.98,.564,1.82,1.98,.12)
   for(let j=0;j<10;j++){
     const a=(j-4.5)*.177
     const h=1.72+Math.sqrt(1-a*a)

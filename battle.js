@@ -30,6 +30,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.wave=10
  }
  Object.assign(b,{oath:oath&&!watch,line:null,blocks:0,sent:false,muster:[0,0,45,56,61,72][level],salvo:stage===2?18:32,warning:0,targetX:0})
+ b.duel=stage>=4&&!watch&&!b.defend&&!b.clock&&!b.oath&&difficulty>0
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
  initTerrain(b)
@@ -162,7 +163,15 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   add(-1,2);add(-1,1)
   b.events.push(['reserve',20,0,'21'])
  }
- if(field[3]>=3&&field[3]>field[2]+field[1]+field[4]){k=1;if(field[2]===0&&stage>=6&&b.units.filter(v=>v.side<0).length<17)add(-1,1)}
+ if(field[3]>=3&&field[3]>field[2]+field[1]+field[4]){
+  k=1
+  const support=field[1]+field[2]+field[4]
+  const enemyCount=b.units.filter(v=>v.side<0).length
+  if(!b.oath&&!b.daily&&difficulty>0&&field[3]>=3*support&&enemyCount<=14){
+   add(-1,1);add(-1,1)
+   if(wave%6===0)b.events.push(['flank',20,0])
+  }else if(!field[2]&&stage>=6&&enemyCount<17)add(-1,1)
+ }
  else if(field[4]>=2&&field[4]>field[2]+field[1])k=3
  else if(field[2]>=3&&field[2]>field[1]+field[3])k=3
  else if(field[1]>=3&&field[1]>2*field[2]+field[3])k=stage>=8?4:2

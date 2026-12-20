@@ -104,6 +104,8 @@ function count(b,type){return b.units.filter(u=>u.type===type&&u.side===1).lengt
 export function siegeStep(b,dt){
  if(!b.engine||b.time<120)return
  if(b.time-dt<120)b.events.push(['engine',-18,0])
+ const duel=b.duel&&!b.daily&&b.bases[1].hp>0
+ if(duel&&b.time-dt<165&&b.time>=165)b.events.push(['duel',0,0])
  if(b.time>=b.nextStone-1&&b.locked!==b.nextStone){
   b.locked=b.nextStone
   b.aimed=b.bases[1].hp>0&&b.units.filter(u=>u.side===1&&u.type&&u.hp>0&&u.x>=0).length>=2
@@ -115,12 +117,17 @@ export function siegeStep(b,dt){
  b.nextStone+=20
  if(b.aimed){
   const gate=b.bases[1]
-  gate.hp-=Math.round(gate.max*.16)
+  gate.hp-=Math.round(gate.max*(duel&&b.time>=180?.25:.16))
   gate.flash=b.time
  }else{
+  if(duel&&b.time>=180){
+   const keep=b.bases[0]
+   keep.hp-=Math.round(keep.max*.25);keep.flash=b.time
+   b.events.push(['countershot',keep.x,0])
+  }
   for(const u of b.units)if(u.side===-1&&Math.abs(u.x-b.siegeX)<2.5){
    u.hp-=85;u.flash=b.time
   }
  }
- b.events.push(['stone',b.siegeX,0,b.aimed])
+ if(b.aimed||!duel||b.time<180)b.events.push(['stone',b.siegeX,0,b.aimed])
 }

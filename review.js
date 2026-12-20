@@ -28,6 +28,7 @@ export function recorder(source){
    if(kind==='salvo')note(value.split(' · ')[0],x)
    if(kind==='parry')note('Parry',x)
    if(kind==='rally')note(source.stage===15?'The Marshal arrives':'Gate reinforcements',x)
+   if(kind==='countershot')note('Your gate struck',x)
    if(kind==='stone')note(value?'Gate struck':'Road struck',x)
    if(kind==='cutoff')note('Patrol cut off',x)
    if(kind==='breach')note('Gate breached',x)
