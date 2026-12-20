@@ -21,7 +21,13 @@ export function aimControl(button,read,pick,fire,banner){
   if(performance.now()-start>4500){cancel();banner('Aim cancelled',.8);return}
   const {x,unit}=pick(e,{units:b.units.filter(v=>v.side===-1&&v.hp>0)})
   const gate=b.bases[1]
-  const v=unit||(gate.hp>0&&pick(e,{units:[gate]}).unit)
+  // Keep the bracket through a moving soldier's stride. Deliberate
+  // drags use the original hit area so the next rank remains selectable.
+  const last=b.aim?.target
+  const steady=last&&Math.hypot(e.clientX-drag.lockX,e.clientY-drag.lockY)<=7
+  const held=steady&&inReach(u,last)&&pick(e,{units:[last]},22).unit
+  const v=held||unit||(gate.hp>0&&pick(e,{units:[gate]}).unit)
+  if(!held){drag.lockX=e.clientX;drag.lockY=e.clientY}
   const target=inReach(u,v)?v:null
   b.aim={x:v?.x??x,z:v?.z??0,target}
   button.dataset.aim=target?'locked':'free'

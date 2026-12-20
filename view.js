@@ -113,14 +113,14 @@ export function prepare(level){
 export function track(){follow=true}
 export function scout(x){follow=false;focus=x}
 export function position(){return {focus,width}}
-export function pick(e,b){
+export function pick(e,b,padding=0){
  const innerWidth=canvas.clientWidth,innerHeight=canvas.clientHeight
  let best=Infinity,unit
  for(let u of b.units){
  if(!u.type)continue
  let at=actorPosition(u),p=new T.Vector3(at.x,u.type===4?1.3:1.05,at.z).project(camera)
  let d=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
- if(d<best&&d<Math.max(26,innerHeight/height*1.25)){best=d;unit=u}
+ if(d<best&&d<Math.max(26,innerHeight/height*1.25)+padding){best=d;unit=u}
  }
  return {unit,x:Math.max(-20,Math.min(20,focus+(e.clientX/innerWidth-.5)*width))}
 }
