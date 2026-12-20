@@ -26,7 +26,8 @@ export function recorder(source){
     contact=true;note('First contact',x)
    }
    if(kind==='salvo')note(value.split(' · ')[0],x)
-   if(kind==='parry')note('Parry',x)
+   if(kind==='parry')note(source.events.some(e=>e[0]==='repel')?'Aldren staggered':'Parry',x)
+   if(kind==='hammer')note(value?'Hammer blocked':'Hammer strike',x)
    if(kind==='rally')note(source.stage===15?'The Marshal arrives':'Gate reinforcements',x)
    if(kind==='countershot')note('Your gate struck',x)
    if(kind==='stone')note(value?'Gate struck':'Road struck',x)

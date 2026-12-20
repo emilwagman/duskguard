@@ -130,7 +130,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(!watch&&!rally&&b.bases[1].hp<b.bases[1].max*.52&&[3,6,9,12,14,15].includes(stage)){
  rally=true
  let leader=add(-1,stage===15?4:stage>=6?3:1,19.5)
- if(stage===15){leader.boss=true;leader.hp=leader.max=880}
+ if(stage===15){leader.boss=true;leader.marshal=!watch&&!b.daily;leader.hp=leader.max=880}
  add(-1,stage===3?1:2,20.8)
  b.events.push(['rally',19.5,0])
  }

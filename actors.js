@@ -237,9 +237,9 @@ function fighter({draw,b,t,selected},u,p){
   // Active skills skip anticipation and enter the follow-through immediately.
   const winding=u.impactAt>b.time&&u.windAt<=b.time
   const charge=winding?clamp((b.time-u.windAt)/(u.impactAt-u.windAt)):0
-  const release=heavy?.49:guard?.66:.56
+  const release=u.overhead?.86:heavy?.49:guard?.66:.56
   const cut=smooth((charge-release)/(1-release))
-  const wind=smooth(charge/release)*(1-cut)
+  const wind=smooth(charge/(u.overhead?.51:release))*(1-cut)
   const special=u.special>6.48
   const follow=heavy?.136:guard?.092:.074
   const recover=heavy?.63:guard?.42:.36

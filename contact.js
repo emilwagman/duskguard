@@ -24,14 +24,20 @@ export function flight(b,dt){
 }
 export function cancel(u){
  if(!u.impactAt)return
+ const cancelledAt=u.impactAt
  u.impactAt=null;u.windAt=null
+ if(u.overhead){u.overhead=false;u.nextHammer=cancelledAt+5}
  u.cd=Math.max(.12,u.cd)
 }
 export function attack(b,u,target){
  if(!u.impactAt){
   if(u.cd>0)return
   u.windAt=b.time
-  u.impactAt=b.time+windup[u.type]
+  if(u.marshal&&target.type>0&&b.time>=(u.nextHammer||0)&&b.warning<=0){
+   u.overhead=true
+   b.events.push(['windup',u.x,u.z])
+  }
+  u.impactAt=b.time+(u.overhead?1.8:windup[u.type])
   u.swing=(u.swing||0)+1
   if(u.type===4)b.events.push(['swing',u.x,u.z])
  }
@@ -40,6 +46,30 @@ export function attack(b,u,target){
  u.impactAt=null
  u.hit=b.time
  u.cd=u.delay-windup[u.type]
+ if(u.overhead){
+  u.overhead=false
+  u.nextHammer=b.time+7
+  if(target.type>0){
+   const brace=b.order===1,perfect=brace&&b.guardUntil>b.time&&target.type!==2
+   if(perfect){
+    b.parries++
+    hurt(b,target,u.damage*.08,'parry')
+    u.cd=3.1;u.blocked=b.time
+    b.events.push(['repel',u.x,u.z])
+    return
+   }
+   for(const v of b.units){
+    if(v.hp<=0||v.side===u.side||Math.abs(v.x-target.x)>2.35)continue
+    hurt(b,v,u.damage*(v===target?1.53:.82)*(brace?.35:1),brace?'block':'heavy')
+    if(!brace){
+     cancel(v);v.x=Math.max(-20,v.x-1.42);v.cd=Math.max(v.cd,.42)
+    }
+   }
+   b.events.push(['hammer',target.x,target.z,brace])
+   u.cd=1.73
+   return
+  }
+ }
  const gate=target.type===-1
  let damage=u.damage
  if(gate)damage*=[0,.54,.36,.36,1.32][u.type]

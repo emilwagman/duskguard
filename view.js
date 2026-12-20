@@ -277,6 +277,16 @@ function overlays(b,t){
   for(let j=-4;j<=4;j++)draw(5,0xb3daff,b.line,.06,j*.68,.096,.037,.41)
   for(const v of [-1,1])draw(5,0xe4eeff,b.line+v*.176,.083,3.124,.45,.055,.116,0,v*.65)
  }
+ const marshal=b.stage===15&&b.units.find(u=>u.overhead)
+ if(marshal){
+  const progress=clamp(1-(marshal.impactAt-b.time)/1.8)
+  const tint=b.order===1?0x86caff:progress>.56?0xff6549:0xffbd63
+  for(const s of [-1,1]){
+   const edge=marshal.aimX+2.35*s
+   for(let j=-4;j<=4;j++)draw(5,tint,edge,.077,j*.68,.105,.04,.47)
+   draw(5,tint,edge-s*1.175*progress,.07,3.04,2.35*progress+.01,.055,.14)
+  }
+ }
  if(!(b.warning>0&&Number.isFinite(b.targetX)))return
  const x=b.targetX,shield=b.order===1
  const shade=shield?0x84b7db:0xfeba53

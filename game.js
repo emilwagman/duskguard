@@ -473,6 +473,13 @@ function frame(now){
  label.className='deposit';label.textContent='+'+value
  $('#hud').append(label);setTimeout(()=>label.remove(),900)
  }
+ if(name==='windup'){sound('rally');continue}
+ if(name==='repel'){banner('Parried · Aldren is staggered · Attack',2);sound('upgrade');continue}
+ if(name==='hammer'){
+  banner(value?'Shields absorbed the hammer':'Aldren broke the line',1.4)
+  if(!calm)impactPause=.066
+  vibrate(30);sound('breach');continue
+ }
  if(name==='flank'){banner('Swords flanking your spears · Train archers',2.5);sound('rally');continue}
  if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
@@ -502,7 +509,13 @@ function frame(now){
   banner((ahead?'Their gate targeted':'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
  if(b.warning>0&&!b.result)banner((b.order===1?'Shields up':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
- $('#hud').classList.toggle('danger',b.warning>0&&b.order!==1&&!b.result)
+ const marshal=b.stage===15&&b.units.find(u=>u.overhead)
+ if(marshal&&!b.result){
+  const remaining=marshal.impactAt-b.time
+  const prompt=b.order===1?'Shields raised':remaining<.85?'Hold now':'Prepare to Hold'
+  banner('Aldren · '+prompt+' · '+Math.max(.1,remaining).toFixed(1)+'s',.12)
+ }
+ $('#hud').classList.toggle('danger',!!(b.warning>0||marshal)&&b.order!==1&&!b.result)
  if(ending>0){ending-=dt;if(ending<=0)results()}
  if(timer>0&&(timer-=dt)<=0)$('#banner').textContent=''
  pan.frame(dt)
