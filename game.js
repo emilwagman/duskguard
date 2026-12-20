@@ -1,3 +1,4 @@
+import {liveRate} from './contact.js'
 import {scoutStrip} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -461,9 +462,11 @@ function frame(now){
  if(playing&&!b.result){
  const pauseTime=Math.min(impactPause,dt)
  impactPause-=pauseTime
- accumulator+=(dt-pauseTime)*rate
- while(accumulator>=1/30&&!b.result&&!impactPause){
- accumulator-=1/30
+ accumulator+=dt-pauseTime
+ while(!b.result&&!impactPause){
+ const tick=1/(30*liveRate(b,rate))
+ if(accumulator<tick)break
+ accumulator-=tick
  let time=b.time
  b.step(1/30);recording.step()
  if(time<165&&b.time>=165&&(!b.duel||b.daily))banner('Treasury · Gold income increased')
@@ -512,14 +515,18 @@ function frame(now){
  const marshal=b.stage===15&&b.units.find(u=>u.overhead)
  if(marshal&&!b.result){
   const remaining=marshal.impactAt-b.time
-  const prompt=b.order===1?'Shields raised':remaining<.85?'Hold now':'Prepare to Hold'
+  const prompt=b.order===1?'Shields raised':b.guardReady>=marshal.impactAt?'Hold to block':remaining<.9?'Hold now':'Prepare to Hold'
   banner('Aldren · '+prompt+' · '+Math.max(.1,remaining).toFixed(1)+'s',.12)
  }
  $('#hud').classList.toggle('danger',!!(b.warning>0||marshal)&&b.order!==1&&!b.result)
  if(ending>0){ending-=dt;if(ending<=0)results()}
  if(timer>0&&(timer-=dt)<=0)$('#banner').textContent=''
  pan.frame(dt)
- sceneTime+=dt*rate
+ const pace=liveRate(b,rate)
+ const speed=$('#speed')
+ const speedLabel=pace===rate?rate+'×':'2×↓'
+ if(speed.textContent!==speedLabel)speed.textContent=speedLabel
+ sceneTime+=dt*pace
  render(b,sceneTime,dt)
  if(now>=next){hud();next=now+95}
 }

@@ -90,3 +90,9 @@ export function attack(b,u,target){
   if(v!==target&&v.side!==u.side&&Math.abs(v.x-target.x)<1.9)hurt(b,v,damage*.35,'hit')
  }
 }
+
+// Keep the Marshal's counter window in real seconds, including the first
+// frame after resuming a checkpoint. Reviews retain their chosen speed.
+export function liveRate(b,preferred){
+ return preferred===2&&b.stage===15&&b.units.some(u=>u.overhead)?1:preferred
+}
