@@ -337,3 +337,49 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel .armory span{font-size:10px}
  #panel .armory #done{min-height:38px;padding:4px 20px}
 }
+#panel:has(.controls-menu){width:min(95vw,520px)}
+.controls-menu label{display:grid;grid-template-columns:90px minmax(0,1fr) 55px;gap:6px;align-items:center;text-align:left;font:600 15px system-ui}
+.controls-menu input{accent-color:#e4b761;height:44px;width:100%;margin:0;touch-action:none}
+.controls-menu output{text-align:right;font-variant-numeric:tabular-nums;color:#ffdc91}
+#panel .controls-menu button{font-size:15px;min-height:40px;padding:4px 10px}
+#panel .controls-menu button[aria-pressed=true]{color:#ffe7a4;background:linear-gradient(#2c5375,#15314f)}
+@media(max-height:350px){
+ #panel:has(.controls-menu){padding:6px 15px}
+ #panel .controls-menu h1{font-size:19px;margin:0}
+ #panel .controls-menu h1:after{display:none}
+ #panel .controls-menu .row{margin-top:5px}
+ .controls-menu input{height:34px}
+}
+@media(max-width:410px){
+ #panel .controls-menu button{font-size:13px;padding:4px 6px}
+ .controls-menu label{grid-template-columns:80px minmax(0,1fr) 43px;font-size:13px}
+}
+#panel:has(.fieldbook){width:min(96vw,760px);padding:0 16px 14px}
+.fieldbook .book-head{display:flex;align-items:center;justify-content:space-between;padding:9px 0}
+#panel .fieldbook button{font:700 15px Georgia,serif;padding:6px 16px;min-height:37px}
+.book-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;position:sticky;z-index:2;top:0;background:#0b1528;padding:5px 0}
+#panel .book-tabs button[aria-pressed=true]{background:linear-gradient(#ffebb5,#ca8c44);color:#110f1b}
+.book-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;text-align:left;margin-top:8px}
+.fieldbook article{border-top:1px solid #ba96574a;padding-top:8px}
+.fieldbook article strong{font:700 18px Georgia,serif;color:#ffdd9b}
+#panel .fieldbook p{margin:5px 0 0;text-align:left;font:500 14px/1.35 system-ui;color:#e3e7ed}
+#panel .fieldbook .wide{text-align:left;margin:6px 0;padding:5px 10px;font-size:13px}
+@media(max-width:550px){
+ .book-grid{grid-template-columns:auto;gap:8px}
+ #panel .book-tabs button{padding:5px}
+}
+@media(max-height:400px) and (orientation:landscape){
+ .fieldbook .book-head{float:right;padding:5px 0 5px 6px}
+ .fieldbook .book-head small{display:none}
+ .book-grid{gap:4px 16px;margin-top:2px}
+ .fieldbook article{padding-top:5px}
+ #panel .fieldbook p{font-size:12px;line-height:1.26}
+ .fieldbook article strong{font-size:15px}
+}
+@media(max-height:400px) and (orientation:landscape){
+ .fieldbook .book-head{position:sticky;top:0;z-index:3;background:#0b1528}
+ .fieldbook .book-tabs{margin-right:78px}
+ #panel .fieldbook .book-head button{width:72px;padding-inline:0}
+ #panel .fieldbook .wide{padding-block:3px}
+ #panel .fieldbook .portrait{height:42px;width:42px}
+}

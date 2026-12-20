@@ -1,6 +1,7 @@
 // The score runs on the audio clock. Instruments share wavetables, a noise
 // buffer and two short room reflections. No network or decoded samples.
 let ctx, main, score, effects, field, noise, timer, nextBeat, waves, step = 0
+let combat, musicLevel=1, effectsLevel=1
 let muted = false, biome = 0, heat = 0, lastHeat = 0, charge = 0
 let density = 0, lastContact = 0
 const recent = new Map()
@@ -42,7 +43,8 @@ export function unlock() {
       main = gain(guard, muted || hidden() ? 0 : .76)
       field = gain(main, 1)
       score = gain(field, 0)
-      effects = gain(main, .87)
+      effects = gain(main, .87 * effectsLevel)
+      combat = gain(field, effectsLevel)
       // Dark, asymmetrical reflections leave the centre clear for impacts.
       for (const [seconds,pan] of [[.087,-.62],[.141,.62]]) {
         const echo = ctx.createDelay(1)
@@ -89,7 +91,7 @@ function refresh() {
   const audible = !muted && !hidden()
   const run = audible && biome && ctx.state === 'running'
   main.gain.setTargetAtTime(audible ? .76 : 0, ctx.currentTime, .014)
-  score.gain.setTargetAtTime(run ? .54 : 0, ctx.currentTime, .065)
+  score.gain.setTargetAtTime(run ? .54 * musicLevel : 0, ctx.currentTime, .065)
   if (!run) {
     clearInterval(timer)
     timer = undefined
@@ -97,6 +99,15 @@ function refresh() {
     nextBeat = ctx.currentTime + .035
     timer = setInterval(schedule, 66)
     schedule()
+  }
+}
+export function mix(musicGain,effectGain) {
+  musicLevel=musicGain
+  effectsLevel=effectGain
+  if(ctx&&effects&&combat){
+    effects.gain.setTargetAtTime(.87*effectsLevel,ctx.currentTime,.015)
+    combat.gain.setTargetAtTime(effectsLevel,ctx.currentTime,.015)
+    refresh()
   }
 }
 export function mute(value) {
@@ -256,7 +267,7 @@ export function sound(name, position=0) {
       // Thin out overlapping tails without softening the first blow.
       density*=Math.exp(-(at-lastContact)/.24)
       lastContact=at
-      bus=gain(stereo(field,pan),.87*level/Math.sqrt(1+.26*density))
+      bus=gain(stereo(combat,pan),.87*level/Math.sqrt(1+.26*density))
       density+=level
     }
   } else if (x) bus=gain(stereo(effects,pan),level)

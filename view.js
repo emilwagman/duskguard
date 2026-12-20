@@ -89,6 +89,8 @@ const shadow=(x,z,w,d)=>stamp(shadows,0x211c23,x,.018,z,w,d,true)
 let quality=1,frames=0,elapsed=0
 export const canvas=R.domElement
 let width,height,focus=-15,follow=true,fx=[],shake=0,pulse=0,win=0
+let allowShake=true
+export function cameraShake(value){allowShake=value}
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches
 function resize(){
  let innerWidth=Math.max(1,document.documentElement.clientWidth),innerHeight=Math.max(1,document.body.clientHeight)
@@ -355,7 +357,7 @@ export function render(b,t,dt){
  focus=clamp(focus,-limit,limit)
  const y=height*.126
  shake=Math.max(0,shake-dt)
- const j=still?0:shake*sin(t*116)
+ const j=still||!allowShake?0:shake*sin(t*116)
  camera.position.set(focus+j,y+10+j*.55,40);camera.lookAt(focus+j,y+j*.55,0)
  for(const m of pools)m.count=0
  for(const m of decals)m.count=0

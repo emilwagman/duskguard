@@ -10,9 +10,9 @@ import {oaths,captains,feat} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {dress} from './hud.js'
 import {battle,roster,stages} from './battle.js'
-import {canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
+import {cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas} from './atlas.js'
-import {unlock,sound,music,mute} from './audio.js'
+import {unlock,sound,music,mute,mix} from './audio.js'
 const $=s=>document.querySelector(s),panel=$('#panel'),map=$('#atlas')
 let save={cleared:0,perks:[0,0,0],best:{},difficulty:1,muted:false}
 try{
@@ -43,7 +43,20 @@ function forgetBattle(){
 }
 window.addEventListener('pagehide',saveBattle)
 const difficulty=['Story','Standard','Veteran']
-mute(save.muted)
+const sliders=[['music','Music',0,100],['effects','Effects',0,100],['pan','Flick speed',50,160]]
+if(!save.settings||typeof save.settings!=='object'||Array.isArray(save.settings))save.settings={}
+for(const [id,,min,max] of sliders){
+ const value=save.settings?.[id]
+ save.settings[id]=Number.isFinite(value)?Math.min(max,Math.max(min,value)):100
+}
+function applySettings(){
+ const s=save.settings
+ mix(s.music/100,s.effects/100)
+ pan.tune(s.pan/100)
+ cameraShake(s.shake!==false)
+ mute(save.muted)
+}
+applySettings()
 document.addEventListener('pointerdown',unlock,{once:true})
 document.addEventListener('keydown',unlock,{once:true})
 let icons=['M4 20 16 8M6 4Q17 2 21 17M10 5 19 14','M3 21 8 16M5 12 12 19M8 14 17 4 22 2 20 7 11 17Z','M3 4Q22 1 20 21ZM3 21 21 3M16 3H21V8','M12 2 21 6V12Q20 18 12 22Q4 18 3 12V6ZM12 6V18M8 11H16','M3 3H18V11H3ZM7 11V22H12V11M18 5H21V9H18']
@@ -82,7 +95,7 @@ function campaign(){
  if(!map.open)map.showModal()
 }
 map.oncancel=e=>{e.preventDefault();if(visible&&b&&!b.result){map.close();document.body.classList.add("fighting");if(playing)music(b.level)}}
-panel.oncancel=e=>{e.preventDefault();if(map.open||splash.open)panel.close();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
+panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".controls-menu"))music(0);if(map.open||splash.open)panel.close();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
 function forge(){
  const labels=['Deep veins','Tempered armor','Keen edges']
  const desc=['+1.5 gold per delivery','+4% troop health','+4% attack damage']
@@ -92,9 +105,9 @@ function forge(){
  html+='<button class="wide" id="perk'+i+'" '+(points()<=0||save.perks[i]>=3?'disabled':'')+'>'+icon([0,3,1][i])+'<span><strong>'+v+'</strong>'+desc[i]+'</span><b>'+save.perks[i]+' / 3</b></button>'
  acts['perk'+i]=()=>{if(points()>0){save.perks[i]++;sound('upgrade');persist();forge()}}
  })
- html+='</div><div class="forge-actions"><div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button>'+(save.cleared?'<button id="letters">Letters</button>':'')+'<button class="primary" id="done">Done</button></div>'
+ html+='</div><div class="forge-actions"><div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Controls</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button>'+(save.cleared?'<button id="letters">Letters</button>':'')+'<button class="primary" id="done">Done</button></div>'
  if(!window.paintedRegions)html+='<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
- buttons(html+'</div></section>',{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>toggle(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge),letters:()=>letters(save.cleared,forge)})
+ buttons(html+'</div></section>',{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>controlsMenu(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge),letters:()=>letters(save.cleared,forge)})
 }
 function wardrobe(){
  const current=armsIndex(),actions={done:forge}
@@ -112,12 +125,57 @@ function letters(stage,back){
  const nav='<div class="row"><button id="older" '+(stage===1?'disabled':'')+'>Earlier</button><button id="back" class="primary">Back</button><button id="later" '+(stage===save.cleared?'disabled':'')+'>Later</button></div>'
  buttons('<section class="letters">'+head+body+nav+'</section>',{back,older:()=>letters(stage-1,back),later:()=>letters(stage+1,back)})
 }
-function toggle(back){save.muted=!save.muted;mute(save.muted);if(!save.muted)unlock();persist();back()}
-function guide(back){
- let html='<small>Field guide</small><h1>Command the line</h1><p>Train up to 20 units. Hold sets a shield line at your front soldier. When the horn sounds, Hold blocks 88% of the incoming volley. Attack again once it lands.</p><p><strong>Parry.</strong> Switch to Hold just before a melee blow. For 0.9 seconds your Swordsmen, Spearmen and Knights block 88% of the damage and delay the attacker. The gold bar refills in 6 seconds. Hold still works against volleys while it refills.</p><p> Fall back calls the army to your gate. Attack follows the front. Flick to scout or drag the strip above. Tap an order to follow your army.</p><p>Tap a fighter to take control. Tap the ground to move or tap a red soldier to pursue them. Your special attack prioritizes that target in range. Use Cleave against groups, Snipe to pick off archers, Bash to push attackers back or Crush to break a gate. Release returns it to formation. Volley calls down arrows every 18 seconds. Both keeps fire on attackers. From Stonebridge through Salt Road, tower volleys hit up to four troops near the gate. At Stonebridge, damaging the gate to half strength disables the extra bows. Keep your bows back. From Stonebridge, a trebuchet joins sieges after two minutes. Keep two soldiers beyond the midpoint when it fires to hit the gate. Otherwise it targets the road. From Pine Ridge, untimed Standard and Veteran campaign sieges become duels at 3:00. Push two troops across before each shot or your gate takes 25% damage. Oaths and daily raids are exempt.</p>'
- const tips=['Delivers gold. Each extra miner earns less. Limit four.','Closes quickly and cuts through Spearmen.','Shoots over your front line. Weak against shields.','Blocks arrows and stops Knights. Protects Archers.','Hammer strikes hit nearby troops and smash gates.']
- roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · '+cost+'</strong>'+tips[i]+'</span></div>')
- buttons(html+'<button id="back" class="primary">Back</button>',{back})
+function controlsMenu(back){
+ const s=save.settings
+ const rows=sliders.map(([id,label,min,max])=>'<label>'+label+'<input id="'+id+'-mix" type="range" min="'+min+'" max="'+max+'" step="5" value="'+s[id]+'"><output id="'+id+'-value">'+s[id]+'%</output></label>').join('')
+ const toggle=(id,name,on)=>'<button id="'+id+'" aria-pressed="'+on+'">'+name+' '+(on?'on':'off')+'</button>'
+ const haptics=typeof navigator.vibrate==='function'
+ const options=toggle('soundSwitch','Sound',!save.muted)+toggle('shakeSwitch','Shake',!calm&&s.shake!==false)+(haptics?toggle('tapSwitch','Haptics',!!s.taps):'')
+ function update(){applySettings();persist();controlsMenu(back)}
+ buttons('<section class="controls-menu"><h1>Controls</h1>'+rows+'<div class="row">'+options+'</div><div class="row"><button id="defaults">Reset controls</button><button id="done" class="primary">Done</button></div></section>',{
+  soundSwitch:()=>{save.muted=!save.muted;update();if(!save.muted){unlock();sound('select')}},
+  shakeSwitch:()=>{s.shake=s.shake===false;update()},
+  tapSwitch:()=>{s.taps=!s.taps;update();vibrate(14)},
+  defaults:()=>{Object.assign(s,{music:100,effects:100,pan:100,shake:true,taps:false});save.muted=false;update()},
+  done:()=>{music(0);back()}
+ })
+ $('#shakeSwitch').disabled=calm
+ for(const [id] of sliders){
+  const input=$('#'+id+'-mix')
+  input.oninput=()=>{
+   s[id]=+input.value
+   $('#'+id+'-value').textContent=input.value+'%'
+   applySettings()
+   if(id==='music')music(b?.level||1)
+  }
+  input.onchange=()=>{persist();if(id==='effects')sound('train')}
+ }
+}
+function vibrate(ms){if(save.settings.taps&&navigator.vibrate)navigator.vibrate(ms)}
+function guide(back,section=0){
+ const tabs=['Orders','Troops','Sieges']
+ const nav=tabs.map((label,i)=>'<button id="guide'+i+'" aria-pressed="'+(section===i)+'">'+label+'</button>').join('')
+ const pages=[
+  [
+   ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Your 20 slots include queued troops.'],
+   ['Command the line','Hold at the front. Fall back to the gate. Flick to scout, tap to brake. Orders recenter the view.'],
+   ['Time a parry','Switch to Hold just before impact. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
+   ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, even during parry cooldown. Then Attack.']
+  ],[],
+  [
+   ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, half gate health ends the extra fire.'],
+   ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
+   ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
+   ['Artillery duel','From stage 4, untimed Standard and Veteran assaults enter a duel at 3:00. Keep two across or lose 25% gate health. No duels in oaths or raids.']
+  ]
+ ]
+ let html='<section class="fieldbook"><div class="book-head"><small>Field guide</small><button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
+ if(section===1){
+  html+='<p>Tap a blue fighter, then open ground to move or a red soldier to pursue. Specials recover in seven seconds. Release returns your fighter to formation.</p>'
+  const tips=['Carries gold to the keep. Each extra miner earns less. Limit four.','Cuts through spears. Cleave hits up to three enemies.','Punishes swords. Snipe reaches a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Support every three spears with at least two other fighters.','Crush breaks gates and hits up to four targets. Watch for spears.']
+  roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
+ }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
+ buttons(html+'</section>',{back,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
 }
 function pause(){
  pan.cancel()
@@ -128,8 +186,8 @@ function pause(){
  const captain=b.stage>=2&&!home?'<p class="orders"><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':''
  const head='<div class="council">'+portrait(home?5:b.level-1)+'<div><small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1></div></div>'
  const text='<p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+(b.terrain?'<p>'+terrainHint(b.stage)+(b.stage===6?' · '+Math.ceil(b.terrain.supply)+' healing left':'')+'</p>':'')+detail+captain
- const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
- buttons('<div class="pause-grid"><div>'+head+text+'</div><div>'+controls+'</div></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),home:title,leave:campaign,resume,guide:()=>guide(pause),audio:()=>toggle(pause)})
+ const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Controls</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
+ buttons('<div class="pause-grid"><div>'+head+text+'</div><div>'+controls+'</div></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),home:title,leave:campaign,resume,guide:()=>guide(pause),audio:()=>controlsMenu(pause)})
 }
 function openReview(back){
  const r=recording.reader()
@@ -224,7 +282,7 @@ function finish(){
  music(0);track();ending=1.35;$('#hud').inert=true;banner('',0)
  const win=b.result===1
  if(b.bases.some(u=>u.hp<=0))sound('breach')
- sound(win?'victory':'defeat');burst(win?'victory':'defeat',win?21:-21,0,win?1:-1)
+ vibrate(win?[14,55,18]:36);sound(win?'victory':'defeat');burst(win?'victory':'defeat',win?21:-21,0,win?1:-1)
  if(b.daily){
   if(win){
    save.raids??={}
@@ -296,6 +354,7 @@ $('#strike').onclick=()=>{
  const index=b.events.length
  if(!b.strike()){banner('Move closer to a target',1.5);return}
  if(!calm&&b.selected.type!==2)impactPause=.044
+ vibrate(12)
  recording.command('strike')
  for(const [name,x,z] of b.events.slice(index)){sound(name);burst(name,x,z)}
  hud()
@@ -414,7 +473,7 @@ function frame(now){
  if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
  if(name==='terrain'){banner(value,2.4);sound(b.stage===6?'select':b.stage===14?'bell':'forge');continue}
- if(name==='parry'){banner('Parried · Attacker staggered',1.25);if(!calm)impactPause=.059}
+ if(name==='parry'){banner('Parried · Attacker staggered',1.25);if(!calm)impactPause=.059;vibrate(21)}
  if(name==='wagon'){banner('Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
  if(name==='crossing'){banner('Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
  if(name==='cutoff'){banner('Road secured · Patrol cut off',3);sound('upgrade');continue}
