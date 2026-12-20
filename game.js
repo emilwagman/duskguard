@@ -1,3 +1,4 @@
+import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
 import {panCamera} from './pan.js'
 import {installTouchGuard} from './touch.js'
@@ -23,20 +24,16 @@ let current=Math.min(stages.length,save.cleared+1)
 const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 let accumulator=0
 const points=()=>Math.floor(save.cleared/3)-save.perks.reduce((a,v)=>a+v,0)
-let checkpoint=null,lastWrite=0
-try{
- let stored=JSON.parse(localStorage.getItem('duskguard-battle'))
- if(stored?.version===2&&Number.isInteger(stored.stage)&&stored.stage>0&&(stored.watch||stored.daily&&daily(new Date(stored.daily)).stage===stored.stage||stored.stage<=Math.min(save.cleared+1,15))&&Array.isArray(stored.perks)&&stored.state){
-  const copy=battle(stored.stage,stored.perks,stored.difficulty,stored.watch,stored.oath);copy.restore(stored);checkpoint=stored
- }
-}catch{}
+const slots=checkpoints(save.cleared)
+let lastWrite=0
 function saveBattle(){
  if(!visible||!b||!playing||b.result)return
- try{localStorage.setItem('duskguard-battle',JSON.stringify(b.checkpoint()));lastWrite=b.time}catch{}
+ slots.write(b)
+ lastWrite=b.time
 }
 function forgetBattle(){
- checkpoint=null;lastWrite=0
- try{localStorage.removeItem('duskguard-battle')}catch{}
+ slots.clear(b)
+ lastWrite=0
 }
 window.addEventListener('pagehide',saveBattle)
 const difficulty=['Story','Standard','Veteran']
@@ -63,19 +60,19 @@ function campaign(){
  if(!map.open)map.showModal()
 }
 map.oncancel=e=>{e.preventDefault();if(visible&&b&&!b.result){map.close();document.body.classList.add("fighting");if(playing)music(b.level)}}
-panel.oncancel=e=>{e.preventDefault();if(map.open||splash.open)panel.close();else if(b?.result)campaign();else resume()}
+panel.oncancel=e=>{e.preventDefault();if(map.open||splash.open)panel.close();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
 function forge(){
  const labels=['Deep veins','Tempered armor','Keen edges']
  const desc=['+1.5 gold per delivery','+4% troop health','+4% attack damage']
- let html='<small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><p>Clear each region to earn an upgrade point. Reassign points between battles.</p><b>◆ '+points()+' available</b>'
+ let html='<section class="forge-layout"><div><small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><p>Earn a point every three stages. Reassign between battles.</p><b>◆ '+points()+' available</b></div><div class="perks">'
  let acts={}
  labels.forEach((v,i)=>{
  html+='<button class="wide" id="perk'+i+'" '+(points()<=0||save.perks[i]>=3?'disabled':'')+'>'+icon([0,3,1][i])+'<span><strong>'+v+'</strong>'+desc[i]+'</span><b>'+save.perks[i]+' / 3</b></button>'
  acts['perk'+i]=()=>{if(points()>0){save.perks[i]++;sound('upgrade');persist();forge()}}
  })
- html+='<div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button><button class="primary" id="done">Done</button></div>'
+ html+='</div><div class="forge-actions"><div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button><button class="primary" id="done">Done</button></div>'
  if(!window.paintedRegions)html+='<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
- buttons(html,{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>toggle(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge)})
+ buttons(html+'</div></section>',{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>toggle(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge)})
 }
 function toggle(back){save.muted=!save.muted;mute(save.muted);if(!save.muted)unlock();persist();back()}
 function guide(back){
@@ -88,11 +85,17 @@ function pause(){
  pan.cancel()
  saveBattle()
  music(0)
- buttons('<small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1><p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+(!b.watch&&!b.daily?'<p>★ '+feat(b.stage)[0]+'</p>':'')+(b.stage>=2&&!b.watch?'<p><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':'')+'<div class="row"><button id="guide">Field guide</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><div class="row"><button id="leave">Map</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),leave:campaign,resume,guide:()=>guide(pause),audio:()=>toggle(pause)})
+ const home=b.watch||b.daily
+ const detail=home?'':'<p class="feat">★ '+feat(b.stage)[0]+'</p>'
+ const captain=b.stage>=2&&!home?'<p class="orders"><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':''
+ const head='<small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1>'
+ const text='<p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+detail+captain
+ const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
+ buttons('<div class="pause-grid"><div>'+head+text+'</div><div>'+controls+'</div></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),home:title,leave:campaign,resume,guide:()=>guide(pause),audio:()=>toggle(pause)})
 }
 function resume(){panel.close();if(playing)music(b.level)}
 function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||false,day=restore?.daily){
- forgetBattle()
+ lastWrite=0
  pan.cancel()
  accumulator=0
  const challenge=day?daily(new Date(day)):null
@@ -100,6 +103,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  b=battle(n,challenge?.perks||restore?.perks||[...save.perks],challenge?1:restore?.difficulty??save.difficulty,watch,oath,challenge?.seed)
  if(challenge){challenge.setup(b);b.daily=challenge.id}
  if(restore)b.restore(restore)
+ else slots.clear(b)
  prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
  $('#spell').hidden=n<6||b.banned(2)
@@ -249,11 +253,12 @@ function hud(){
  $('#strike').disabled=u.special>0
  $('#strike').textContent=u.special>0?Math.ceil(u.special)+'s':skills[u.type]
  }
+ const contest=b.crossing&&!b.sent&&b.time>=b.muster-18
  const firing=b.engine&&b.time>=120&&b.time<b.nextStone
  const aim=b.locked===b.nextStone?b.aimed:b.units.filter(u=>u.type&&u.side>0&&u.x>=0).length>=2
- $('#callout').textContent=firing&&!b.selected?'Trebuchet · '+(aim?'Gate':'Road')+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):''
+ $('#callout').textContent=contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?'Trebuchet · '+(aim?'Gate':'Road')+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):''
  let {width,focus}=position()
- $('#map').innerHTML=(b.warning>0?'<i style="left:'+(50+(b.targetX-5)*100/48)+'%;width:20.84%;background:#ff803c80"></i>':'')+[...b.units,...b.bases].map(u=>'<i style="left:'+(50+u.x*100/48)+'%;background:'+(u.side>0?'#6ea6ff':'#f0564f')+'"></i>').join('')+'<i style="border:1px solid white;left:'+(50+(focus-width/2)*100/48)+'%;width:'+width*100/48+'%"></i>'
+ $('#map').innerHTML=(b.crossing&&!b.sent?'<i style="left:50%;width:5px;background:#ffe49e"></i>':'')+(b.warning>0?'<i style="left:'+(50+(b.targetX-5)*100/48)+'%;width:20.84%;background:#ff803c80"></i>':'')+[...b.units,...b.bases].map(u=>'<i style="left:'+(50+u.x*100/48)+'%;background:'+(u.side>0?'#6ea6ff':'#f0564f')+'"></i>').join('')+'<i style="border:1px solid white;left:'+(50+(focus-width/2)*100/48)+'%;width:'+width*100/48+'%"></i>'
 }
 function frame(now){
  const dt=Math.min(.1,(now-previous)/1000);previous=now
@@ -265,13 +270,16 @@ function frame(now){
  accumulator-=1/30
  let time=b.time
  b.step(1/30)
- if(time<165&&b.time>=165)banner('Reinforcements · Gold income increased')
+ if(time<165&&b.time>=165)banner('Treasury · Gold income increased')
  for(let [name,x,z,value] of b.events){
  if(name==='gold'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
  const label=document.createElement('span')
  label.className='deposit';label.textContent='+'+value
  $('#hud').append(label);setTimeout(()=>label.remove(),900)
  }
+ if(name==='wagon'){banner('Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
+ if(name==='crossing'){banner('Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
+ if(name==='cutoff'){banner('Road secured · Patrol cut off',3);sound('upgrade');continue}
  if(name==='engine'){sound('rally');banner('Trebuchet ready · Send two soldiers past the centre to target the gate',5);continue}
  if(name==='launch'){sound('bow',-1);continue}
  if(name==='stone'){burst('heavy',x,z);sound('heavy',.7);banner(value?'Direct hit · Gate struck':'Stone landed on the road',1.8);continue}
@@ -299,23 +307,25 @@ function frame(now){
 function title(){
  music(0);visible=false;playing=false;map.close();panel.close();$('#hud').hidden=true
  document.body.classList.remove('fighting')
- $('#daily').hidden=!!checkpoint
- $('#daily').textContent=save.raids?.[daily().id]?'Daily ✓':'Daily battle'
- $('#watch').hidden=!!checkpoint||save.cleared<3
+ const checkpoint=slots.get('campaign')
+ $('#daily').textContent=slots.get('daily')?.daily===daily().id?'Resume daily':save.raids?.[daily().id]?'Daily ✓':'Daily battle'
+ $('#watch').hidden=save.cleared<3
+ $('#watch').textContent=slots.get('watch')?'Resume watch':'Night Watch'
  $('#journey').textContent=checkpoint?'Resume battle':save.cleared===15?'Campaign':save.cleared?'Continue':'Begin campaign'
  if(!splash.open)splash.showModal()
 }
 splash.oncancel=e=>e.preventDefault()
-$('#journey').onclick=()=>{sound('upgrade');if(checkpoint)start(checkpoint.stage,checkpoint);else campaign()}
+$('#journey').onclick=()=>{sound('upgrade');const checkpoint=slots.get('campaign');if(checkpoint)start(checkpoint.stage,checkpoint);else campaign()}
 $('#how').onclick=()=>guide(()=>panel.close())
 $('#settings').onclick=forge
 $('#daily').onclick=()=>{
- const d=daily(),best=save.raids?.[d.id]
+ const d=daily(),best=save.raids?.[d.id],stored=slots.get('daily')
+ if(stored?.daily===d.id)return start(stored.stage,stored)
  const url=window.paintedRegions?.[Math.ceil(d.stage/3)-1]||'region'+Math.ceil(d.stage/3)+'.jpg'
- buttons('<div class="raid-art"><small>Daily battle · '+d.id+'</small><h1>'+d.title+'</h1></div><p>'+d.brief+'</p><small>'+(best?'Best score · '+best:'Standard · Fixed starting army')+'</small><p>Every commander gets the same field until midnight UTC. Campaign progress stays separate.</p><div class="row"><button id="back">Back</button><button id="fight" class="primary">March out</button></div>',{back:()=>panel.close(),fight:()=>start(d.stage,null,false,false,d.id)})
+ buttons('<div class="raid-art"><small>Daily battle · '+d.id+'</small><h1>'+d.title+'</h1></div><p>'+d.brief+'</p><small>'+(best?'Best score · '+best:'Standard · Fixed starting army')+'</small><p>Same field for everyone until midnight UTC.</p><div class="row"><button id="back">Back</button><button id="fight" class="primary">March out</button></div>',{back:()=>panel.close(),fight:()=>start(d.stage,null,false,false,d.id)})
  panel.querySelector('.raid-art').style.backgroundImage='linear-gradient(#080e1a60,#080e1acc),url("'+url+'")'
 }
-$('#watch').onclick=()=>buttons('<small>'+difficulty[save.difficulty]+' · Best '+clock(save.records?.[save.difficulty]||0)+'</small><h1>Night Watch</h1><p>Survive as many waves as you can. All troops are available. Each fourth wave brings a captain. Breach the red gate to restore 200 keep health and earn 125 gold.</p><div class="row"><button id="back">Back</button><button id="fight" class="primary">Stand guard</button></div>',{back:()=>panel.close(),fight:()=>start(15,null,true)})
+$('#watch').onclick=()=>slots.get('watch')?start(15,slots.get('watch')):buttons('<small>'+difficulty[save.difficulty]+' · Best '+clock(save.records?.[save.difficulty]||0)+'</small><h1>Night Watch</h1><p>Survive as many waves as you can. All troops are available. Each fourth wave brings a captain. Breach the red gate to restore 200 keep health and earn 125 gold.</p><div class="row"><button id="back">Back</button><button id="fight" class="primary">Stand guard</button></div>',{back:()=>panel.close(),fight:()=>start(15,null,true)})
 for(let i=0;i<42;i++){
  const spark=document.createElement('span')
  spark.style.cssText='left:'+Math.random()*91+'%;top:'+(50+Math.random()*50)+'%;animation-delay:-'+Math.random()*10+'s'

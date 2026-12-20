@@ -175,3 +175,51 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
 #panel .raid-art{background-size:cover;background-position:center 45%;padding:30px 6px 6px;border:1px solid #bb9354;text-shadow:0 2px 3px #111}
 #panel .raid-art small{color:#fff3ce}
 @media(max-height:340px){#panel .raid-art{padding:9px 4px 0}#mast #skirmish button:not([hidden]){min-height:34px}}
+#panel .feat{color:#ffdc91}
+#panel .orders{color:#bbcadc}
+@media (orientation:landscape) and (max-height:430px) {
+ #panel:has(.pause-grid){width:min(94vw,820px);padding:14px}
+ .pause-grid{display:grid;grid-template-columns:1.16fr 1fr;gap:14px;align-items:center}
+ #panel .pause-grid .row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+ #panel .pause-grid button{padding:5px;font-size:14px}
+ #panel .pause-grid #resume:nth-child(3){grid-column:1/-1}
+ #panel .pause-grid p{margin:5px auto;font-size:13px}
+ #panel .pause-grid h1{font-size:22px}
+ #panel .pause-grid .orders{font-size:12px}
+ #panel .pause-grid>div:last-child{position:sticky;bottom:0;top:0}
+ #panel:has(.raid-art) p{margin:6px auto}
+}
+@media (orientation:landscape) and (max-height:294px){
+ #panel:has(.raid-art){padding:10px 14px}
+ #panel .raid-art{padding:6px 6px}
+ #panel .raid-art h1{font-size:22px}
+ #panel .raid-art h1::after,#panel .pause-grid h1::after{display:none}
+ #panel:has(.raid-art) p{font-size:13px;margin:4px auto}
+ #panel:has(.raid-art) .row{margin-top:4px}
+}
+@media(orientation:landscape) and (max-height:490px) {
+ #panel:has(.forge-layout){width:min(97vw,900px);padding:13px 15px}
+ .forge-layout{display:grid;grid-template-columns:1fr 1.15fr;column-gap:18px;align-items:center}
+ .forge-layout .perks{grid-row:1/3;grid-column:1}
+ .forge-layout .forge-actions{grid-column:2}
+ #panel .forge-layout .wide{padding:4px 8px;gap:6px;margin:6px 0;min-height:54px;font-size:12px}
+ #panel .forge-layout .wide strong{font-size:15px}
+ #panel .forge-layout .portrait{height:42px;width:47px}
+ #panel .forge-layout button{padding:4px 9px;min-height:38px;font-size:14px}
+ #panel .forge-layout h1{margin:2px auto}
+ #panel .forge-layout h1::after{display:none}
+ #panel .forge-layout p{font-size:13px;margin:3px auto}
+ #panel .forge-layout .row{margin-top:5px}
+ #panel .forge-layout #download{padding:6px 0 0;font-size:12px}
+}
+@media(orientation:landscape) and (max-height:300px){
+ #panel .forge-layout>div:first-child p,#panel .forge-layout>div:first-child small{display:none}
+ #panel .forge-layout h1{font-size:20px;display:inline;margin-right:10px}
+ #panel .forge-layout button{font-size:13px;padding:4px 6px}
+ #panel .forge-layout .wide{margin:3px auto}
+ #panel:has(.stats) h1::after{display:none}
+ #panel:has(.stats) p{font-size:13px;margin:4px auto}
+ #panel:has(.stats) .stats{margin:3px auto;padding:4px 0}
+ #panel:has(.stats) h1{font-size:21px}
+ #panel:has(.stats) button{min-height:40px}
+}

@@ -106,6 +106,8 @@ export function daily(date=new Date()){
   const brief=detail?orders+' '+detail:orders
   const seed=((day+100000000)*48271+13613)%2147483646+1
   return {id,title,brief,stage,seed,perks:[...perks],setup(b){
+    b.daily=id
+    b.crossing=false
     b.name=title
     b.brief=brief
     deploy(b)

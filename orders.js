@@ -29,7 +29,24 @@ export function encounter(b,dt,add){
  const {stage,time,level}=b
  // Once per battle a province sends a specific reserve. The horn gives
  // the player time to recruit the counter before contact.
- const reserve=[null,null,[1,1],[2,1],[3],[1,2], [4,1]][level+Number(stage===15)]
+ if(stage===5&&!b.daily&&time>=61&&time-dt<61){
+  // The final wagon is still exposed. The raiders send a column of
+  // shields first, with bowmen and swords following close behind.
+  for(const [i,type] of [3,3,2,2,1].entries())add(-1,type,17+i*.75)
+  b.events.push(['wagon',18,0])
+ }
+ const crossing=b.crossing
+ const reserve=crossing?({4:[1,1,2],7:[3,3],11:[4,2],14:[4,3]})[stage]:[null,null,[1,1],[2,1],[3],[1,2],[4,1]][level+Number(stage===15)]
+ if(crossing&&!b.sent&&time>=b.muster-18){
+  if(time-dt<b.muster-18)b.events.push(['crossing',0,0])
+  if(b.units.filter(u=>u.type&&u.side===1&&u.hp>0&&u.x>=0).length>=2){
+   b.control+=dt
+   if(b.control>=4){
+    b.sent=true;b.captured=true
+    b.events.push(['cutoff',0,0])
+   }
+  }else b.control=0
+ }
  if(reserve&&!b.sent&&time>=b.muster){
   b.sent=true
   for(const [i,t] of reserve.entries())add(-1,t,20+i*.7)

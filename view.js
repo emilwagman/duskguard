@@ -252,6 +252,19 @@ function projectiles(b,dt){
  if(salvo.length)salvo=salvo.filter(a=>a.age<.42)
 }
 function overlays(b,t){
+ if(b.crossing){
+  const color=b.captured?0x376cc1:b.sent?0x993028:0xf5c15b
+  draw(0,0x56391c,0,1.88,-3.3,.09,3.8,.09)
+  draw(1,0xe7be70,0,3.82,-3.3,.18,.26,.18)
+  for(let j=0;j<10;j++){
+   const fold=still?0:.1*sin(t*4-j*.57)
+   draw(0,color,.09+j*.14,3.31+fold,-3.3+fold,.145,.69-j*.05,.065)
+  }
+  if(!b.sent){
+   for(let j=-4;j<=4;j++)draw(5,j+4<b.control*2.25?0x83baff:color,0,.052,j*.66,.077,.034,.42)
+  }
+ }
+
  if(b.order===1&&b.line!=null){
   for(let j=-4;j<=4;j++)draw(5,0xb3daff,b.line,.06,j*.68,.096,.037,.41)
   for(const v of [-1,1])draw(5,0xe4eeff,b.line+v*.176,.083,3.124,.45,.055,.116,0,v*.65)

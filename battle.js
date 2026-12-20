@@ -5,18 +5,18 @@ export const stages=[
  ['Westford','Build a mining crew and train Swordsmen. Gather a company before storming the red gate.',2,'111',7,.64],
  ['Stonebridge','Enemy archers cover the bridge. Screen your bowmen with Swordsmen.',3,'1112',6,.70],
  ['Windmill Hill','The garrison calls for reserves at half strength. Keep a second line ready.',3,'1211',5.9,.72],
- ['Pine Ridge','Spearmen block half of incoming arrow damage. Station them ahead of Archers.',4,'2121',6.2,.73],
+ ['Pine Ridge','Spearmen block arrows. Get two troops past the flag for 4s before the reserves arrive.',4,'2121',6.2,.73],
  ['Frostwatch','Hold for 95 seconds while the villagers escape, or take the enemy gate first.',4,'21131',4.6,.76],
  ['North Pass','Order a Volley when enemy troops mass together. Your garrison fires every 18 seconds on command.',4,'1132',5.6,.77],
- ['Salt Road','The road is held by spears. Use Swordsmen to close the distance.',4,'3113',5.7,.78],
+ ['Salt Road','Break their spear line with Swordsmen. Cross the flag to cut off reinforcements.',4,'3113',5.7,.78],
  ['Cape Guard','Knights hammer down gates. Support them with bowmen against enemy spears.',5,'2312',5.2,.82],
  ['Tidehaven','Capture the port within 155 seconds. Keep your siege force moving.',5,'31212',5.1,.82],
  ['Ash Ridge','A raiding party is headed for your mine. Recruit a guard early.',5,'11132',4.4,.85],
- ['Iron Hill','Enemy Knights lead the attack. Spears do extra damage against plate.',5,'4112',5.6,.85],
+ ['Iron Hill','Counter Knights with Spearmen. Cross the flag to stop a second charge.',5,'4112',5.6,.85],
  ['Black Forge','Hold for 145 seconds or take the forge first. Watch for double waves.',5,'32114',4.8,.87],
  ['Kingsford','Archers cover the crossing. Lead with shields and time your Volley.',5,'32214',5.55,.88],
- ['Abbey Road','The city watch reinforces the gate at half strength. Bring reserves.',5,'431212',5.4,.89],
- ['The Last Keep','Defeat the Marshal and take the royal gate. His household guard will fight to the last.',5,'431212',5.55,.89]
+ ['Abbey Road','Cut off the armoured patrol at the flag. The city watch rallies at half gate health.',5,'431212',5.4,.89],
+ ['The Last Keep','Train a guard before your fourth miner. Defeat Marshal Aldren and take the royal gate.',5,'431212',5.55,.89]
 ]
 export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,initialSeed){
  const [name,brief,limit,deck,interval,strength]=stages[stage-1]
@@ -29,6 +29,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  Object.assign(b,{oath:oath&&!watch,line:null,blocks:0,sent:false,muster:[0,0,45,56,61,72][level],salvo:stage===2?18:32,warning:0,targetX:0})
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=3,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
+ b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
  b.command=order=>command(b,order)
  b.cap=b.oath&&level===2?11:20
  b.minerCap=b.oath&&level===1?1:4
@@ -37,14 +38,14 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const roll=()=>{const v=seed/2147483647;seed=seed*16807%2147483647;return v}
  let rally=false,serial=0,wave=0,rank=0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
-  state:{nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
+  state:{control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
   selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
   const saved=data.state
   if(data.version!==2||stage!==data.stage||saved.units.length>44||saved.bases.length!==2||!Number.isFinite(saved.time))throw Error('Invalid battle')
   seed=data.seed;rally=data.rally;serial=data.serial;wave=data.wave;rank=data.rank
   for(const field of ['round','breaches','time','units','order','gold','queue','losses','kills','earned','mana','wave','bases'])b[field]=saved[field]
-  for(const key of ["nextStone","locked","siegeHit","aimed","siegeX","line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
+  for(const key of ["control","captured","nextStone","locked","siegeHit","aimed","siegeX","line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
   if(!saved.nextStone)b.nextStone=Math.max(140,20*(1+Math.floor(b.time/20)))
   b.selected=b.units[data.selected]||null
  }
