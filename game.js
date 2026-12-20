@@ -1,3 +1,5 @@
+import {dispatch as fieldLetter} from './letters.js'
+import {hint as terrainHint} from './terrainRules.js'
 import {recorder} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
@@ -87,13 +89,21 @@ function forge(){
  html+='<button class="wide" id="perk'+i+'" '+(points()<=0||save.perks[i]>=3?'disabled':'')+'>'+icon([0,3,1][i])+'<span><strong>'+v+'</strong>'+desc[i]+'</span><b>'+save.perks[i]+' / 3</b></button>'
  acts['perk'+i]=()=>{if(points()>0){save.perks[i]++;sound('upgrade');persist();forge()}}
  })
- html+='</div><div class="forge-actions"><div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button><button class="primary" id="done">Done</button></div>'
+ html+='</div><div class="forge-actions"><div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button>'+(save.cleared?'<button id="letters">Letters</button>':'')+'<button class="primary" id="done">Done</button></div>'
  if(!window.paintedRegions)html+='<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
- buttons(html+'</div></section>',{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>toggle(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge)})
+ buttons(html+'</div></section>',{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>toggle(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge),letters:()=>letters(save.cleared,forge)})
+}
+function letters(stage,back){
+ const letter=fieldLetter(stage)
+ if(!letter||stage>save.cleared)return
+ const head='<small>Field letter '+stage+' / '+save.cleared+' · '+stages[stage-1][0]+'</small>'
+ const body='<div class="council">'+portrait(letter.portrait)+'<h1>'+letter.author+'</h1></div><blockquote>“'+letter.text+'”</blockquote>'
+ const nav='<div class="row"><button id="older" '+(stage===1?'disabled':'')+'>Earlier</button><button id="back" class="primary">Back</button><button id="later" '+(stage===save.cleared?'disabled':'')+'>Later</button></div>'
+ buttons('<section class="letters">'+head+body+nav+'</section>',{back,older:()=>letters(stage-1,back),later:()=>letters(stage+1,back)})
 }
 function toggle(back){save.muted=!save.muted;mute(save.muted);if(!save.muted)unlock();persist();back()}
 function guide(back){
- let html='<small>Field guide</small><h1>Command the line</h1><p>Train up to 20 units. Hold sets a shield line at your front soldier. When the horn sounds, Hold blocks 88% of the incoming volley. Attack again once it lands. Fall back calls the army to your gate. Attack follows the front. Flick to scout or drag the strip above. Tap an order to follow your army.</p><p>Tap a fighter to take control. Tap the ground to move. Use Cleave against groups, Snipe to pick off archers, Bash to push attackers back or Crush to break a gate. Release returns it to formation. Volley calls down arrows every 18 seconds. Both keeps fire on attackers. From Windmill Hill, a trebuchet joins sieges after two minutes. Keep two soldiers beyond the midpoint when it fires to hit the gate. Otherwise it targets the road.</p>'
+ let html='<small>Field guide</small><h1>Command the line</h1><p>Train up to 20 units. Hold sets a shield line at your front soldier. When the horn sounds, Hold blocks 88% of the incoming volley. Attack again once it lands.</p><p><strong>Parry.</strong> Switch to Hold just before a melee blow. For 0.9 seconds your Swordsmen, Spearmen and Knights block 88% of the damage and delay the attacker. The gold bar refills in 6 seconds. Hold still works against volleys while it refills.</p><p> Fall back calls the army to your gate. Attack follows the front. Flick to scout or drag the strip above. Tap an order to follow your army.</p><p>Tap a fighter to take control. Tap the ground to move. Use Cleave against groups, Snipe to pick off archers, Bash to push attackers back or Crush to break a gate. Release returns it to formation. Volley calls down arrows every 18 seconds. Both keeps fire on attackers. From Stonebridge through Salt Road, tower volleys hit up to four troops near the gate. At Stonebridge, damaging the gate to half strength disables the extra bows. Keep your bows back. From Stonebridge, a trebuchet joins sieges after two minutes. Keep two soldiers beyond the midpoint when it fires to hit the gate. Otherwise it targets the road.</p>'
  const tips=['Delivers gold. Each extra miner earns less. Limit four.','Closes quickly and cuts through Spearmen.','Shoots over your front line. Weak against shields.','Blocks arrows and stops Knights. Protects Archers.','Hammer strikes hit nearby troops and smash gates.']
  roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · '+cost+'</strong>'+tips[i]+'</span></div>')
  buttons(html+'<button id="back" class="primary">Back</button>',{back})
@@ -106,7 +116,7 @@ function pause(){
  const detail=home?'':'<p class="feat">★ '+feat(b.stage)[0]+'</p>'
  const captain=b.stage>=2&&!home?'<p class="orders"><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':''
  const head='<div class="council">'+portrait(home?5:b.level-1)+'<div><small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1></div></div>'
- const text='<p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+detail+captain
+ const text='<p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+(b.terrain?'<p>'+terrainHint(b.stage)+(b.stage===6?' · '+Math.ceil(b.terrain.supply)+' healing left':'')+'</p>':'')+detail+captain
  const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
  buttons('<div class="pause-grid"><div>'+head+text+'</div><div>'+controls+'</div></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),home:title,leave:campaign,resume,guide:()=>guide(pause),audio:()=>toggle(pause)})
 }
@@ -177,7 +187,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  if(restore){playing=true;banner('Battle restored',2);render(b,sceneTime,.1);pause()}
 }
 function begin(){
- if(!playing){playing=true;music(b.level);banner(b.stage===1?'Miners work automatically. Hold until your troops are ready.':'Tap a fighter to lead it. Swipe to scout.',4)}
+ if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Miners work automatically. Hold until ready.':b.stage===3?'Switch to Hold just before a blow to parry.':'Tap a fighter to lead it. Flick to scout.',2.8)}
 }
 function finish(){
  forgetBattle()
@@ -235,7 +245,8 @@ function results(){
  if(win&&!b.oath)msg+=(msg==='Your keep survived.'?' ':'<br>')+(b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health · '+(feat(b.stage)[1](b)?'★':'☆')+' '+feat(b.stage)[0]
  if(b.oath)msg=win?'Oath kept · '+oaths[b.level-1][0]+' · Seal earned':oaths[b.level-1][1]
  if(b.oath&&b.level===5&&b.losses>18)heading='Oath broken'
- buttons('<small>'+b.name+' · '+difficulty[b.difficulty]+'</small><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'<div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>start(b.stage+1),epilogue:chronicle})
+ const note=win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
+ buttons('<small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+note+'<h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'<div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>start(b.stage+1),epilogue:chronicle,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Snipe','Bash','Crush']
 const instructions=['','Cut through three enemies','Pick off a bowman behind the line','Push troops back and interrupt attacks','Smash the gate and nearby defenders']
@@ -244,7 +255,7 @@ const recruits=roster.map(([name,cost],i)=>{
  el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');hud()}}
  $('#hud nav').append(el);return el})
 let orders=[...$('#orders').children].slice(0,3)
-orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('order',i);track();sound(['retreat','hold','attack'][i]);if(i===1)banner('Shields up · Holding the line',1.5);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
+orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('order',i);track();sound(['retreat','hold','attack'][i]);if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Holding the line',1);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
 $('#spell').onclick=()=>{if(b.cast()){recording.command('cast');sound('pulse');burst('pulse');hud()}}
 $('#speed').onclick=e=>{rate=3-rate;e.target.textContent=rate+'×';sound('select')}
 $('#pause').onclick=()=>{if(!b.result)pause()}
@@ -313,6 +324,10 @@ function hud(){
  if(!i)v.querySelector('b').textContent=b.miners()===b.minerCap?'Full':'◆ 60'
  })
  orders.forEach((v,i)=>v.className=b.order===i?'on':'')
+ const hold=orders[1],cooldown=Math.max(0,b.guardReady-b.time)
+ hold.style.setProperty('--guard',Math.round(100*(1-cooldown/6))+'%')
+ hold.classList.toggle('braced',b.order===1&&b.time<b.guardUntil)
+ hold.title=cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
  $('#spell').disabled=b.mana<18;$('#spell').textContent=b.mana<18?'Volley '+Math.ceil(18-b.mana):'Volley!'
  $('#manual').hidden=!b.selected
  if(b.selected){
@@ -346,6 +361,8 @@ function frame(now){
  label.className='deposit';label.textContent='+'+value
  $('#hud').append(label);setTimeout(()=>label.remove(),900)
  }
+ if(name==='terrain'){banner(value,2.4);sound(b.stage===6?'select':'watch');continue}
+ if(name==='parry')banner('Parried · Attacker staggered',1.25)
  if(name==='wagon'){banner('Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
  if(name==='crossing'){banner('Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
  if(name==='cutoff'){banner('Road secured · Patrol cut off',3);sound('upgrade');continue}
@@ -358,7 +375,7 @@ function frame(now){
  if(name==='horn'){sound('rally');continue}
  if(name==='salvo'){banner(value,2.1);continue}
  if(name==='reserve'){sound('watch');banner(captains[b.level-1][0]+' sends '+[...value].map(i=>roster[i][0]).join(' + '));continue}
- sound(name==='block'?'hit':name==='incoming'?'bow':name,(x-position().focus)/position().width*2)
+ sound(name==='incoming'?'bow':name,(x-position().focus)/position().width*2)
  burst(name,x,z,value)
  }
  }

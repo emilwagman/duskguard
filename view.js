@@ -3,14 +3,15 @@ import {makeRoad} from './road.js'
 import * as T from './three.js'
 import {actors,actorPosition} from './actors.js'
 import {terrain} from './terrain.js'
-import {landmarks} from './landmarks.js'
+import {valley} from './valley.js'
+import * as terrainRules from './terrainRules.js'
 const $=s=>document.querySelector(s),R=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,180)
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v))
 const {sin,cos,PI}=Math
-const sky=$('#sky')
-sky.after(R.domElement)
+const landscape=valley(scene)
+document.body.prepend(R.domElement)
 // Sky reflection, warm sun grazing the backs of the helmets and a restrained
-// front light. The low light follows the sun in each painted horizon.
+// front light. The low light follows the sun in the horizon.
 const ambient=new T.HemisphereLight(0xfff8ec,0x92725e,1.66)
 const fill=new T.DirectionalLight(0xe4eeff,1.26)
 fill.position.set(-4,5,8)
@@ -99,7 +100,6 @@ function resize(){
 resize();window.onresize=resize;new ResizeObserver(resize).observe(document.body)
 export function prepare(level){
  setRoad(level)
- $('#sky').style.backgroundImage='url("'+(window.paintedRegions?.[level-1]||'region'+level+'.jpg')+'")'
  document.body.style.background='#121222'
  const [top,ground,key,power,bounce,fog]=daylight[level-1]
  ambient.color.set(top);ambient.groundColor.set(ground);fill.color.set(bounce)
@@ -183,7 +183,7 @@ export function burst(name,x=focus,z=0,side=1){
  }
  if(Math.abs(focus-x)<width/2)shake=Math.max(shake,name==='heavy'?.115:name==='block'?.044:0)
  const big=name==='victory'||name==='defeat'
- const n={hit:5,block:9,heavy:13,fall:3,gold:5,train:0,victory:64,defeat:48}[name]||0
+ const n={hit:4,shaft:3,parry:11,block:6,heavy:13,fall:3,gold:5,train:0,victory:64,defeat:48}[name]||0
  if(big||name==='heavy'||name==='train')dust(x,z,.17,big?4:1.04)
  for(let j=0;j<n&&fx.length<235;j++){
   const ember=name==='gold'||(!big&&name!=='fall'&&j%3!==0)
@@ -367,9 +367,9 @@ export function render(b,t,dt){
   frames=elapsed=0
  }
  const ctx={draw,b,t,focus,width,height,selected:b.selected,beginFighter,endFighter,light,still}
- sky.style.backgroundPosition=(50+focus*1.8)+'% 52%'
- landmarks({...ctx,t:still?0:t,draw:(i,c,x,y,z,w,h,d,r,a)=>draw(i,c,x,y*.51-1.6,z,w*.76,h*.51,d,r,a)})
+ landscape(ctx)
  terrain({...ctx,t:still?0:t})
+ terrainRules.paint(ctx)
  if(b.engine&&b.time>=120)trebuchet(ctx)
  actors(ctx)
  siege(b,still?0:t)

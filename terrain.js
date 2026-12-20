@@ -95,38 +95,6 @@ export function terrain({draw,b,t,focus,width,height,light}){
    draw(1,k%2?moss:leaf,x+.214*Math.cos(k*3.91),-.176-k*.199,4.417,.42-k*.05,.273,.231,k)
   }
  }
- // Split oak posts and rails. Broken runs leave the painted valley visible.
- for(let j=Math.floor(left/2.42);j<=Math.ceil(right/2.42);j++){
-  const x=j*2.42
-  if(Math.abs(x)>19||Math.abs(x+16)<2||rand(j+47)>.83)continue
-  const height=.825+rand(j)*.226
-  if(city){
-   draw(0,mid,x,.544,-3.793,.375,1.117,.423)
-   draw(0,cap,x,1.075,-3.793,.502,.123,.515)
-   draw(1,brick,x,1.273,-3.793,.32)
-   if(rand(j+48)<=.83&&Math.abs(x+2.42)<=19&&Math.abs(x+18.42)>2){
-    draw(0,brick,x+1.21,.257,-3.79,2.4,.51,.38)
-    draw(0,cap,x+1.21,.53,-3.79,2.47,.078,.423)
-    draw(0,iron,x+1.21,.806,-3.79,2.45,.072,.089)
-    for(let k=1;k<7;k++)draw(0,iron,x+k*.344,.727,-3.79,.042,.41,.057)
-   }
-   continue
-  }
-  draw(0,wood,x,height*.446,-3.793,.162,height,.198,rand(j)*.11-.055)
-  draw(0,snow?cap:oak,x,height*.921,-3.793,.178,.073,.214)
-  if(Math.abs(x+2.42)<=19&&rand(j+48)<=.83&&Math.abs(x+18.42)>2)for(let k=0;k<2;k++){
-   const broken=ruin&&rand(j+k)>.56
-   if(coast){
-    for(let n=0;n<6;n++){
-     const a=(n+.5)/6
-     draw(6,0xb19868,x+2.42*a,.44+.32*k-.209*Math.sin(Math.PI*a),-3.78,.057,.434,.062,Math.PI/2-.273*Math.cos(Math.PI*a))
-    }
-    draw(6,0xbda577,x,.62+k*.128,-3.793,.229,.077,.244)
-    continue
-   }
-   draw(0,k?wood:bark,x+(broken?.622:1.209),.314+k*.325,-3.674,broken?1.31:2.494,.117,.099,broken?-.261:.032*Math.sin(j))
-  }
- }
  for(let j=left;j<right;j++){
   const v=rand(j+3)
   for(let k=0;k<4;k++){
@@ -140,21 +108,6 @@ export function terrain({draw,b,t,focus,width,height,light}){
   }
  }
  if(left<-13&&right>-18.5)mine(draw,snow)
- // Guide lamps mark the last approach to either gate. The top rail sits
- // behind the marching ranks and leaves the combat plane clear.
- for(const a of sides){
-  const x=a*12.101,z=-3.662
-  if(x<left||x>right)continue
-  draw(0,bark,x,1.091,z,.137,2.232,.183)
-  draw(0,wood,x-a*.211,2.032,z,.84,.115,.133)
-  draw(0,wood,x-a*.213,1.82,z,.098,.583,.123,-a*.786)
-  draw(0,iron,x-a*.492,1.901,z,.028,.29,.035)
-  draw(2,iron,x-a*.492,1.779,z,.348,.18,.31)
-  draw(6,iron,x-a*.492,1.43,z,.293,.074,.282)
-  draw(6,b.level>=4?0xfead50:0xa27d4b,x-a*.492,1.577,z,.211,.242,.212)
-  if(b.level>=4)light(0xff9a32,x-a*.492,1.574,z+.23,1.55+.079*Math.sin(t*7))
-  if(snow)draw(0,cap,x-a*.211,2.109,z,.87,.073,.151)
- }
  // Restrained weather, sparse enough to preserve fighters' outlines.
  const count=snow?56:ruin?35:10
  for(let j=0;j<count;j++){

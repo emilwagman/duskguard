@@ -15,7 +15,7 @@ export const actorPosition=u=>formation.get(u)||u
 
 // Simulate stance spacing independently of combat range. Units stop in staggered ranks
 // instead of all occupying the same point when they converge on a single target.
-function arrange({units,line,order},t){
+function arrange({units,line,order,time},t){
   for(let i=0;i<units.length;i++){
     const u=units[i]
     let p=formation.get(u)
@@ -24,11 +24,12 @@ function arrange({units,line,order},t){
       formation.set(u,p)
     }
     const dt=clamp(t-p.time,0,.1)
-    if(u.moving&&Math.abs(u.x-p.lastX)>.0001)p.facing=Math.sign(u.x-p.lastX)
-    else if(!u.moving)p.facing=u.side
-    // Footfalls follow distance covered, independent of render speed or attack rate.
-    const delta=Math.abs(u.x-p.lastX)
-    p.gait=(p.gait+delta/(u.type===4?1.26:1.55))%1
+    if(u.impactAt>time&&Number.isFinite(u.aimX)){
+      p.facing=Math.sign(u.aimX-u.x)||u.side
+      p.reach=Math.abs(u.aimX-p.x)
+    }else if(u.moving&&Math.abs(u.x-p.lastX)>.0001)p.facing=Math.sign(u.x-p.lastX)
+    // Keep facing the target through recovery, even if it fell on contact.
+    else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.side
     p.pace+=((u.moving?1:0)-p.pace)*(1-Math.exp(-dt*17))
     const hold=order===1&&line!=null&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
     p.brace+=((hold?1:0)-p.brace)*(1-Math.exp(-dt*12))
@@ -56,6 +57,9 @@ function arrange({units,line,order},t){
     const speed=1-Math.exp(-dt*11)
     p.dx+=(clamp(rx,-1.45,1.45)-p.dx)*speed
     p.dz+=(clamp(rz,-.8,.8)-p.dz)*speed
+    // Include rank separation in the stride to keep the support foot planted.
+    const delta=Math.abs(u.x+p.dx-p.x)
+    if(u.moving)p.gait=(p.gait+delta/(u.type===4?1.26:1.55))%1
     p.x=u.x+p.dx
     p.z=clamp(u.z*1.12+p.dz,-1.85,2.1)
   }
@@ -199,26 +203,37 @@ function fighter({draw,b,t,selected},u,p){
   const miner=k===0,blade=k===1,ranger=k===2,guard=k===3,heavy=k===4,armored=!miner&&!ranger
   const f=(u.boss?1.23:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
   const elapsed=b.time-(u.hit??-10),wounded=b.time-(u.flash??-10)
-  const damage=(1-smooth(wounded/.255))*(.48+.52*smooth(wounded/.046))
+  const blocked=b.time-(u.blocked??-10)
+  const parry=(1-smooth((blocked-.055)/.244))*(.82+.18*smooth(blocked/.055))
+  const recoil=(1-smooth((wounded-.046)/.244))*(.44+.56*smooth(wounded/.046))
+  const damage=recoil*(.55+.72*clamp(u.force??.55))*(1-.61*parry)
+  // Simulation time pins the tip to the contact frame even during hit stop.
+  // Active skills skip anticipation and enter the follow-through immediately.
+  const winding=u.impactAt>b.time&&u.windAt<=b.time
+  const charge=winding?clamp((b.time-u.windAt)/(u.impactAt-u.windAt)):0
+  const release=heavy?.49:guard?.66:.56
+  const cut=smooth((charge-release)/(1-release))
+  const wind=smooth(charge/release)*(1-cut)
   const special=u.special>6.48
-  const forward=heavy?.122:guard?.08:.089
-  const follow=heavy?.21:guard?.135:.159
-  const recover=heavy?.651:guard?.432:.387
-  // During the first attack frame the blade is already above the shoulder.
-  // Recovery takes several times longer than the cut, with the weight on the lead foot.
-  const strike=smooth(elapsed/forward)
-  const settle=smooth((elapsed-follow)/(recover-follow))
-  const hit=strike*(1-settle)
-  const wind=miner?0:Math.max(p.ready*smooth(1-u.cd/(heavy?.53:.31)),1-strike)
+  const follow=heavy?.136:guard?.092:.074
+  const recover=heavy?.63:guard?.42:.36
+  const hit=winding?cut:1-smooth((elapsed-follow)/(recover-follow))
+  const sweep=winding?0:hit*smooth(elapsed/follow)
+  const reverse=blade&&u.swing%3===2
+  const stab=blade&&u.swing%3===0&&!special
   const skin=phase%3<1?0xc7865b:0xe9aa78,hand=armored?iron:skin
   const plate=u.boss?brass:heavy?0x919ba7:steel,trim=u.boss?gilt:edge,cloth=coat
   const {pace,gait,brace}=p
   const step=Math.cos(tau*gait)*pace
   const breath=Math.sin(t*3.1+phase)
   const dig=miner&&!u.moving&&!u.load?(1+Math.sin(b.time*6.8+phase))*.5:0
-  const lunge=hit*(guard?.207:heavy?.172:ranger?.012:.135)*(special?1.22:1)
-  const lean=pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.044:.13)-damage*(guard?.087:.212)+(miner?.079:0)
-  const bob=-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.056*damage-.04*wind
+  const distance=clamp((p.reach??u.range??0)/f-(guard?1.8:heavy?2.1:1.3),-.22,.35)
+  const shift=armored?hit*(.104+.16*distance)-wind*.077-.055*parry:0
+  const hipX=shift-.045*damage
+  const lunge=hit*(guard?.148:heavy?.193:ranger?.012:.133)*(special?1.22:1)
+  const torso=pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)-damage*.179-.046*parry+(miner?.079:0)
+  const lean=hipX+torso
+  const bob=-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
   const shoulder=1.575+bob,hips=.978+bob*.63,headX=.051+lean-.066*damage,headY=1.917+bob-.042*damage
   const heft=heavy?1.27:guard?1.115:1
   const chosen=u===selected
@@ -242,16 +257,16 @@ function fighter({draw,b,t,selected},u,p){
     const swing=clamp((cycle-.5)*2)
     const length=(heavy?.315:.3875)/f
     const travel=cycle<.5?1-4*cycle:2*smooth(swing)-1
-    const ankle=length*travel*pace+(1-pace)*a*(.176+.114*hit+.037*wind+.06*brace)-.038*damage
+    const ankle=length*travel*pace+(1-pace)*a*(.176+.104*p.ready+.06*brace)
     const lift=(heavy?.158:.219)*Math.sin(Math.PI*swing)*pace
     const ay=.105+lift
     const tilt=-.45*Math.sin(tau*swing)*pace
     // Solve the bent knee in profile, retaining the outward-facing poleyn.
-    const dy=hips-ay,span=Math.max(.01,Math.hypot(ankle,dy))
+    const dy=hips-ay,span=Math.max(.01,Math.hypot(ankle-hipX,dy))
     const bend=Math.sqrt(Math.max(.001,.476*.476-span*span*.25))/span
-    const knee=.5*ankle+dy*bend,ky=(hips+ay)*.5+ankle*bend
+    const knee=.5*(ankle+hipX)+dy*bend,ky=(hips+ay)*.5+(ankle-hipX)*bend
     const lane=a*.109
-    link(6,armored?iron:hide,0,hips,knee,ky,lane,.183)
+    link(6,armored?iron:hide,hipX,hips,knee,ky,lane,.183)
     link(6,armored?plate:hide,knee,ky,ankle,ay,lane,.148)
     part(1,armored?trim:hide,knee,ky,lane+.033,.177,.198,.188)
     part(0,armored?iron:black,ankle+.049,ay-.021,lane,.274,.14,.151,tilt)
@@ -262,7 +277,7 @@ function fighter({draw,b,t,selected},u,p){
   // charging, falling back or recoiling from a heavy blow.
   if(!miner){
     const hem=heavy?.383:ranger?.751:.576
-    const billow=.238*pace+.18*hit+.051*wind
+    const billow=.238*pace+.137*hit+.101*sweep+.051*wind-.088*damage
     for(const a of sides){
       const offset=.055*Math.sin(t*3.8+phase+a)
       const mid=-.286-billow+offset+lean*.19
@@ -279,27 +294,27 @@ function fighter({draw,b,t,selected},u,p){
     }
   }
   const leather=miner?0x825432:cloth
-  part(6,leather,.007,hips+.026,0,.412*heft,.345,.479*heft,0,.395)
-  part(6,armored?iron:leather,.004,hips-.125,0,.445*heft,.134,.488*heft,0,.395)
-  if(armored)for(let i=0;i<3;i++)part(6,i%2?iron:steel,.004,hips-.153+i*.05,0,.45*heft,.024,.493*heft,0,.395)
-  part(6,armored?plate:leather,lean*.54,1.372+bob,0,.409*heft,.576,.478*heft,-lean*1.5,.394)
+  part(6,leather,hipX+.007,hips+.026,0,.412*heft,.345,.479*heft,0,.395)
+  part(6,armored?iron:leather,hipX+.004,hips-.125,0,.445*heft,.134,.488*heft,0,.395)
+  if(armored)for(let i=0;i<3;i++)part(6,i%2?iron:steel,hipX+.004,hips-.153+i*.05,0,.45*heft,.024,.493*heft,0,.395)
+  part(6,armored?plate:leather,hipX+torso*.54,1.372+bob,0,.409*heft,.576,.478*heft,-torso*1.5,.394)
   part(1,armored?plate:leather,lean+.031,shoulder-.083,0,.475*heft,.491,.55*heft)
   if(!miner){
-    part(0,cloth,lean*.63,shoulder-.232,.25*heft,.291,.487,.062,-lean)
-    part(0,gilt,lean*.63,shoulder-.232,.292*heft,.053,.425,.021,-lean)
-    part(0,gilt,lean*.63,shoulder-.169,.293*heft,.23,.053,.019)
+    part(0,cloth,hipX+torso*.63,shoulder-.232,.25*heft,.291,.487,.062,-torso)
+    part(0,gilt,hipX+torso*.63,shoulder-.232,.292*heft,.053,.425,.021,-torso)
+    part(0,gilt,hipX+torso*.63,shoulder-.169,.293*heft,.23,.053,.019)
   }
   if(heavy||guard){
     // Split tabard, with a central fold and a brass-bound lower seam.
     for(const flank of sides){
-      const centre=.121*flank
+      const centre=hipX+.121*flank
       const hemX=centre+flank*(.051+.048*pace)+.064*step
       link(0,flank===1?silk:coat,centre,hips+.099,hemX,hips-.269,.274,.235,.059)
       part(6,brass,hemX,hips-.269,.285,.044,.221,.067,Math.PI*.5)
     }
   }
-  part(6,hide,0,hips+.134,0,.503*heft,.104,.556*heft,0,.393)
-  part(0,brass,.114,hips+.134,.24*heft,.109,.089,.056)
+  part(6,hide,hipX,hips+.134,0,.503*heft,.104,.556*heft,0,.393)
+  part(0,brass,hipX+.114,hips+.134,.24*heft,.109,.089,.056)
   part(6,armored?iron:skin,lean,shoulder+.143,0,.202,.24,.218)
   part(6,cloth,lean,shoulder+.125,0,.425*heft,.102,.452*heft,0,.39)
   if(armored){
@@ -332,7 +347,7 @@ function fighter({draw,b,t,selected},u,p){
       part(6,brass,lean-.014,shoulder+.178,0,.514,.035,.512,0,.39)
       if(!u.boss){
         const plumeY=headY+.335
-        const lag=.061*Math.sin(t*4.4+phase)+.12*pace
+        const lag=.061*Math.sin(t*4.4+phase)+.12*pace+.14*sweep-.09*damage
         link(1,silk,headX,plumeY-.034,headX-.246,plumeY+.098,.016,.176)
         link(1,coat,headX-.205,plumeY+.098,headX-.427,plumeY-.059+lag,.017,.148)
         link(1,ink,headX-.402,plumeY-.037+lag,headX-.51,plumeY-.235+lag,.017,.094)
@@ -369,17 +384,17 @@ function fighter({draw,b,t,selected},u,p){
     }
   }
   // Paired grips on long tools, high string hand for a longbow draw.
-  const thrust=guard?.327*hit:0
-  const gx=.427+lean+(guard?.069:0)+thrust+.074*hit-.164*wind-.076*step
-  const gy=1.169+bob+wind*(heavy?.476:guard?.043:.344)+.074*hit+.046*step
-  const sweep=hit*smooth((elapsed-forward)/.113)
+  const extend=guard?.16:heavy?.062:stab?.216:.115
+  const gx=.427+lean+(guard?.069:0)+(extend+.21*distance)*hit-.192*wind-.076*step-.058*sweep
+  const gy=1.169+bob+wind*(heavy?.624:guard?.043:reverse?-.239:stab?.103:.483)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry
   const angle=miner?(u.moving?.411:-.27+2.52*dig):
-    blade?.429+1.068*hit+.649*sweep-.957*wind+.125*step:
+    blade?.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?2.033:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.536*p.ready-.162*wind+hit*(.977-.536*p.ready)+.04*step:
-    .518+1.028*hit+.725*sweep-1.11*wind+.092*step
+    .518+1.028*hit+.56*sweep-1.42*wind+.092*step-.736*parry
   const dx=Math.sin(angle),dy=Math.cos(angle)
-  const drawstring=p.ready*smooth((1.12-u.cd)/.888)*(1-hit)
-  const bowX=.553+lean+.153*drawstring-.064*hit,bowY=shoulder-.211+.229*drawstring+.14*hit
+  const drawstring=winding?smooth(charge/.89):1-smooth(elapsed/.045)
+  const raised=winding?smooth(charge/.57):hit
+  const bowX=.553+lean+.153*raised-.064*sweep,bowY=shoulder-.211+.229*raised
   const nock=bowX-.244-drawstring*.471
   function arm(a,hx,hy){
     const l=a*.269
@@ -401,8 +416,8 @@ function fighter({draw,b,t,selected},u,p){
       for(const q of sides)part(1,brass,lean-.044+q*.079,shoulder+.037,l+.096,.038)
     }
   }
-  const shieldX=lean+.334-.091*damage+.171*brace
-  const shieldY=shoulder-.233+.118*damage+.353*brace
+  const shieldX=lean+.334-.091*damage+.171*brace+(.22-.115*brace)*parry-.091*sweep
+  const shieldY=shoulder-.233+.118*damage+.353*brace+(.345-.28*brace)*parry
   if(guard){
     arm(-1,gx,gy)
     arm(1,shieldX,shieldY)
@@ -418,19 +433,19 @@ function fighter({draw,b,t,selected},u,p){
       link(0,oak,bowX-.046,bowY+a*.546,bowX-.276,bowY+a*.981,.266,.048)
       link(0,0xeee0bf,bowX-.276,bowY+a*.981,nock,bowY,.283,.015)
     }
-    if(drawstring>.02){
+    if(winding&&drawstring>.02){
       link(0,oak,nock,bowY,nock+.98,bowY,.326,.032)
       part(2,steel,nock+1.01,bowY,.329,.078,.179,.064,-Math.PI*.5)
     }
   }else if(guard){
-    const ax=gx+1.523*dx,ay=gy+1.523*dy
+    const ax=gx+1.313*dx,ay=gy+1.313*dy
     link(0,oak,gx-.846*dx,gy-.846*dy,ax,ay,-.19,.079)
     part(3,silver,ax,ay,-.19,.143,.633,.124,-angle)
     part(6,steel,ax-.221*dx,ay-.221*dy,-.19,.116,.169,.118,-angle)
     part(6,brass,ax-.334*dx,ay-.334*dy,-.19,.099,.063,.101,-angle)
     part(2,iron,gx-.878*dx,gy-.878*dy,-.19,.105,.172,.105,Math.PI-angle)
   }else{
-    const length=miner?.812:heavy?.939:.965,ax=gx+dx*length,ay=gy+dy*length
+    const length=miner?.812:heavy?1.161:.965,ax=gx+dx*length,ay=gy+dy*length
     link(0,hide,gx-.214*dx,gy-.214*dy,gx,gy,.278,.078)
     link(0,blade?edge:oak,gx,gy,ax,ay,.28,blade?.109:.079)
     if(miner){

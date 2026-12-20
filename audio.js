@@ -1,7 +1,8 @@
 // The score runs on the audio clock. Instruments share wavetables, a noise
 // buffer and two short room reflections. No network or decoded samples.
-let ctx, main, score, effects, noise, timer, nextBeat, waves, step = 0
+let ctx, main, score, effects, field, noise, timer, nextBeat, waves, step = 0
 let muted = false, biome = 0, heat = 0, lastHeat = 0, charge = 0
+let density = 0, lastContact = 0
 const recent = new Map()
 const hz = n => 440 * 2 ** ((n - 69) / 12)
 const hidden = () => typeof document !== 'undefined' && document.hidden
@@ -39,7 +40,8 @@ export function unlock() {
       guard.release.value = .2
       guard.connect(ctx.destination)
       main = gain(guard, muted || hidden() ? 0 : .76)
-      score = gain(main, 0)
+      field = gain(main, 1)
+      score = gain(field, 0)
       effects = gain(main, .87)
       // Dark, asymmetrical reflections leave the centre clear for impacts.
       for (const [seconds,pan] of [[.087,-.62],[.141,.62]]) {
@@ -47,7 +49,7 @@ export function unlock() {
         echo.delayTime.value = seconds
         const damp = ctx.createBiquadFilter()
         damp.frequency.value = 1830
-        score.connect(echo)
+        field.connect(echo)
         effects.connect(gain(echo,.54))
         echo.connect(damp)
         damp.connect(gain(stereo(main, pan), .18))
@@ -231,16 +233,34 @@ function metal(bus,at,pitch,volume) {
   tone(bus,at,pitch*2.72,.24,volume*.41)
   brush(bus,at,pitch*2,.09,volume*1.8)
 }
-const intervals={hit:.104, heavy:.19, bow:.146, gold:.32, fall:.37, train:.18, attack:.86, retreat:.86, hold:.56}
+const contacts={hit:.104, heavy:.19, bow:.146, fall:.37, shaft:.105, block:.126, swing:.21, parry:.235}
+const intervals={...contacts, gold:.32, train:.18, attack:.86, retreat:.86, hold:.56}
 export function sound(name, position=0) {
   if (!ctx || !effects || muted || hidden() || ctx.state==='closed') return
   const at=ctx.currentTime+.005
   if (at-(recent.get(name)??-1)<(intervals[name]||.045)) return
   recent.set(name,at)
   const x=Number.isFinite(position)?position:0
-  const bus=x?gain(stereo(effects,Math.max(-.8,Math.min(.8,x*.72))),Math.max(.32,1-Math.max(0,Math.abs(x)-.53)*.47)):effects
+  const pan=Math.max(-.8,Math.min(.8,x*.72))
+  const level=Math.max(.32,1-Math.max(0,Math.abs(x)-.53)*.47)
+  let bus=effects
+  if (contacts[name]) {
+    pressure(at,name==='heavy'?.17:.084)
+    if (name==='parry') {
+      // Carve out a short opening in the melee. Orders stay clear throughout.
+      field.gain.cancelScheduledValues(at)
+      field.gain.setTargetAtTime(.48,at,.008)
+      field.gain.setTargetAtTime(1,at+.096,.089)
+      bus=gain(stereo(effects,pan*.6),Math.max(.72,level))
+    } else {
+      // Thin out overlapping tails without softening the first blow.
+      density*=Math.exp(-(at-lastContact)/.24)
+      lastContact=at
+      bus=gain(stereo(field,pan),.87*level/Math.sqrt(1+.26*density))
+      density+=level
+    }
+  } else if (x) bus=gain(stereo(effects,pan),level)
   const v=.88+Math.random()*.24
-  if (name==='heavy'||name==='hit'||name==='bow'||name==='fall') pressure(at,name==='heavy'?.17:.084)
   switch (name) {
     case 'select':
       brush(bus,at,1400,.05,.15)
@@ -258,7 +278,30 @@ export function sound(name, position=0) {
     case 'bow':
       tone(bus,at,342*v,.2,.11,'wire',104*v)
       brush(bus,at+.018,3100*v,.29,.145,.047,855)
-      tone(bus,at+.181,195*v,.105,.076,'gut',121)
+      break
+    case 'shaft':
+      // Flight time belongs to the simulation. Only sound the thud on arrival.
+      brush(bus,at,2380*v,.073,.21,.002,674)
+      tone(bus,at,192*v,.167,.16,'gut',91,.003)
+      tone(bus,at+.008,427*v,.112,.049,'wire',343)
+      break
+    case 'block':
+      brush(bus,at,3270*v,.085,.24,.002,1070)
+      tone(bus,at,375*v,.176,.175,'gut',257,.002)
+      tone(bus,at+.006,721*v,.224,.069,'wire',689)
+      break
+    case 'swing':
+      // Low haft creak into a rising air cut, before the hammer lands.
+      brush(bus,at,392*v,.38,.249,.119,1280,.69)
+      brush(bus,at+.048,1110*v,.36,.15,.113,265,.91)
+      tone(bus,at,123*v,.26,.073,'gut',61,.036)
+      break
+    case 'parry':
+      drum(bus,at,.182,true)
+      brush(bus,at,4170*v,.152,.274,.002,1520)
+      metal(bus,at+.004,948*v,.149)
+      tone(bus,at+.012,1522*v,.78,.073,'sine',1518*v,.002,.081)
+      tone(bus,at+.016,1530*v,.61,.039)
       break
     case 'hit':
       brush(bus,at,1540*v,.108,.216,.003,635)

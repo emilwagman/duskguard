@@ -256,3 +256,35 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #hud #banner b::after{content:" · "}
  .council{--medal:39px}
 }
+
+/* The guard meter belongs to Hold, even when another order is selected. */
+#hud #orders button:nth-child(2){position:relative}
+#hud #orders button:nth-child(2)::after{
+ content:"";position:absolute;inset:auto 7% 2px;height:3px;pointer-events:none;
+ background:linear-gradient(to right,#ffe390 var(--guard,100%),#090e1e var(--guard,100%))
+}
+#hud #orders button.braced{box-shadow:inset 0 0 0 2px #fff3bd,inset 0 0 18px #f7bd4c8c}
+#hud #orders button.braced svg.sigil{color:#fffce2;filter:drop-shadow(0 0 4px #f5bc50)}
+#panel #letter{margin:0 0 0 8px;padding:4px 10px;min-height:36px;font:700 14px Georgia,serif;color:#ffdc94}
+#panel .letters .council{margin-top:14px}
+#panel .letters h1{font-size:clamp(18px,5vw,28px);margin:0}
+#panel .letters h1::after{display:none}
+#panel .letters blockquote{
+ margin:18px auto;padding:16px 5%;font:italic 20px/1.45 Georgia,serif;color:#ffe9be;
+ border-block:1px solid #bc925c85;background:linear-gradient(90deg,transparent,#050c1b96 20% 80%,transparent)
+}
+@media (max-height:410px){
+ #panel .letters .council{margin-top:5px}
+ #panel .letters blockquote{margin:7px auto;padding:8px;font-size:17px}
+ #panel .letters .row{margin-top:5px}
+ #panel:has(.stats) #letter{min-height:32px}
+}
+@media (orientation:portrait), (max-height:490px){
+ #hud #banner:has(.portrait-medal){--medal:34px;max-width:min(95%,570px);gap:7px;padding:3px 14px 3px 4px;font:14px/1.2 Georgia,serif}
+ #hud #banner b{display:inline;font:700 14px Georgia,serif}
+ #hud #banner b::after{content:" · "}
+}
+@media (max-height:350px), (max-width:365px){
+ html[data-game-viewport] #hud #banner:has(.portrait-medal){--medal:29px;font-size:12px;padding:2px 9px 2px 3px}
+ #hud #banner b{font-size:12px}
+}

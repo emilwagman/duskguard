@@ -46,6 +46,7 @@ const raids=[
   [5,'The Winter Rearguard','The last wagons need 95 seconds. Stop the raiders at the mine or capture their keep.',[0,1,0],b=>{
     reinforce(b,-1,1,1,-1)
     reinforce(b,-1,1,6,.5)
+    reinforce(b,-1,2,11,1)
     b.bases[0].hp=540
     b.gold=230
   }],

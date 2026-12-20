@@ -1,6 +1,4 @@
 @font-face{font-family:Cinzel;src:url('cinzel.woff2') format('woff2');font-weight:800;font-display:swap}
-#sky{position:absolute;inset:0 0 32%;background-size:max(132%,175vh) auto;background-repeat:no-repeat;pointer-events:none}
-#sky:after{content:'';position:absolute;inset:0;background:linear-gradient(#0b10304f,transparent 35%,transparent 65%,#f6c99b32 89%,#1d1223)}
 body.fighting,#hud,body>canvas{touch-action:none;overscroll-behavior:none}
 body.fighting #hud *{touch-action:none}
 body.fighting:after{position:fixed;content:'';inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,transparent 52%,#09082030 92%),linear-gradient(transparent 62%,#0204179c 95%);z-index:1}

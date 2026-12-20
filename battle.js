@@ -1,3 +1,5 @@
+import {init as initTerrain,step as stepTerrain} from './terrainRules.js'
+import {loose,flight,attack,cancel} from './contact.js'
 import {encounter,command,siegeStep} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
@@ -28,9 +30,16 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.wave=10
  }
  Object.assign(b,{oath:oath&&!watch,line:null,blocks:0,sent:false,muster:[0,0,45,56,61,72][level],salvo:stage===2?18:32,warning:0,targetX:0})
- Object.assign(b,{engine:!watch&&!b.defend&&stage>=3,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
+ Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
- b.command=order=>command(b,order)
+ initTerrain(b)
+ b.guardUntil=0;b.guardReady=0;b.parries=0
+ b.command=order=>{
+  if(order===1&&b.order!==1&&b.time>=b.guardReady&&!b.result){
+   b.guardUntil=b.time+.9;b.guardReady=b.time+6
+  }
+  command(b,order)
+ }
  b.cap=b.oath&&level===2?11:20
  b.minerCap=b.oath&&level===1?1:4
  b.banned=i=>b.oath&&(level===3&&i===2||level===4&&i===4)
@@ -38,15 +47,18 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const roll=()=>{const v=seed/2147483647;seed=seed*16807%2147483647;return v}
  let rally=false,serial=0,wave=0,rank=0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
-  state:{control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
+  state:{terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
+   shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
   selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
   const saved=data.state
   if(data.version!==2||stage!==data.stage||saved.units.length>44||saved.bases.length!==2||!Number.isFinite(saved.time))throw Error('Invalid battle')
   seed=data.seed;rally=data.rally;serial=data.serial;wave=data.wave;rank=data.rank
   for(const field of ['round','breaches','time','units','order','gold','queue','losses','kills','earned','mana','wave','bases'])b[field]=saved[field]
-  for(const key of ["control","captured","nextStone","locked","siegeHit","aimed","siegeX","line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
+  for(const key of ["guardUntil","guardReady","parries","control","captured","nextStone","locked","siegeHit","aimed","siegeX","line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
+  if(b.terrain&&saved.terrain)Object.assign(b.terrain,saved.terrain)
   if(!saved.nextStone)b.nextStone=Math.max(140,20*(1+Math.floor(b.time/20)))
+  b.shots=(saved.shots||[]).map(a=>({...a,to:a.to<0?b.bases[-1-a.to]:b.units[a.to]})).filter(a=>a.to)
   b.selected=b.units[data.selected]||null
  }
  function add(side,type,x){
@@ -72,25 +84,30 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // A bow can pick off an opposing archer behind the front rank.
  if(u.type===2)victims.sort((a,c)=>Number(c.type===2)-Number(a.type===2))
  if(u.type===4)victims.sort((a,c)=>Number(c.type===-1)-Number(a.type===-1))
- for(const v of victims.slice(0,u.type===2?1:u.type===4?4:3)){
+ const struck=victims.slice(0,u.type===2?1:u.type===4?4:3)
+ u.aimX=struck.includes(b.bases[1])?b.bases[1].x:struck[0].x
+ for(const v of struck){
   const gate=v.type===-1
   const factor=u.type===2?(gate?.6:2.6):u.type===4&&gate?2.45:1.35
-  v.hp-=u.damage*factor
+  v.force=1;v.hp-=u.damage*factor
   v.flash=b.time
   if(u.type===2)b.shots.push({x:u.x,z:u.z,to:v,t:0})
   if(u.type===3&&!gate&&!v.boss){
+   cancel(v)
    v.x=Math.min(20.5,v.x+1.65)
    v.cd=Math.max(v.cd,1.15)
   }
   b.events.push([u.type===2?'bow':'heavy',v.x,v.z])
  }
- u.hit=b.time;u.special=7;return true
+ cancel(u);u.hit=b.time;u.special=7;return true
  }
  b.step=dt=>{
  if(b.result)return
  b.events.length=0
  b.time+=dt;b.gold+=(b.time>165?6:5)*dt;b.mana=Math.min(18,b.mana+dt)
+ flight(b,dt)
  encounter(b,dt,add)
+ stepTerrain(b,dt)
  siegeStep(b,dt)
  if(b.queue.length&&(b.queue[0].t-=dt)<=0){add(1,b.queue.shift().i);b.events.push(['train',-20,0])}
  if(!watch&&!rally&&b.bases[1].hp<b.bases[1].max*.52&&[3,6,9,12,14,15].includes(stage)){
@@ -108,7 +125,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const pack=['121','211','132','321','1232','4132','1324'] [Math.min(6,b.round-1)]
  for(let i=0;i<count&&b.units.filter(u=>u.side<0).length<22;i++){
  const champ=i===0&&b.round%4===0
- let unit=add(-1,champ?4:+pack[i%pack.length],19.5+i*.35)
+ let unit=add(-1,champ?4:+pack[i%pack.length],Math.min(20.5,19.5+i*.35))
  const scale=(.68+b.round*.066)*(champ?1.6:1)
  unit.hp=unit.max*=scale;unit.damage*=scale;unit.boss=champ
  }
@@ -142,42 +159,38 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(!nearest)continue
  keep.arrows=keep.side===1?2.8:stage===1?2.15:1.8
  let hit=(keep.side===1?14:stage===1?25:stage<=3?18:stage<=5?23:29)
- nearest.hp-=hit*([1,1,1,.35,.55][nearest.type])
- nearest.flash=b.time
- b.shots.push({x:keep.x,z:-2.3,to:nearest,t:0,high:true})
- b.events.push(['bow',nearest.x,nearest.z])
+ // A packed assault exposes the second and third ranks to the towers.
+ if(keep.side<0&&stage>=2&&stage<=7&&d<5&&(stage!==2||keep.hp>keep.max*.5)){
+  const exposed=b.units.filter(v=>v!==nearest&&v.side>0&&v.hp>0&&Math.abs(v.x-keep.x)<5)
+  for(const v of exposed.slice(0,3))loose(b,keep,v,hit*(v.type===3?.35:1.75),true)
+  if(nearest.type===1)hit*=2.25
+ }
+ loose(b,keep,nearest,hit*([1,1,1,.35,.55][nearest.type]),true)
  }
  let miners=0
  for(let u of b.units){
  if(u.hp<=0)continue
  u.cd-=dt;if(u.special>0)u.special-=dt;u.moving=false
- const move=x=>{let dx=x-u.x;if(Math.abs(dx)>.09){u.moving=true;u.walk+=dt*10;u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*[2.8,3,2.4,1.8,1.45][u.type])}}
+ const move=x=>{cancel(u);let dx=x-u.x;if(Math.abs(dx)>.09){u.moving=true;u.walk+=dt*10;u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*[2.8,3,2.4,1.8,1.45][u.type])}}
  if(!u.type){let goal=u.load?-20:-16+u.z*.32;miners++
  if(Math.abs(goal-u.x)>.1)move(goal)
  else if(u.cd<=0){if(u.load){let amount=[0,34,28,17,9][miners]+perks[0]*1.5;b.gold+=amount;b.earned+=amount;b.events.push(["gold",u.x,u.z,amount])}u.load=!u.load;u.cd=2.4}continue}
- let s=u.side,target=b.bases[s===1?1:0],d=Math.abs(target.x-u.x)-1.5
+ let s=u.side,target=b.bases[s===1?1:0],d=Math.abs(target.x-u.x)
  if(target.hp<=0)d=Infinity
  for(let v of b.units)if(v.hp>0&&v.side!==s&&Math.abs(v.x-u.x)<d){target=v;d=Math.abs(v.x-u.x)}
+ // Compare defenders with the gate centre first. Only the gate itself
+ // gets extra reach for its projecting stonework.
+ if(target.type===-1)d-=1.5
  const manual=b.selected===u
  if(manual&&u.goal!=null&&Math.abs(u.x-u.goal)>.15){move(u.goal);continue}
  if(manual)u.goal=null
  if(!manual&&s===1&&b.order===0&&u.x>-19)move(-19.1)
- else if(d<=u.range){
- if(u.cd<=0){
- u.cd=u.delay;u.hit=b.time;b.events.push([u.type===2?"bow":u.type===4?"heavy":"hit",target.x,target.z])
- let damage=u.damage*(target.type===-1?(u.type===4?1.32:u.type===2?.36:u.type===3?.36:.54):target.type===3&&u.type===2?.5:target.type===4&&u.type===3?2.45:target.type===4&&u.type===1?1.25:1)
- // A braced spear line punishes cavalry-style charges. Archers can soften the line from safety.
- if(u.type===4&&target.type===3)damage*=.55
- if(u.type===1&&target.type===3)damage*=1.65
- if(u.type===2&&target.type===1)damage*=1.16
- target.hp-=damage;target.flash=b.time
- if(u.type===4)for(let v of b.units)if(v!==target&&v.side!==s&&Math.abs(v.x-target.x)<1.9){v.hp-=damage*.35;v.flash=b.time}
- if(u.type===2)b.shots.push({x:u.x,z:u.z,to:target,t:0})}}
+ else if(d<=u.range)attack(b,u,target)
+ else if(manual)cancel(u)
  else if(!manual){
  if(s<0||b.order===2)move(target.x)
  else move(b.order===0?-19.2:(b.line??-12)-(u.type===2?3:0)+u.z*.68)}
  }
- b.shots=b.shots.filter(a=>(a.t+=dt*4)<1)
  b.units=b.units.filter(u=>{if(u.hp>0)return true;if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side]);if(b.selected===u)b.selected=null;return false})
  if(b.bases[0].hp<=0||b.oath&&level===5&&b.losses>18)b.result=-1
  else if(watch&&b.bases[1].hp<=0){
