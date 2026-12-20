@@ -166,3 +166,14 @@ export function dress() {
     })
   }).observe(panel, {childList:true})
 }
+
+// Capacity includes reserved places. Count deployed troops separately.
+export function musterReport(b){
+ let miners=0,fighters=0
+ for(const u of b.units){
+  if(u.side!==1||u.hp<=0)continue
+  if(u.type)fighters++
+  else miners++
+ }
+ return fighters+' fighter'+(fighters===1?'':'s')+' · '+miners+' miner'+(miners===1?'':'s')+' · '+b.queue.length+' queued'
+}

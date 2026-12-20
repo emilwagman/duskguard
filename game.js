@@ -14,7 +14,7 @@ import {installTouchGuard} from './touch.js'
 import {oaths,captains,feat} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,recruitAfter} from './drill.js'
-import {dress,bust} from './hud.js'
+import {dress,bust,musterReport} from './hud.js'
 import {battle,roster,stages} from './battle.js'
 import {cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas} from './atlas.js'
@@ -243,7 +243,7 @@ function showTraining(scroll=0){
    (i?'<button id="refund'+i+'" aria-label="Cancel '+name+' and refund '+cost+' gold">+◆ '+cost+'</button>':'')+'</li>'
  }).join('')
  buttons('<section class="training-list"><header><div><small>Paused · ◆ '+Math.floor(b.gold)+'</small><h1>Training</h1></div><button class="primary" id="resume">Resume</button></header>'+
- '<p>'+ (list?'Choose Next to move a recruit up, or tap its gold for a refund. The first recruit stays.':'No recruits waiting. Tap a troop card to train one.')+'</p>'+
+ '<p><strong>'+musterReport(b)+'</strong><br>'+ (list?'Next moves a recruit up. Tap gold for a refund.':'Tap a troop card to train a recruit.')+'</p>'+
  '<ol id="lineup">'+list+'</ol></section>',actions)
  $('#lineup').scrollTop=scroll
 }
@@ -622,7 +622,7 @@ function hud(){
   caption(returnLine,fightX!=null?'⚔︎›':'➜')
  }
  const upcoming=b.queue[0]
- training.setAttribute('aria-label',Math.floor(b.gold)+' gold, '+b.count()+' of '+b.cap+' troops. Manage training')
+ training.setAttribute('aria-label',Math.floor(b.gold)+' gold, '+b.count()+' of '+b.cap+' places used. '+musterReport(b)+'. Manage training')
  training.classList.toggle('busy',!!upcoming)
  caption($('#gold'),'◆ '+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  caption($('#level'),b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
