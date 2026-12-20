@@ -13,7 +13,8 @@ import {panCamera,returnDirection} from './pan.js'
 import {installTouchGuard} from './touch.js'
 import {oaths,captains,feat} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
-import {dress} from './hud.js'
+import {drill,recruitAfter} from './drill.js'
+import {dress,bust} from './hud.js'
 import {battle,roster,stages} from './battle.js'
 import {cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas} from './atlas.js'
@@ -385,6 +386,62 @@ function chronicle(){
  const duration=clock(entries.reduce((a,v)=>a+v.time,0))
  buttons('<small>War of the Marches</small><h1>First light</h1><p>Nell left her pit lamp in the bakery window. When Rowan came looking for her, she was asleep on a flour sack. The first loaves were already cooling.</p><div class="stats"><span><b>15 / 15</b>Battles</span><span><b>'+total+' / 45</b>Stars</span><span><b>'+duration+'</b>Best times</span></div><div class="row"><button id="home">Title</button><button id="return" class="primary">Campaign map</button></div>',{home:title,return:campaign})
 }
+let lesson
+const yard=$('#yard'),practice=$('#practice'),hint=$('#lesson-tip')
+function openLesson(){
+ const type=recruitAfter(b)
+ if(!type)return
+ lesson=drill(type,armsIndex())
+ const [name,cost]=roster[type]
+ panel.close()
+ $('#hud').hidden=true
+ yard.hidden=false
+ $('#new-troop').innerHTML=bust(type)+'<div><small>'+b.name+' won · New recruit</small><h1>'+name+' <span>◆ '+cost+'</span></h1></div>'
+ hint.textContent=lesson.message
+ practice.textContent=lesson.skill
+ practice.disabled=false
+ $('#lesson-help').textContent='Tap to try it or drag onto a foe.'
+ prepare(lesson.state.level);scout(0)
+ sound('upgrade')
+ practice.focus({preventScroll:true})
+}
+function closeLesson(){
+ practiceAim.cancel()
+ lesson=null;yard.hidden=true;$('#hud').hidden=false
+ prepare(b.level);scout(18)
+ render(b,sceneTime,0)
+ results()
+}
+$('#lesson-back').onclick=closeLesson
+function trySkill(index){
+ if(!lesson||!lesson.fire(index))return
+ practice.disabled=true
+ sound(lesson.state.selected.type===4?'swing':'bow')
+ vibrate(12)
+}
+const practiceAim=aimControl(practice,()=>lesson?.done?null:lesson?.state,pick,trySkill,text=>{hint.textContent=text})
+practice.onclick=()=>{
+ if(lesson.done)openLesson()
+ else trySkill()
+}
+function lessonFrame(dt){
+ if(document.hidden)return
+ practiceAim.update()
+ const wasDone=lesson.done,state=lesson.state
+ lesson.step(Math.min(dt,.04)*(lesson.fired&&!lesson.done&&!calm ? .45 : 1))
+ for(const [name,x,z,side,victim] of state.events){
+  if(name==='direct')continue
+  burst(name,x,z,side,victim)
+  sound(name)
+ }
+ if(!wasDone&&lesson.done){
+  vibrate(20);practice.disabled=false;practice.textContent='Try again'
+  $('#lesson-help').textContent='In battle, select your troop and drag its skill.'
+ }
+ if(!state.aim)caption(hint,lesson.message)
+ render(state,state.time,dt)
+}
+
 function results(){
  if(b.daily){
   const best=save.raids?.[b.daily]||0
@@ -407,8 +464,9 @@ function results(){
  if(b.oath&&b.level===5&&b.losses>18)heading='Oath broken'
  if(b.fresh&&win&&b.stage%3===0&&!final)msg+='<br><strong>'+allies[b.level-1].name+' joins your council</strong>'
  if(b.awards?.length)msg+=(b.fresh&&!final&&b.stage%3===0?' · ':'<br>')+'<strong>'+(b.awards.length>1?'Banners':'Banner')+' · '+b.awards.join(' & ')+'</strong>'
+ const reward=recruitAfter(b)
  const note=win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
- buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0)council(march,b.level-1);else march()},epilogue,letter:()=>letters(b.stage,results)})
+ buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+roster[reward][0]+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0)council(march,b.level-1);else march()},epilogue,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Snipe','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
@@ -498,6 +556,7 @@ plaque.onpointerdown=e=>{
 plaque.onpointermove=e=>{if(plaque.hasPointerCapture(e.pointerId))scrub(e)}
 document.onvisibilitychange=()=>{if(document.hidden&&visible&&!splash.open&&playing&&!panel.open&&!map.open&&!b.result)pause()}
 window.addEventListener('keydown',e=>{
+ if(lesson){if(e.key==='Escape')closeLesson();return}
  if(procession){if(e.key==='Escape')endFilm();return}
  if(splash.open||panel.open||map.open||!b||b.result||e.repeat)return
  if(e.key==='Escape')pause()
@@ -551,6 +610,7 @@ function hud(){
 function frame(now){
  const dt=Math.min(.1,(now-previous)/1000);previous=now
  requestAnimationFrame(frame)
+ if(lesson){lessonFrame(dt);return}
  if(procession){filmFrame(dt);return}
  if(review){drawReview(dt);return}
  if(splash.open||map.open||panel.open||!visible)return
@@ -631,7 +691,7 @@ function frame(now){
   banner('Aldren · '+prompt+' · '+Math.max(.1,remaining).toFixed(1)+'s',.12)
  }
  $('#hud').classList.toggle('danger',!!(b.warning>0||marshal)&&b.order!==1&&!b.result)
- if(ending>0){ending-=dt;if(ending<=0)results()}
+ if(ending>0){ending-=dt;if(ending<=0){if(b.fresh&&recruitAfter(b)){openLesson();return}results()}}
  if(timer>0&&(timer-=dt)<=0)$('#banner').textContent=''
  pan.frame(dt)
  const pace=liveRate(b,rate)

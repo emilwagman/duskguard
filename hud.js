@@ -124,7 +124,7 @@ const portraits = [
      <path fill="url(#rim)" d="M76 25H85V31H76ZM76 57H85V61H76Z"/>
    </g>`
 ]
-function bust(i) {
+export function bust(i) {
   const id = 'retinue-' + serial++ + '-'
   const gradients = Object.entries(colors).map(([name, shades]) =>
     '<linearGradient id="'+id+name+'" x2="95%" y2="22%">'+shades.map((color,n) =>
