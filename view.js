@@ -1,0 +1,361 @@
+import {makeRoad} from './road.js'
+import * as T from './three.js'
+import {actors,actorPosition} from './actors.js'
+import {terrain} from './terrain.js'
+import {landmarks} from './landmarks.js'
+const $=s=>document.querySelector(s),R=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,180)
+const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v))
+const {sin,cos,PI}=Math
+const sky=$('#sky')
+sky.after(R.domElement)
+// Sky reflection, warm sun grazing the backs of the helmets and a restrained
+// front light. The low light follows the sun in each painted horizon.
+const ambient=new T.HemisphereLight(0xfff8ec,0x92725e,1.66)
+const fill=new T.DirectionalLight(0xe4eeff,1.26)
+fill.position.set(-4,5,8)
+const sun=new T.DirectionalLight(0xffdfad,2.4)
+const daylight=[
+ [0xffe6bc,0x87644b,0xffd18a,2.42,0xd4e1f3,0xecc194],
+ [0xe3f1ff,0xa0aec2,0xffe2c6,1.78,0xd6e6ff,0xd3e0ee],
+ [0xfff4de,0xab8063,0xffe4bd,2.21,0xc3e6ff,0xf3dbba],
+ [0xc1cfdb,0x967965,0xffd593,1.61,0xe3efff,0x9e998c],
+ [0xbcc9ef,0x976956,0xffb67d,2.02,0xc6d6ff,0xd4b1a3]
+]
+scene.add(ambient,fill,sun,sun.target)
+scene.fog=new T.FogExp2(0xffb49c,.0035)
+R.shadowMap.enabled=true
+R.shadowMap.type=T.PCFSoftShadowMap
+sun.castShadow=true
+sun.shadow.mapSize.set(1024,1024)
+Object.assign(sun.shadow.camera,{left:-31,right:31,top:21,bottom:-21,near:1,far:91})
+sun.shadow.camera.updateProjectionMatrix()
+sun.shadow.bias=-.0002
+sun.shadow.normalBias=.035
+const shape=[new T.BoxGeometry(),new T.DodecahedronGeometry(.55),new T.ConeGeometry(.5,1,7),new T.OctahedronGeometry(.65),new T.SphereGeometry(.5,12,8),new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,8),new T.OctahedronGeometry(.65)]
+const capacities=[4700,2400,1500,1400,600,850,1700,600]
+const pools=shape.map((g,i)=>{
+ const lit=![4,5,7].includes(i)
+ const mesh=new T.InstancedMesh(g,lit?new T.MeshStandardMaterial({flatShading:true,roughness:.72}):new T.MeshBasicMaterial({fog:false}),capacities[i])
+ mesh.castShadow=lit
+ mesh.frustumCulled=false
+ scene.add(mesh)
+ return mesh
+})
+const obj=new T.Object3D(),color=new T.Color()
+let pose
+function draw(i,c,x,y,z,w,h=w,d=w,r=0,a=0){
+ const m=pools[i]
+ if(m.count>=capacities[i])return
+ obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(0,a,r);obj.updateMatrix()
+ m.setMatrixAt(m.count,obj.matrix);m.setColorAt(m.count++,color.set(c))
+ // Retain only the most recent pose, without meters and selection highlights.
+ if(pose&&i!==5&&y>.09){
+  const k=pose.count++*10,parts=pose.parts
+  parts[k]=i;parts[k+1]=c;parts[k+2]=x-pose.x;parts[k+3]=y;parts[k+4]=z
+  parts[k+5]=w;parts[k+6]=h;parts[k+7]=d;parts[k+8]=r;parts[k+9]=a
+ }
+}
+const setRoad=makeRoad(scene)
+function radial(stops){
+ const texture=document.createElement('canvas')
+ texture.width=texture.height=96
+ const pen=texture.getContext('2d')
+ const gradient=pen.createRadialGradient(48,48,1,48,48,48)
+ for(const [n,a] of stops)gradient.addColorStop(n,'rgba(255,255,255,'+a+')')
+ pen.fillStyle=gradient;pen.fillRect(0,0,96,96)
+ return new T.CanvasTexture(texture)
+}
+const soft=radial([[0,.8],[.22,.47],[.5,.15],[1,0]])
+const penumbra=radial([[0,.69],[.37,.52],[.79,.075],[1,0]])
+function batch(map,count,renderOrder,blend=T.NormalBlending){
+ const batch=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,transparent:true,blending:blend,depthWrite:false,fog:false}),count)
+ batch.frustumCulled=false;batch.renderOrder=renderOrder;scene.add(batch)
+ return batch
+}
+const lights=batch(soft,165,3,T.AdditiveBlending),shadows=batch(penumbra,135,1),mist=batch(soft,195,2)
+const decals=[lights,shadows,mist]
+function stamp(batch,c,x,y,z,w,h=w,flat=false){
+ if(batch.count>=batch.instanceMatrix.count)return
+ obj.position.set(x,y,z);obj.scale.set(w,h,1)
+ if(flat)obj.rotation.set(-PI/2,0,0)
+ else obj.quaternion.copy(camera.quaternion)
+ obj.updateMatrix()
+ batch.setMatrixAt(batch.count,obj.matrix);batch.setColorAt(batch.count++,color.set(c))
+}
+const light=(...args)=>stamp(lights,...args)
+const shadow=(x,z,w,d)=>stamp(shadows,0x211c23,x,.018,z,w,d,true)
+let quality=1,frames=0,elapsed=0
+export const canvas=R.domElement
+let width,height,focus=-15,follow=true,fx=[],shake=0,pulse=0,win=0
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+function resize(){
+ let innerWidth=Math.max(1,document.documentElement.clientWidth),innerHeight=Math.max(1,document.body.clientHeight)
+ let ratio=innerWidth/innerHeight
+ height=clamp(13.45/ratio+5.25,12.25,22);width=height*ratio
+ R.setPixelRatio(Math.min(devicePixelRatio,1.55)*quality);R.setSize(innerWidth,innerHeight,false)
+ Object.assign(camera,{left:-width/2,right:width/2,top:height/2,bottom:-height/2});camera.updateProjectionMatrix()
+}
+resize();window.onresize=resize;new ResizeObserver(resize).observe(document.body)
+export function prepare(level){
+ setRoad(level)
+ $('#sky').style.backgroundImage='url("'+(window.paintedRegions?.[level-1]||'region'+level+'.jpg')+'")'
+ document.body.style.background='#121222'
+ const [top,ground,key,power,bounce,fog]=daylight[level-1]
+ ambient.color.set(top);ambient.groundColor.set(ground);fill.color.set(bounce)
+ sun.color.set(key);sun.intensity=power;sun.position.set(level===2?-24:24,32,-14)
+ scene.fog.color.set(fog)
+ poses.clear();fallen=[];salvo=[];footfalls=new WeakMap()
+ focus=width<17?-17:-15;follow=true;fx=[];pulse=shake=win=0
+}
+export function track(){follow=true}
+export function scout(x){follow=false;focus=x}
+export function position(){return {focus,width}}
+export function pick(e,b){
+ const innerWidth=canvas.clientWidth,innerHeight=canvas.clientHeight
+ let best=Infinity,unit
+ for(let u of b.units){
+ if(u.side!==1||!u.type)continue
+ let at=actorPosition(u),p=new T.Vector3(at.x,u.type===4?1.3:1.05,at.z).project(camera)
+ let d=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
+ if(d<best&&d<Math.max(26,innerHeight/height*1.25)){best=d;unit=u}
+ }
+ return {unit,x:Math.max(-20,Math.min(20,focus+(e.clientX/innerWidth-.5)*width))}
+}
+// The simulation removes casualties immediately. A bounded collection of
+// visible poses finishes the fall independently of targeting and selection.
+const poses=new Map()
+let fallen=[],salvo=[],footfalls=new WeakMap(),frameId=0
+function beginFighter(u,p){
+ const scale=u.type===4?1.22:1
+ shadow(p.x,p.z,1.96*scale,1.04*scale)
+ shadow(p.x,p.z,1.01*scale,.61*scale)
+ if(still)return
+ pose=poses.get(u)
+ if(!pose){pose={parts:new Float32Array(1500)};poses.set(u,pose)}
+ pose.count=0;pose.x=p.x;pose.z=p.z;pose.side=u.side;pose.frame=frameId
+ if(u.moving){
+  const step=Math.floor(u.walk/PI)
+  if(footfalls.get(u)!==step&&fx.length<105){
+   footfalls.set(u,step)
+   dust(p.x-.24*p.facing,p.z,.12,scale*.6)
+  }
+ }
+}
+function endFighter(){pose=null}
+function casualties(b,dt){
+ for(const [u,p] of poses)if(p.frame!==frameId){
+  poses.delete(u)
+  if(!b.units.includes(u)&&fallen.length<6){
+   p.age=0;fallen.push(p)
+  }
+ }
+ for(const p of fallen){
+  const age=p.age+=dt,drop=clamp(age/.41)
+  const angle=p.side*(drop*drop*(2-drop)*PI*.5-.115*Math.sin(drop*PI))
+  const sn=sin(angle),cs=cos(angle)
+  const landing=.12+.08*Math.abs(sin(16*(age-.41)))*clamp(1-(age-.41)*4)
+  const base=(age<.41?.12:landing)*drop-clamp((age-.96)/.45)*1.24
+  const x=p.x-p.side*.42*drop
+  if(age>=.41&&age-dt<.41)dust(x-p.side,p.z,.13,1.54)
+  if(age<1.17)shadow(x-p.side*drop,p.z,2+1.01*drop,1.09)
+  for(let k=0;k<p.count*10;k+=10){
+   const a=p.parts,xx=a[k+2],yy=a[k+3]
+   draw(a[k],a[k+1],x+xx*cs-yy*sn,base+xx*sn+yy*cs,a[k+4],a[k+5],a[k+6],a[k+7],a[k+8]+angle,a[k+9])
+  }
+ }
+ if(fallen.length)fallen=fallen.filter(p=>p.age<1.41)
+}
+function dust(x,z,y,size){
+ if(fx.length<210)fx.push({smoke:true,x,y,z,vx:Math.random()*.6,vy:.44,size,age:0,life:.56})
+}
+function rain(x,z,dir,delay=0){
+ for(let q=0;q<3&&salvo.length<90;q++)salvo.push({x:x+(q-1)*.47,z:z+q*.17,dir,age:-delay-.053*q})
+}
+export function burst(name,x=focus,z=0,side=1){
+ if(name==='victory'||name==='defeat'){win=side;shake=.18}
+ if(still)return
+ if(name==='pulse')pulse=1
+ if(name==='incoming')rain(x,z,-1)
+ if(Math.abs(focus-x)<width/2)shake=Math.max(shake,name==='heavy'?.115:name==='block'?.044:0)
+ const big=name==='victory'||name==='defeat'
+ const n={hit:5,block:9,heavy:13,fall:3,gold:5,train:0,victory:64,defeat:48}[name]||0
+ if(big||name==='heavy'||name==='train')dust(x,z,.17,big?4:1.04)
+ for(let j=0;j<n&&fx.length<235;j++){
+  const ember=name==='gold'||(!big&&name!=='fall'&&j%3!==0)
+  const scale=big?10:4
+  fx.push({x,y:big?3.4:name==='fall'?.39:1.21,z:z+.67,
+   vx:(Math.random()-.5)*scale*1.6,vy:Math.random()*scale,
+   age:0,life:big?1.48:.14+Math.random()*.25,ember,
+   c:ember?(j%2?0xffbe5d:0xfff0c2):[0x725742,0x776b5a,0xb7a58d][j%3]})
+ }
+}
+function debris(b,dt){
+ for(const p of fx){
+  p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt
+  const a=clamp(p.age/p.life)
+  if(p.smoke){
+   const w=p.size*(.6+a*1.83)
+   stamp(mist,b.level===2?0xd9e1e6:0xb29672,p.x,p.y,p.z,w,w*(1-a)*.64)
+  }else{
+   p.vy-=16*dt
+   if(p.ember){
+    draw(5,p.c,p.x,p.y,p.z,(1-a)*.24,.037,.045,Math.atan2(p.vy,p.vx))
+    light(0xff9a32,p.x,p.y,p.z,.28*(1-a))
+   }else draw(1,p.c,p.x,p.y,p.z,.142,.118,.15,p.age*9)
+  }
+ }
+ if(fx.length)fx=fx.filter(p=>p.y>0&&p.age<p.life)
+}
+function arrow(x,y,z,dx,dy){
+ const r=Math.atan2(dy,dx),ux=cos(r),uy=sin(r)
+ draw(0,0x50321d,x,y,z,1.02,.054,.053,r)
+ draw(3,0xb7bfca,x+.51*ux,y+.51*uy,z,.265,.123,.093,r)
+ draw(5,0xe9dbbc,x-.379*ux,y-.379*uy,z,.203,.102,.069,r)
+}
+function projectiles(b,dt){
+ for(const a of b.shots){
+  // Track the current animated target. The derivative gives the arrow pitch.
+  const goal=actorPosition(a.to),p=a.t,dx=goal.x-a.x
+  const launch=a.high?4.08:1.47,land=a.to.type===-1?1.69:1.19
+  const apex=.11*Math.abs(dx)+(a.high?.05:.39)
+  arrow(a.x+dx*p,launch+(land-launch)*p+4*p*(1-p)*apex,a.z+(goal.z-a.z)*p,dx,land-launch+4*apex*(1-2*p))
+ }
+ if(pulse){
+  for(const u of b.units)if(u.side<0){
+   const p=actorPosition(u)
+   rain(p.x,p.z,1,clamp((p.x+20)/40)*.19)
+  }
+  pulse=0
+ }
+ for(const a of salvo){
+  a.age+=dt
+  if(a.age<0)continue
+  const p=clamp(a.age/.33),dx=5.1*a.dir
+  const h=7.6-3.1*p-4*p*p
+  arrow(a.x-dx*(1-p),h,a.z,dx,-3.1-8*p)
+  if(a.age>=.33&&a.age-dt<.33)dust(a.x,a.z,.12,.64)
+ }
+ if(salvo.length)salvo=salvo.filter(a=>a.age<.42)
+}
+function overlays(b,t){
+ if(b.order===1&&b.line!=null){
+  for(let j=-4;j<=4;j++)draw(5,0xb3daff,b.line,.06,j*.68,.096,.037,.41)
+  for(const v of [-1,1])draw(5,0xe4eeff,b.line+v*.176,.083,3.124,.45,.055,.116,0,v*.65)
+ }
+ if(!(b.warning>0&&Number.isFinite(b.targetX)))return
+ const x=b.targetX,shield=b.order===1
+ const shade=shield?0x84b7db:0xfeba53
+ const beat=still?1:.72+.28*sin(t*12)
+ for(const dir of [-1,1]){
+  const edge=x+dir*5
+  for(let j=-4;j<=4;j++)draw(5,shade,edge,.077,j*.68,.107,.04,.47)
+  for(let j=0;j<10;j++)draw(5,shade,x+dir*(j+.5)*.5,.075,2.96,.28,.05,.106)
+  light(shade,edge,.13,2.92,1.54*beat,.62)
+ }
+ // Inward chevrons count down on the road and leave health bars unobscured.
+ for(let j=0;j<5;j++)for(const dir of [-1,1]){
+  draw(5,shade,x+(j-2)*1.73+.142*dir,.35*beat,3.08,.389,.072,.089,dir*.68)
+ }
+}
+function strikes(b){
+ for(const u of b.units){
+  const p=actorPosition(u),s=u.side,f=u.boss?1.23:u.type===4?1.117:u.type===3?1.045:1
+  if(b.time-u.flash<.09)light(0xffdf8f,p.x,1.26*f,p.z+.8,1.03*f)
+  const age=b.time-u.hit
+  if(!u.type||u.type===2||!(age>=0&&age<.2))continue
+  const thrust=u.type===3
+  const progress=clamp(age/(u.type===4?.145:.11))
+  const fade=clamp((.2-age)*9)
+  if(thrust){
+   light(0xffe6b2,p.x+s*f*(1.9+.68*progress),1.25*f,p.z+.33,.63*fade,.24*fade)
+   continue
+  }
+  for(let k=0;k<6;k++){
+   const angle=1.28-progress*1.72+k*.118
+   const x=p.x+s*(.54+cos(angle)*1.12)*f,y=(1.34+sin(angle)*1.08)*f
+   draw(5,k<2?0xffefb5:0xbfc6cc,x,y,p.z+.37,.158*f,fade*(6-k)*.009,.035,s*(angle+PI*.5))
+   if(!k)light(0xffefc6,x,y,p.z+.41,.62*fade)
+  }
+ }
+}
+function siege(b,t){
+ shadow(-16.38,-2.61,4.43,2.77)
+ shadow(-15.01,-1.06,2.16,1.11)
+ for(const gate of b.bases){
+  const hp=gate.hp/gate.max
+  const {x}=gate
+  shadow(x,-2.28,7.88,3.83)
+  shadow(x,-1.69,5.53,1.92)
+  // Two sconces and a plume of soot from each breached tower.
+  for(const s of [-1,1]){
+   const flicker=.88+.094*sin(t*16+s)+.083*sin(t*29+x)
+   const xx=x+s*1.2
+   if(hp>0){
+    draw(6,0x34281c,xx,1.87,-1.55,.069,.48,.074,-.25*s)
+    draw(6,0x291e18,xx,2.04,-1.51,.166,.14,.15)
+    draw(7,0xffdb79,xx,2.19,-1.51,.126,.31*flicker,.119,.09*sin(t*8))
+    light(0xff9a40,xx,2.22,-1.39,1.18*flicker)
+   }
+   if(hp>=(s===gate.side?.56:.23))continue
+   const baseY=hp<=0?.51:3.26
+   for(let j=0;j<7;j++){
+    const u=(t*.35+j/7+x+30)%1
+    const radius=sin(PI*u)*1.89+.08
+    stamp(mist,0x514139,x+s*1.88+1.26*u*u,baseY+u*3.97,-2.34,radius,radius*1.3)
+    const v=(t*1.44+j/7)%1
+    const xx=x+s*1.88+.67*cos(j*2.39)+v*.29
+    draw(7,j%2?0xffc054:0xf7863c,xx,baseY+v*.78,-1.96,.29*(1-v),.68*(1-v),.18,-.21)
+   }
+   light(0xff752b,x+s*1.88,baseY+.21,-1.24,2.13*flicker)
+  }
+ }
+}
+export function render(b,t,dt){
+ frameId++
+ if(follow){
+  let front=-21
+  for(const u of b.units)if(u.side===1&&u.type)front=Math.max(front,u.x)
+  const goal=win?win*18:b.selected?b.selected.x+1:b.order===1&&b.line!=null?b.line+2:b.order===2&&front>-20?front+2:width<17?-17:-15
+  focus+=(goal-focus)*(1-Math.exp(-dt*4.5))
+ }
+ const limit=Math.max(0,26-width/2)
+ focus=clamp(focus,-limit,limit)
+ const y=height*.126
+ shake=Math.max(0,shake-dt)
+ const j=still?0:shake*sin(t*116)
+ camera.position.set(focus+j,y+10+j*.55,40);camera.lookAt(focus+j,y+j*.55,0)
+ for(const m of pools)m.count=0
+ for(const m of decals)m.count=0
+ elapsed+=dt;frames++
+ if(elapsed>=3){
+  const fps=frames/elapsed,was=quality
+  if(fps<26)quality=Math.max(.65,quality-.15)
+  if(fps>53)quality=Math.min(1,quality+.05)
+  if(quality!==was){
+   resize()
+   // Retain contact shadows on slow GPUs, shed the extra depth pass first.
+   if(quality<.86)sun.castShadow=false
+   else if(quality>=.99)sun.castShadow=true
+  }
+  frames=elapsed=0
+ }
+ const ctx={draw,b,t,focus,width,height,selected:b.selected,beginFighter,endFighter,light,still}
+ sky.style.backgroundPosition=(50+focus*1.8)+'% 52%'
+ landmarks({...ctx,t:still?0:t,draw:(i,c,x,y,z,w,h,d,r,a)=>draw(i,c,x,y*.51-1.6,z,w*.76,h*.51,d,r,a)})
+ terrain({...ctx,t:still?0:t})
+ actors(ctx)
+ siege(b,still?0:t)
+ overlays(b,t)
+ if(!still){casualties(b,dt);strikes(b)}
+ projectiles(b,dt)
+ debris(b,dt)
+ for(const m of [...pools,...decals]){
+  if(!m.count)continue
+  for(const attr of [m.instanceMatrix,m.instanceColor]){
+   attr.clearUpdateRanges()
+   attr.addUpdateRange(0,m.count*attr.itemSize)
+   attr.needsUpdate=true
+  }
+ }
+ R.render(scene,camera)
+}

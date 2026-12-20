@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11142b"><title>Duskguard • War of the Marches</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="title.css"><link rel="preload" href="cover.jpg" as="image"><link rel="icon" href="crest.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="fullscreen.css"></head>
+<body><div id="sky"></div>
+<div id="error">Lighting the beacons…</div>
+<main id="hud" hidden>
+<header>
+<div class="pill"><b id="gold"></b><span id="count"></span></div>
+<div id="title"><small id="level"></small><div id="map" aria-label="Scout the battlefield"></div></div>
+<div class="controls"><button id="speed">1×</button><button id="pause" aria-label="Pause and help">Ⅱ</button></div>
+</header>
+<div id="banner" role="status"></div>
+<div id="callout"></div>
+<div id="manual" hidden><span></span><button id="strike">Strike</button><button id="release">Release</button></div>
+<footer>
+<section id="orders"><button>Fall back</button><button>Hold</button><button>Attack</button><button id="spell">Volley</button></section>
+<nav></nav>
+</footer></main>
+<dialog id="splash"><div id="embers"></div><div id="mast">
+<svg viewBox="0 0 120 90" aria-hidden="true"><path fill="#c9954c" stroke="#f8dfa1" stroke-width="2" d="M25 14L60 5 95 14V40Q94 67 60 86Q26 67 25 40Z"/><path fill="#21375a" d="M30 18L60 10 90 18V40Q87 65 60 80Q33 65 30 40Z"/><path fill="#ecc57e" d="M56 12H64V30H90V39H64V77L60 80 56 77V39H30V30H56Z"/><path fill="#ffda89" d="M35 46H40V50H44V46H49V53L47 55V63L42 59 37 54Z M85 46H80V50H76V46H71V53L73 55V63L78 59 83 54Z"/></svg>
+<h1>Duskguard</h1><div class="sub">War of the Marches</div><button id="journey">Begin campaign</button><button id="watch" hidden>Night Watch</button><button id="how">Field guide</button> · <button id="settings">Options</button></div></dialog>
+<dialog id="panel"></dialog><dialog id="atlas"></dialog>
+<script>window.addEventListener('error',e=>{if(e.message)document.querySelector('#error').textContent='The game stopped. Reload with WebGL enabled to resume from your last victory.'})</script>
+<script type="module" src="game.js"></script></body></html>

@@ -1,0 +1,266 @@
+import {oaths,captains} from './orders.js'
+import {setupFullscreen} from './fullscreen.js'
+import {dress} from './hud.js'
+import {battle,roster,stages} from './battle.js'
+import {canvas,prepare,render,pick,position,track,scout,burst} from './view.js'
+import {atlas} from './atlas.js'
+import {unlock,sound,music,mute} from './audio.js'
+const $=s=>document.querySelector(s),panel=$('#panel'),map=$('#atlas')
+let save={cleared:0,perks:[0,0,0],best:{},difficulty:1,muted:false}
+try{
+ const stored=JSON.parse(localStorage.getItem('duskguard-v2'))
+ if(stored&&Number.isInteger(stored.cleared)&&stored.cleared>=0&&stored.cleared<=15&&Array.isArray(stored.perks)&&stored.perks.length===3&&stored.perks.every(v=>Number.isInteger(v)&&v>=0&&v<=3)&&[0,1,2].includes(stored.difficulty)&&stored.best)Object.assign(save,stored)
+}catch{}
+const persist=()=>{try{localStorage.setItem('duskguard-v2',JSON.stringify(save))}catch{}}
+const splash=$("#splash")
+let b,playing=false,rate=1,drag,previous=performance.now(),next=0,timer=0,sceneTime=0,ending=0,visible=false
+let current=Math.min(stages.length,save.cleared+1)
+const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
+const points=()=>Math.floor(save.cleared/3)-save.perks.reduce((a,v)=>a+v,0)
+let checkpoint=null,lastWrite=0
+try{
+ let stored=JSON.parse(localStorage.getItem('duskguard-battle'))
+ if(stored?.version===2&&Number.isInteger(stored.stage)&&stored.stage>0&&(stored.watch||stored.stage<=Math.min(save.cleared+1,15))&&Array.isArray(stored.perks)&&stored.state){
+  const copy=battle(stored.stage,stored.perks,stored.difficulty,stored.watch,stored.oath);copy.restore(stored);checkpoint=stored
+ }
+}catch{}
+function saveBattle(){
+ if(!visible||!b||!playing||b.result)return
+ try{localStorage.setItem('duskguard-battle',JSON.stringify(b.checkpoint()));lastWrite=b.time}catch{}
+}
+function forgetBattle(){
+ checkpoint=null;lastWrite=0
+ try{localStorage.removeItem('duskguard-battle')}catch{}
+}
+window.addEventListener('pagehide',saveBattle)
+const difficulty=['Story','Standard','Veteran']
+mute(save.muted)
+document.addEventListener('pointerdown',unlock,{once:true})
+document.addEventListener('keydown',unlock,{once:true})
+let icons=['M4 20 16 8M6 4Q17 2 21 17M10 5 19 14','M3 21 8 16M5 12 12 19M8 14 17 4 22 2 20 7 11 17Z','M3 4Q22 1 20 21ZM3 21 21 3M16 3H21V8','M12 2 21 6V12Q20 18 12 22Q4 18 3 12V6ZM12 6V18M8 11H16','M3 3H18V11H3ZM7 11V22H12V11M18 5H21V9H18']
+function icon(i){return '<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'}
+function banner(msg,seconds=3){
+ $('#banner').textContent=msg;timer=seconds
+}
+function buttons(html,actions){
+ panel.innerHTML=html
+ for(let [id,fn] of Object.entries(actions)){
+ let el=panel.querySelector('#'+id);if(el)el.onclick=()=>{sound('select');fn()}
+ }
+ if(!panel.open)panel.showModal();panel.scrollTop=0
+}
+function campaign(){
+ music(0);panel.close();splash.close();document.body.classList.remove("fighting")
+ let resume=visible&&b&&!b.result
+ let root=atlas({onTitle:title,best:save.best,available:points(),stages,cleared:save.cleared,current,onPlay:(n,oath)=>{map.close();start(n,null,false,oath)},onForge:()=>forge(),onBack:resume?()=>{map.close();document.body.classList.add("fighting");if(playing)music(b.level)}:null})
+ map.replaceChildren(root)
+ if(!map.open)map.showModal()
+}
+map.oncancel=e=>{e.preventDefault();if(visible&&b&&!b.result){map.close();document.body.classList.add("fighting");if(playing)music(b.level)}}
+panel.oncancel=e=>{e.preventDefault();if(map.open||splash.open)panel.close();else if(b?.result)campaign();else resume()}
+function forge(){
+ const labels=['Deep veins','Tempered armor','Keen edges']
+ const desc=['+1.5 gold per delivery','+4% troop health','+4% attack damage']
+ let html='<small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><p>Clear each region to earn an upgrade point. Reassign points between battles.</p><b>◆ '+points()+' available</b>'
+ let acts={}
+ labels.forEach((v,i)=>{
+ html+='<button class="wide" id="perk'+i+'" '+(points()<=0||save.perks[i]>=3?'disabled':'')+'>'+icon([0,3,1][i])+'<span><strong>'+v+'</strong>'+desc[i]+'</span><b>'+save.perks[i]+' / 3</b></button>'
+ acts['perk'+i]=()=>{if(points()>0){save.perks[i]++;sound('upgrade');persist();forge()}}
+ })
+ html+='<div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button><button class="primary" id="done">Done</button></div>'
+ if(!window.paintedRegions)html+='<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
+ buttons(html,{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>toggle(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge)})
+}
+function toggle(back){save.muted=!save.muted;mute(save.muted);if(!save.muted)unlock();persist();back()}
+function guide(back){
+ let html='<small>Field guide</small><h1>Command the line</h1><p>Train up to 20 units. Hold sets a shield line at your front soldier. When the horn sounds, Hold blocks 88% of the incoming volley. Attack again once it lands. Fall back calls the army to your gate. Attack follows the front. Swipe to scout or tap the strip above.</p><p>Tap a fighter to take control. Tap the ground to move and Strike to unleash a special attack. Release returns it to formation. Volley calls down arrows every 18 seconds. Both keeps fire on attackers. Bring shields and bowmen to a siege.</p>'
+ const tips=['Delivers gold. Each extra miner earns less. Limit four.','Closes quickly and cuts through Spearmen.','Shoots over your front line. Weak against shields.','Blocks arrows and stops Knights. Protects Archers.','Hammer strikes hit nearby troops and smash gates.']
+ roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · '+cost+'</strong>'+tips[i]+'</span></div>')
+ buttons(html+'<button id="back" class="primary">Back</button>',{back})
+}
+function pause(){
+ saveBattle()
+ music(0)
+ buttons('<small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1><p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+(b.stage>=2&&!b.watch?'<p><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':'')+'<div class="row"><button id="guide">Field guide</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><div class="row"><button id="leave">Map</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>',{restart:()=>start(b.stage,null,b.watch,b.oath),leave:campaign,resume,guide:()=>guide(pause),audio:()=>toggle(pause)})
+}
+function resume(){panel.close();if(playing)music(b.level)}
+function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||false){
+ forgetBattle()
+ current=watch?Math.min(save.cleared+1,15):n;panel.close();map.close();splash.close();document.body.classList.add("fighting");$("#hud").hidden=false;$("#hud").inert=false
+ b=battle(n,restore?.perks||[...save.perks],restore?.difficulty??save.difficulty,watch,oath);if(restore)b.restore(restore);prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
+ recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
+ $('#spell').hidden=n<6||b.banned(2)
+ banner(b.oath?oaths[b.level-1][1]:b.brief,Infinity);sound('start');hud();next=0
+ if(restore){playing=true;banner('Battle restored',2);render(b,sceneTime,.1);pause()}
+}
+function begin(){
+ if(!playing){playing=true;music(b.level);banner(b.stage===1?'Miners work automatically. Hold until your troops are ready.':'Tap a fighter to lead it. Swipe to scout.',4)}
+}
+function finish(){
+ forgetBattle()
+ music(0);track();ending=1.35;$('#hud').inert=true;banner('',0)
+ const win=b.result===1
+ sound(win?'victory':'defeat');burst(win?'victory':'defeat',win?21:-21,0,win?1:-1)
+ if(b.watch){
+  save.records??=[0,0,0]
+  b.record=b.time>save.records[b.difficulty]
+  save.records[b.difficulty]=Math.max(b.time,save.records[b.difficulty]);persist();return
+ }
+ const stars=1+Number(b.bases[0].hp>=800)+Number(b.losses<=8)
+ b.stars=stars;b.fresh=win&&b.stage>save.cleared
+ if(win){
+ save.cleared=Math.max(save.cleared,b.stage)
+ let prev=save.best[b.stage]
+ save.best[b.stage]={oath:!!(prev?.oath||b.oath),stars:Math.max(prev?.stars||0,stars),time:Math.min(prev?.time||Infinity,b.time)}
+ current=Math.min(15,save.cleared+1);persist()
+ }
+}
+function chronicle(){
+ const entries=Object.values(save.best)
+ const total=entries.reduce((a,v)=>a+v.stars,0)
+ const duration=clock(entries.reduce((a,v)=>a+v.time,0))
+ buttons('<small>War of the Marches</small><h1>First light</h1><p>At dawn, a miner walks the length of the causeway carrying a lantern. At each gate, a soldier falls in beside her. By the time they reach the sea, the whole road shines.</p><div class="stats"><span><b>15 / 15</b>Battles</span><span><b>'+total+' / 45</b>Stars</span><span><b>'+duration+'</b>Best times</span></div><div class="row"><button id="home">Title</button><button id="return" class="primary">Campaign map</button></div>',{home:title,return:campaign})
+}
+function results(){
+ if(b.watch){
+ buttons('<small>Night Watch · '+difficulty[b.difficulty]+'</small><h1>'+(b.record?'New record':'Watch ended')+'</h1><div class="stats"><span><b>'+clock(b.time)+'</b>Time</span><span><b>'+b.round+'</b>Wave</span><span><b>'+b.kills+'</b>Defeated</span><span><b>'+b.breaches+'</b>Breaches</span></div><p>Personal best · '+clock(save.records[b.difficulty])+'</p><div class="row"><button id="leave">Title</button><button id="again" class="primary">Stand again</button></div>',{leave:title,again:()=>start(15,null,true)})
+ return
+ }
+ let win=b.result===1,final=win&&b.stage===15
+ let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
+ let tips=b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
+ const dispatch={3:'The windmills turn again. On the ridge, a Spearman raises the first blue banner. Night Watch is now open on the title screen.',6:'The last sleigh crosses the pass. From the far shore, a horn answers.',9:'The harbor lights come on just before the tide. Your convoy sails for the forges.',12:'The furnaces go quiet. Above the soot, a silver road climbs toward the Crown.'}
+ let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' One upgrade point earned.':'Your keep survived. Earn extra stars for 80% keep health and eight or fewer losses.'):tips
+ if(b.oath)msg=win?'Oath kept · '+oaths[b.level-1][0]+' · Seal earned':oaths[b.level-1][1]
+ if(b.oath&&b.level===5&&b.losses>18)heading='Oath broken'
+ buttons('<small>'+b.name+' · '+difficulty[b.difficulty]+'</small><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'<div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>start(b.stage+1),epilogue:chronicle})
+}
+const recruits=roster.map(([name,cost],i)=>{
+ let el=document.createElement('button');el.innerHTML=icon(i)+name+'<b>◆ '+cost+'</b><sup></sup><em></em>'
+ el.onclick=()=>{if(b.train(i)){begin();sound('select');hud()}}
+ $('#hud nav').append(el);return el})
+let orders=[...$('#orders').children].slice(0,3)
+orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);track();sound(['retreat','hold','attack'][i]);if(i===1)banner('Shields up · Holding the line',1.5);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
+$('#spell').onclick=()=>{if(b.cast()){sound('pulse');burst('pulse');hud()}}
+$('#speed').onclick=e=>{rate=3-rate;e.target.textContent=rate+'×';sound('select')}
+$('#pause').onclick=()=>{if(!b.result)pause()}
+$('#strike').onclick=()=>{if(b.strike()){sound('heavy');burst('heavy',b.selected.x,b.selected.z)}else banner('Move closer to a target',1.5)}
+$('#release').onclick=()=>{b.selected=null;track();hud()}
+canvas.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();saveBattle()
+ if(visible&&playing&&!b.result&&!map.open&&!panel.open)pause()
+ $('#error').textContent='Graphics paused. Waiting for the device to recover…'
+})
+canvas.addEventListener('webglcontextrestored',()=>{$('#error').textContent=''})
+canvas.onpointerdown=e=>{if(!e.isPrimary){drag=null;return}if(!b||b.result)return;drag=[e.clientX,position().focus,e.clientY];canvas.setPointerCapture(e.pointerId)}
+canvas.onpointermove=e=>{if(e.isPrimary&&drag&&Math.abs(drag[0]-e.clientX)>6){drag[3]=true;scout(drag[1]+(drag[0]-e.clientX)*position().width/canvas.clientWidth)}}
+canvas.onpointerup=e=>{
+ if(!e.isPrimary||!drag||drag[3]||b.result)return
+ let {unit,x}=pick(e,b)
+ if(unit){b.selected=unit;unit.goal=null;begin();track();sound('select');banner('Tap the ground to move. Strike when in range.',3)}
+ else if(b.selected){b.selected.goal=x;track();sound('select')}
+ hud()
+}
+canvas.onlostpointercapture=()=>drag=null
+$('#map').onpointerdown=e=>{let strip=$('#map');scout(48*((e.clientX-strip.getBoundingClientRect().left)/strip.clientWidth-.5))}
+document.onvisibilitychange=()=>{if(document.hidden&&visible&&!splash.open&&playing&&!panel.open&&!map.open&&!b.result)pause()}
+window.addEventListener('keydown',e=>{
+ if(splash.open||panel.open||map.open||!b||b.result||e.repeat)return
+ if(e.key==='Escape')pause()
+ if(e.key>='1'&&e.key<='5')recruits[+e.key-1].click()
+ if(['a','s','d'].includes(e.key))orders['asd'.indexOf(e.key)].click()
+ if(e.key==='p'&&b.stage>=6)$('#spell').click()
+})
+function hud(){
+ $('#gold').textContent='◆ '+Math.floor(b.gold);$('#count').textContent=b.count()+'/'+b.cap
+ $('#level').textContent=b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):b.stage+' · '+b.name
+ recruits.forEach((v,i)=>{
+ v.disabled=!b.can(i)
+ const q=b.queue.filter(a=>a.i===i),a=b.queue[0]
+ v.querySelector('sup').textContent=q.length||''
+ v.querySelector('em').style.width=(a&&a.i===i?100*(1-a.t/a.total):0)+'%'
+ if(!i)v.querySelector('b').textContent=b.miners()===b.minerCap?'Full':'◆ 60'
+ })
+ orders.forEach((v,i)=>v.className=b.order===i?'on':'')
+ $('#spell').disabled=b.mana<18;$('#spell').textContent=b.mana<18?'Volley '+Math.ceil(18-b.mana):'Volley!'
+ $('#manual').hidden=!b.selected
+ if(b.selected){
+ let u=b.selected
+ $('#manual span').textContent=roster[u.type][0]+' '+Math.ceil(u.hp)
+ $('#strike').disabled=u.special>0
+ $('#strike').textContent=u.special>0?Math.ceil(u.special)+'s':'Strike'
+ }
+ $('#callout').textContent=!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):''
+ let {width,focus}=position()
+ $('#map').innerHTML=(b.warning>0?'<i style="left:'+(50+(b.targetX-5)*100/48)+'%;width:20.84%;background:#ff803c80"></i>':'')+[...b.units,...b.bases].map(u=>'<i style="left:'+(50+u.x*100/48)+'%;background:'+(u.side>0?'#6ea6ff':'#f0564f')+'"></i>').join('')+'<i style="border:1px solid white;left:'+(50+(focus-width/2)*100/48)+'%;width:'+width*100/48+'%"></i>'
+}
+function frame(now){
+ const dt=Math.min(.1,(now-previous)/1000);previous=now
+ requestAnimationFrame(frame)
+ if(splash.open||map.open||panel.open||!visible)return
+ if(playing&&!b.result){
+ const ticks=Math.max(1,Math.ceil(dt*rate*30))
+ for(let j=0;j<ticks&&!b.result;j++){
+ let time=b.time
+ b.step(dt*rate/ticks)
+ if(time<165&&b.time>=165)banner('Reinforcements · Gold income increased')
+ for(let [name,x,z,value] of b.events){
+ if(name==='gold'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ const label=document.createElement('span')
+ label.className='deposit';label.textContent='+'+value
+ $('#hud').append(label);setTimeout(()=>label.remove(),900)
+ }
+ if(name==='watch')banner(value%4===0?'A captain leads wave '+value:'Wave '+value,1.8)
+ if(name==='breach'){banner('Gate breached · +125 gold · Keep repaired');sound('upgrade');burst('heavy',21,0)}
+ if(name==='rally')banner(b.stage===15?'The Marshal has joined the defense':'Enemy reinforcements at the keep')
+ if(name==='horn'){sound('rally');continue}
+ if(name==='salvo'){banner(value,2.1);continue}
+ if(name==='reserve'){sound('watch');banner(captains[b.level-1][0]+' sends '+[...value].map(i=>roster[i][0]).join(' + '));continue}
+ sound(name==='block'?'hit':name==='incoming'?'bow':name,(x-position().focus)/position().width*2)
+ burst(name,x,z,value)
+ }
+ }
+ if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
+ }
+ if(b.warning>0&&!b.result)banner((b.order===1?'Shields up':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
+ $('#hud').classList.toggle('danger',b.warning>0&&b.order!==1&&!b.result)
+ if(ending>0){ending-=dt;if(ending<=0)results()}
+ if(timer>0&&(timer-=dt)<=0)$('#banner').textContent=''
+ sceneTime+=dt*rate
+ render(b,sceneTime,dt)
+ if(now>=next){hud();next=now+95}
+}
+function title(){
+ music(0);visible=false;playing=false;map.close();panel.close();$('#hud').hidden=true
+ document.body.classList.remove('fighting')
+ $('#watch').hidden=!!checkpoint||save.cleared<3
+ $('#journey').textContent=checkpoint?'Resume battle':save.cleared===15?'Campaign':save.cleared?'Continue':'Begin campaign'
+ if(!splash.open)splash.showModal()
+}
+splash.oncancel=e=>e.preventDefault()
+$('#journey').onclick=()=>{sound('upgrade');if(checkpoint)start(checkpoint.stage,checkpoint);else campaign()}
+$('#how').onclick=()=>guide(()=>panel.close())
+$('#settings').onclick=forge
+$('#watch').onclick=()=>buttons('<small>'+difficulty[save.difficulty]+' · Best '+clock(save.records?.[save.difficulty]||0)+'</small><h1>Night Watch</h1><p>Survive as many waves as you can. All troops are available. Each fourth wave brings a captain. Breach the red gate to restore 200 keep health and earn 125 gold.</p><div class="row"><button id="back">Back</button><button id="fight" class="primary">Stand guard</button></div>',{back:()=>panel.close(),fight:()=>start(15,null,true)})
+for(let i=0;i<42;i++){
+ const spark=document.createElement('span')
+ spark.style.cssText='left:'+Math.random()*91+'%;top:'+(50+Math.random()*50)+'%;animation-delay:-'+Math.random()*10+'s'
+ $('#embers').append(spark)
+}
+for(const type of ['gesturestart','gesturechange','touchmove','wheel']){
+ document.addEventListener(type,e=>{
+ if(!visible||map.open||panel.open||splash.open)return
+ if(type==='wheel'&&!e.ctrlKey&&!e.metaKey)return
+ if(type==='touchmove'&&e.touches.length<2)return
+ e.preventDefault()
+ },{passive:false})
+}
+dress()
+setupFullscreen()
+$('#error').textContent=''
+title()
+requestAnimationFrame(frame)
+
+if(location.protocol==='https:'&&'serviceWorker' in navigator&&!window.paintedRegions){
+ navigator.serviceWorker.register('./worker.js').catch(()=>{})
+}

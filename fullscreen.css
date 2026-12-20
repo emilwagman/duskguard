@@ -1,0 +1,167 @@
+/* The body is also the renderer's size reference. Keep all full-screen
+   layers aligned when the address bar expands, collapses or rotates. */
+html[data-game-viewport] body {
+  position:relative;
+  height:var(--game-height,100dvh)
+}
+html[data-game-viewport] #splash,
+html[data-game-viewport] #atlas {
+  height:var(--game-height,100dvh);
+  bottom:auto
+}
+#splash button.screen-key,#atlas .atlas-top button.screen-key,#hud .controls button.screen-key {
+  --frame-metal:linear-gradient(137deg,#785238,#ffe7a4 24%,#ae7439 48%,#81552e 60%,#efc477 88%,#734125);
+  border:1.5px solid transparent;
+  border-radius:0;
+  background:linear-gradient(160deg,#344962,#172538 42%,#0d1626 85%,#223041) padding-box,var(--frame-metal) border-box;
+  color:#ffe1a0;
+  box-shadow:inset 0 0 0 2px #09111d,inset 0 0 0 3px #ecc17240,inset 0 5px 6px #ffffff12;
+  clip-path:polygon(0 7px,7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px));
+  display:grid;place-items:center;flex:none;padding:0;
+  width:44px;height:44px;min-height:44px;
+  pointer-events:auto;touch-action:manipulation
+}
+#splash button.screen-key {
+  position:absolute;z-index:2;
+  right:max(19px,env(safe-area-inset-right));
+  top:max(19px,env(safe-area-inset-top))
+}
+#splash .screen-key svg,#atlas .atlas-top .screen-key svg,#hud .controls .screen-key svg {
+  display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;
+  stroke-linecap:square;stroke-linejoin:bevel;filter:drop-shadow(0 2px 1px #0008)
+}
+.screen-key .screen-gem{fill:#fff0c4;stroke:none}
+.screen-key[aria-pressed=false] .screen-shrink,
+.screen-key[aria-pressed=true] .screen-expand{display:none}
+button.screen-key[aria-pressed=true] .screen-gem{fill:#f1ad46}
+button.screen-key:focus-visible{outline:2px solid #fff3da;outline-offset:-5px}
+@media(hover:hover){button.screen-key:hover{filter:brightness(1.23)}}
+#screen-help {
+  width:min(440px,93vw);max-height:calc(var(--game-height,100dvh) - 20px);
+  padding:clamp(14px,4dvh,26px) 20px;
+  color:#fff1cf;text-align:center;
+  background:radial-gradient(ellipse at 50% 0%,#2b4157,#0b1424 84%);
+  border:2px solid #cca366;box-shadow:inset 0 0 0 4px #081120,inset 0 0 0 5px #ad884b99,0 12px 64px #010613da;
+  overscroll-behavior:contain
+}
+#screen-help::backdrop{background:#050a16c9}
+#screen-help h2{margin:0;font:800 clamp(19px,5dvh,28px)/1.1 Cinzel,Georgia,serif;color:#ffdfa0}
+#screen-help p{font:400 15px/1.45 system-ui,sans-serif;margin:12px auto;text-wrap:pretty}
+#screen-help strong{color:#ffdc95}
+#screen-help button{
+  border:1px solid #f8d695;border-radius:3px;padding:8px 18px;font:700 16px Georgia,serif;
+  color:#261912;background:linear-gradient(#fff0b5,#dea259);
+  box-shadow:inset 0 0 0 2px #855630,inset 0 0 0 3px #ffe8ae
+}
+
+/* The map creates its own stylesheet each time it opens. */
+@media(max-width:560px){
+  html #atlas .atlas-top{gap:5px;padding:7px}
+  html #atlas .atlas-top .crest,html #atlas .atlas-top .smith svg{display:none}
+  html #atlas .atlas-top .dispatch{min-width:0;overflow:hidden}
+  html #atlas .atlas-top .wordmark{font-size:clamp(14px,4.55vw,20px);letter-spacing:0}
+  html #atlas .atlas-top .counter{font-size:10px;letter-spacing:0}
+  html #atlas .atlas-top button{padding:7px 8px;gap:4px;font-size:13px}
+  html #atlas .atlas-top .home{width:44px;padding:10px}
+}
+@media(max-width:385px){
+  html #atlas .atlas-top .counter{white-space:normal;line-height:1.15}
+  html #atlas .atlas-top:has(.resume) .wordmark{display:none}
+  html #atlas .atlas-top .smith{padding:6px}
+}
+@media(max-width:560px){
+  #hud header{grid-template-columns:78px minmax(0,1fr) 134px;gap:4px}
+  #hud .controls{gap:3px}
+  #hud .controls button,#hud .controls button.screen-key{width:42px;height:46px;min-height:44px}
+  #hud #level{font-size:clamp(11px,3vw,13px);letter-spacing:0}
+  #hud .pill{min-width:0;max-width:100%;padding-inline:3px}
+}
+@media(max-width:364px){
+  #hud header{grid-template-columns:68px minmax(0,1fr) 120px;gap:3px}
+  #hud .controls button,#hud .controls button.screen-key{width:38px;height:44px}
+  #hud #title{padding-inline:5px}
+  #hud #level{font-size:10px}
+  #hud #gold{font-size:13px}
+}
+@media(min-width:541px) and (max-width:560px){
+  #hud header{grid-template-columns:1fr minmax(0,37vw) 1fr}
+}
+
+/* Short follows the visual viewport at 385 CSS pixels and below.
+   Low is for 294px and below, including landscape phones with two toolbars. */
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud{
+  --top:42px;
+  --card:clamp(50px,calc(var(--game-height)*.185),70px);
+  --order:var(--card);--rail:var(--card);
+  inset:max(3px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))
+}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud header{grid-template-columns:1fr minmax(0,38%) 1fr;gap:4px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud .pill{display:flex;gap:5px;min-height:0;height:var(--top);padding:4px 8px;font-size:14px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #gold{border-right:1px solid #d6bd8859;padding-right:6px;font-size:14px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud svg.helm{width:16px;height:16px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #title{padding:3px 8px 5px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #level{font-size:12px;padding:1px 0}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #map{height:16px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud .controls{gap:4px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud .controls button,html:is([data-game-viewport=short],[data-game-viewport=low]) #hud .controls button.screen-key{width:44px;height:var(--top);min-height:0;padding:2px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud footer{flex-flow:row nowrap;gap:8px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #orders,html:is([data-game-viewport=short],[data-game-viewport=low]) #hud nav{gap:4px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #orders{width:41%}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud nav{width:57%}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #orders button{min-height:0;gap:2px;font-size:13px;letter-spacing:0}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #orders svg.sigil,html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #orders #spell::before{width:21px;height:21px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud nav button{gap:0;padding:2px 0 3px;font-size:13px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud nav .portrait{height:calc(var(--card) - 36px);margin-bottom:1px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud nav b{font-size:12px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud nav em{height:3px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #banner{font-size:12px;line-height:1.15;top:calc(var(--top) + 2px);max-width:94%;padding:4px 16px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #manual{top:0;bottom:auto;left:50%;transform:translateX(-50%);height:var(--top);padding:0 2px 0 7px;gap:4px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #manual button{padding:3px 9px;min-height:0;height:calc(var(--top) - 4px);font-size:13px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud:has(#manual:not([hidden])) #title{visibility:hidden}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #callout{bottom:calc(var(--rail) + 3px);padding:2px 7px;font-size:12px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud .deposit{top:40px;font-size:13px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud::after{height:calc(var(--rail) + 35px)}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #mast{left:max(5vw,env(safe-area-inset-left));width:min(50vw,calc(var(--game-height)*1.6))}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #mast h1{font-size:min(6.6vw,calc(var(--game-height)*.21))}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #mast svg{max-height:calc(var(--game-height)*.105);margin:0}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #mast #journey{min-height:43px;margin:9px auto 0}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #mast #watch:not([hidden]){min-height:36px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #mast button{min-height:38px;padding:5px 7px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #atlas .atlas-shell .atlas-top{padding:3px 8px;gap:6px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #atlas .atlas-shell .atlas-top button{min-height:40px;height:40px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #atlas .atlas-shell .brief{--gutter:11px;margin:2px 6px 5px 0}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #atlas .atlas-shell .launch{position:sticky;bottom:0;min-height:40px;margin-top:6px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #atlas .atlas-shell .mission{font-size:20px;margin-top:2px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #atlas .atlas-shell .objective{font-size:13px;line-height:1.22}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #panel{max-height:calc(var(--game-height) - max(env(safe-area-inset-bottom),8px) - max(env(safe-area-inset-top),8px))}
+html[data-game-viewport=low] #hud{--top:38px}
+html[data-game-viewport=low] #hud #level{font-size:11px}
+html[data-game-viewport=low] #hud #map{height:13px}
+html[data-game-viewport=low] #hud #orders button{font-size:12px}
+html[data-game-viewport=low] #hud nav button{padding:2px 0 4px;font-size:13px}
+html[data-game-viewport=low] #hud nav .portrait{display:none}
+html[data-game-viewport=low] #hud #banner{padding:2px 9px}
+html[data-game-viewport=low] #hud #callout{display:none}
+html[data-game-viewport=low] #hud .deposit{top:38px;font-size:12px}
+html[data-game-viewport=low] #mast svg{display:none}
+html[data-game-viewport=low] #mast #journey{margin-top:6px}
+html[data-game-viewport=low] #atlas .atlas-shell .atlas-top{padding:2px 8px}
+html[data-game-viewport=low] #atlas .atlas-shell .atlas-top .counter{display:none}
+html[data-game-viewport=low] #atlas .atlas-shell .brief{--gutter:9px}
+html[data-game-viewport=low] #atlas .atlas-shell .record{margin-top:2px}
+html[data-game-viewport=low] #atlas .atlas-shell .province{font-size:10px}
+html[data-game-viewport=low] #atlas .atlas-shell .launch{margin-top:4px;box-shadow:0 0 7px 6px #0e1e2d,inset 0 0 0 2px #81502e}
+html[data-game-viewport=low] #screen-help{width:min(91vw,570px);padding:12px 15px}
+html[data-game-viewport=low] #screen-help p{font-size:14px;line-height:1.3;margin:8px auto}
+@media(max-width:620px) and (orientation:landscape){
+  html[data-game-viewport] #hud .controls button,html[data-game-viewport] #hud .controls button.screen-key{width:38px}
+  html[data-game-viewport] #hud #manual span{display:none}
+  html[data-game-viewport] #hud #manual{padding-inline:2px}
+  html[data-game-viewport] #hud #orders button{font-size:12px;white-space:normal}
+  html[data-game-viewport] #hud nav button{font-size:12px}
+  html[data-game-viewport] #hud .pill{gap:3px;padding:4px 6px;font-size:12px}
+  html[data-game-viewport] #hud #gold{font-size:12px}
+  html[data-game-viewport] #hud header{grid-template-columns:auto minmax(0,1fr) auto}
+}
+#hud.danger #orders button:nth-child(2){background:#812919;color:#fff4bb;box-shadow:inset 0 0 0 2px #ffd579,0 0 13px #d7802e}
+#hud.danger #banner{background:#591807ef;color:#fff6d5;border:1px solid #edb16f}

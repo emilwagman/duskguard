@@ -1,0 +1,61 @@
+// Each province changes the terms of a rematch. Rules are applied by the
+// simulation, so checkpoints and UI use the same recruitment constraints.
+export const oaths=[
+ ['The levy','Win with a single miner.','One miner'],
+ ['Winter stores','Hold the pass with at most eleven troops.','11 troops'],
+ ['Silent bows','Win without archers or a garrison volley.','No bows'],
+ ['The foot guard','Win without recruiting a Knight.','No Knights'],
+ ['Last muster','Win with a total of 18 or fewer casualties.','18 losses max']
+]
+export const captains=[
+ ['Edric the Forester','The bowmen range the road. Hold to shelter your line.'],
+ ['Lady Maud','Her men march in pairs. Break the front before the second rank arrives.'],
+ ['Rolf of the Sound','Watch the road for archers. Hold through their volleys.'],
+ ['Oswin the Smith','Armoured reserves guard the road. Bring spears.'],
+ ['Marshal Aldren','He has both archers and a reserve guard. Watch for the horn.']
+]
+export function command(b,order){
+ if(b.result)return
+ // Freeze the front on Hold. Infantry gathers on the banner and bows
+ // dress the rear rank. A second Hold recentres the camera without moving it.
+ if(order===1&&b.order!==1){
+  const front=Math.max(-12,...b.units.filter(u=>u.side===1&&u.type).map(u=>u.x))
+  b.line=Math.min(18,front)
+ }else if(order!==1)b.line=null
+ b.order=order
+}
+export function encounter(b,dt,add){
+ if(b.watch||b.stage<2)return
+ const {stage,time,level}=b
+ // Once per battle a province sends a specific reserve. The horn gives
+ // the player time to recruit the counter before contact.
+ const reserve=[null,null,[1,1],[2,1],[3],[1,2], [4,1]][level+Number(stage===15)]
+ if(reserve&&!b.sent&&time>=b.muster){
+  b.sent=true
+  for(const [i,t] of reserve.entries())add(-1,t,20+i*.7)
+  b.events.push(['reserve',20,0,reserve.join('')])
+ }
+ if(b.warning>0){
+  b.warning=Math.max(0,b.warning-dt)
+  if(b.warning>0)return
+  let blocked=0,hits=0
+  for(const u of b.units){
+   if(u.side!==1||!u.type||Math.abs(u.x-b.targetX)>5)continue
+   const guard=b.order===1,damage=stage<=3?17:level===5?37:28
+   if(guard)blocked++
+   hits++
+   u.hp-=damage*(guard?.12:u.type===3?.5:1)
+   u.flash=b.time
+   b.events.push([guard?'block':'incoming',u.x,u.z,1])
+  }
+  b.blocks+=Number(blocked>0)
+  b.events.push(['salvo',b.targetX,0,blocked?'Shields held · Attack to advance':hits?'Volley hit · Hold to block the next':'Volley evaded'])
+  b.salvo=time+([0,31,34,23,35,23][level])
+ }else if(time>=b.salvo){
+  const front=b.units.filter(u=>u.side===1&&u.type&&u.x>-10).sort((a,c)=>c.x-a.x)
+  if(!front.length)return
+  b.targetX=front[0].x
+  b.warning=stage===2?5:3.6
+  b.events.push(['horn',b.targetX,0])
+ }
+}

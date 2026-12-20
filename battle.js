@@ -1,0 +1,172 @@
+import {encounter,command} from './orders.js'
+export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
+// Name, briefing, unlocked roster size, wave composition, interval, enemy power
+export const stages=[
+ ['Westford','Build a mining crew and train Swordsmen. Gather a company before storming the red gate.',2,'111',7,.64],
+ ['Stonebridge','Enemy archers cover the bridge. Screen your bowmen with Swordsmen.',3,'1112',6,.70],
+ ['Windmill Hill','The garrison calls for reserves at half strength. Keep a second line ready.',3,'1211',5.9,.72],
+ ['Pine Ridge','Spearmen block half of incoming arrow damage. Station them ahead of Archers.',4,'2121',6.2,.73],
+ ['Frostwatch','Hold for 95 seconds while the villagers escape, or take the enemy gate first.',4,'21131',4.6,.76],
+ ['North Pass','Order a Volley when enemy troops mass together. Your garrison fires every 18 seconds on command.',4,'1132',5.6,.77],
+ ['Salt Road','The road is held by spears. Use Swordsmen to close the distance.',4,'3113',5.7,.78],
+ ['Cape Guard','Knights hammer down gates. Support them with bowmen against enemy spears.',5,'2312',5.2,.82],
+ ['Tidehaven','Capture the port within 155 seconds. Keep your siege force moving.',5,'31212',5.1,.82],
+ ['Ash Ridge','A raiding party is headed for your mine. Recruit a guard early.',5,'11132',4.4,.85],
+ ['Iron Hill','Enemy Knights lead the attack. Spears do extra damage against plate.',5,'4112',5.6,.85],
+ ['Black Forge','Hold for 145 seconds or take the forge first. Watch for double waves.',5,'32114',4.8,.87],
+ ['Kingsford','Archers cover the crossing. Lead with shields and time your Volley.',5,'32214',5.55,.88],
+ ['Abbey Road','The city watch reinforces the gate at half strength. Bring reserves.',5,'431212',5.4,.89],
+ ['The Last Keep','Defeat the Marshal and take the royal gate. His household guard will fight to the last.',5,'431212',5.55,.89]
+]
+export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false){
+ const [name,brief,limit,deck,interval,strength]=stages[stage-1]
+ const level=Math.ceil(stage/3),power=strength*[.80,1,1.095][difficulty]*(watch?1:stage===1?1.32:stage<=3?1.015:stage<8?1.04:.99)
+ let b={watch,round:0,breaches:0,difficulty,events:[],clock:stage===5?95:stage===9?155:stage===12?145:0,defend:stage===5||stage===12,stage,level,name,brief,limit,time:0,gold:220,order:1,units:[],shots:[],queue:[],mana:0,wave:stage===10?1:6,result:0,losses:0,kills:0,earned:0,selected:null}
+ if(watch){
+ b.name='Night Watch'
+ b.brief='Defend the gate. Every fourth wave brings a captain. Breach the enemy gate for repairs and gold.'
+ b.wave=10
+ }
+ Object.assign(b,{oath:oath&&!watch,line:null,blocks:0,sent:false,muster:[0,0,45,56,61,72][level],salvo:stage===2?18:32,warning:0,targetX:0})
+ b.command=order=>command(b,order)
+ b.cap=b.oath&&level===2?11:20
+ b.minerCap=b.oath&&level===1?1:4
+ b.banned=i=>b.oath&&(level===3&&i===2||level===4&&i===4)
+ let seed=Math.max(1,Math.floor(Math.random()*2147483647))
+ const roll=()=>{const v=seed/2147483647;seed=seed*16807%2147483647;return v}
+ let rally=false,serial=0,wave=0,rank=0
+ b.checkpoint=()=>({version:2,watch,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
+  state:{line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
+  selected:b.units.indexOf(b.selected)})
+ b.restore=data=>{
+  const saved=data.state
+  if(data.version!==2||stage!==data.stage||saved.units.length>40||saved.bases.length!==2||!Number.isFinite(saved.time))throw Error('Invalid battle')
+  seed=data.seed;rally=data.rally;serial=data.serial;wave=data.wave;rank=data.rank
+  for(const field of ['round','breaches','time','units','order','gold','queue','losses','kills','earned','mana','wave','bases'])b[field]=saved[field]
+  for(const key of ["line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
+  b.selected=b.units[data.selected]||null
+ }
+ function add(side,type,x){
+ const [,,hp,damage,range,delay]=roster[type],factor=side===1?1:power
+ const max=hp*factor*(side===1?1+perks[1]*.04:1)
+ const u={side,type,x:x??-side*20,z:((serial++*7)%11-5)*.32,hp:max,max,damage:damage*factor*(side===1?1+perks[2]*.04:1),range,delay,cd:0,walk:0}
+ b.units.push(u);return u}
+ b.bases=[1,-1].map(side=>{const max=side===1?1000:1550+stage*115;return {side,x:-21*side,z:0,hp:max,max,arrows:1.75,type:-1}})
+ add(1,0,-16);add(1,1,-13);if(stage>1&&!b.banned(2))add(1,2,-15);else if(b.banned(2))add(1,1,-15);add(-1,1,16)
+ add(-1,stage===10||stage===1?1:2,18)
+ if(stage===10||stage===13)add(-1,1,stage===10?7:10)
+ if(stage===15&&!watch)add(-1,1,16)
+ b.count=()=>b.units.filter(u=>u.side===1).length+b.queue.length
+ b.miners=()=>b.units.filter(u=>u.side===1&&!u.type).length+b.queue.filter(q=>!q.i).length
+ b.can=i=>!b.result&&i>=0&&i<limit&&b.gold>=roster[i][1]&&!b.banned(i)&&b.count()<b.cap&&(i!==0||b.miners()<b.minerCap)
+ b.train=i=>{if(b.can(i)){b.gold-=roster[i][1];b.queue.push({i,t:1.55+i*.48,total:1.55+i*.48});return true}}
+ b.cast=()=>{if(!b.result&&stage>=6&&!b.banned(2)&&b.mana>=18){b.mana=0;b.units.forEach(u=>{if(u.side===-1)u.hp-=u.type===3?24:48});return true}}
+ b.strike=()=>{
+ const u=b.selected
+ if(b.result||!u||u.special>0)return false
+ const victims=[...b.units,b.bases[1]].filter(v=>v.hp>0&&v.side<0&&Math.abs(v.x-u.x)<u.range+1.6).sort((a,c)=>Math.abs(a.x-u.x)-Math.abs(c.x-u.x))
+ if(!victims.length)return false
+ for(let v of victims.slice(0,u.type===2?1:3)){v.hp-=u.damage*1.35;v.flash=b.time;b.events.push(['heavy',v.x,v.z])}
+ u.hit=b.time;u.special=7;return true
+ }
+ b.step=dt=>{
+ if(b.result)return
+ b.events.length=0
+ b.time+=dt;b.gold+=(b.time>165?6:5)*dt;b.mana=Math.min(18,b.mana+dt)
+ encounter(b,dt,add)
+ if(b.queue.length&&(b.queue[0].t-=dt)<=0){add(1,b.queue.shift().i);b.events.push(['train',-20,0])}
+ if(!watch&&!rally&&b.bases[1].hp<b.bases[1].max*.52&&[3,6,9,12,14,15].includes(stage)){
+ rally=true
+ let leader=add(-1,stage===15?4:stage>=6?3:1,19.5)
+ if(stage===15){leader.boss=true;leader.hp=leader.max=880}
+ add(-1,stage===3?1:2,20.8)
+ b.events.push(['rally',19.5,0])
+ }
+ if((b.wave-=dt)<=0){
+ if(watch){
+ b.round++
+ b.wave=Math.max(9,18-b.round*.35)
+ const count=Math.min(11,2+Math.floor(b.round*.65))
+ const pack=['121','211','132','321','1232','4132','1324'] [Math.min(6,b.round-1)]
+ for(let i=0;i<count&&b.units.filter(u=>u.side<0).length<22;i++){
+ const champ=i===0&&b.round%4===0
+ let unit=add(-1,champ?4:+pack[i%pack.length],19.5+i*.35)
+ const scale=(.68+b.round*.066)*(champ?1.6:1)
+ unit.hp=unit.max*=scale;unit.damage*=scale;unit.boss=champ
+ }
+ b.events.push(['watch',0,0,b.round])
+ }else{
+ // Vary arrivals within a known formation. Each deck has the same total strength per cycle.
+ if(wave%deck.length===0)rank=Math.floor(roll()*deck.length)
+ let k=+deck[(wave++ + rank)%deck.length]
+ b.wave=(b.time>180?interval*1.6:b.time>110&&wave%5===0?interval*2.7:interval)*(.9+roll()*.2)*Math.max(.94,1-b.time*.0004)
+ // The garrison can see the troops on the field. Reserve one levy per cycle for a counter.
+ if(stage>=2&&wave%2===0){
+ const field=[0,0,0,0,0]
+ for(const v of b.units)if(v.side>0)field[v.type]++
+ if(field[3]>=3&&field[3]>field[2]+field[1]+field[4]){k=1;if(field[2]===0&&stage>=6&&b.units.filter(v=>v.side<0).length<17)add(-1,1)}
+ else if(field[4]>=2&&field[4]>field[2]+field[1])k=3
+ else if(field[2]>=3&&field[2]>field[1]+field[3])k=3
+ else if(field[1]>=3&&field[1]>2*field[2]+field[3])k=stage>=8?4:2
+ }
+ if(b.units.filter(u=>u.side<0).length<17){
+ add(-1,k)
+ if(stage===12&&wave%4===0)add(-1,1)
+ }}}
+ // Gate archers punish an unsupported rush. Shields absorb bolts and knights withstand them.
+ for(const keep of b.bases){
+ if(keep.hp<=0||(keep.arrows-=dt)>0)continue
+ let nearest=null,d=9
+ for(const u of b.units){
+ const dist=Math.abs(keep.x-u.x)
+ if(u.side!==keep.side&&u.hp>0&&dist<d){nearest=u;d=dist}
+ }
+ if(!nearest)continue
+ keep.arrows=keep.side===1?2.8:stage===1?2.15:1.8
+ let hit=(keep.side===1?14:stage===1?25:stage<=3?18:stage<=5?23:29)
+ nearest.hp-=hit*([1,1,1,.35,.55][nearest.type])
+ nearest.flash=b.time
+ b.shots.push({x:keep.x,z:-2.3,to:nearest,t:0,high:true})
+ b.events.push(['bow',nearest.x,nearest.z])
+ }
+ let miners=0
+ for(let u of b.units){
+ if(u.hp<=0)continue
+ u.cd-=dt;if(u.special>0)u.special-=dt;u.moving=false
+ const move=x=>{let dx=x-u.x;if(Math.abs(dx)>.09){u.moving=true;u.walk+=dt*10;u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*[2.8,3,2.4,1.8,1.45][u.type])}}
+ if(!u.type){let goal=u.load?-20:-16+u.z*.32;miners++
+ if(Math.abs(goal-u.x)>.1)move(goal)
+ else if(u.cd<=0){if(u.load){let amount=[0,34,28,17,9][miners]+perks[0]*1.5;b.gold+=amount;b.earned+=amount;b.events.push(["gold",u.x,u.z,amount])}u.load=!u.load;u.cd=2.4}continue}
+ let s=u.side,target=b.bases[s===1?1:0],d=Math.abs(target.x-u.x)-1.5
+ if(target.hp<=0)d=Infinity
+ for(let v of b.units)if(v.hp>0&&v.side!==s&&Math.abs(v.x-u.x)<d){target=v;d=Math.abs(v.x-u.x)}
+ const manual=b.selected===u
+ if(manual&&u.goal!=null&&Math.abs(u.x-u.goal)>.15){move(u.goal);continue}
+ if(manual)u.goal=null
+ if(!manual&&s===1&&b.order===0&&u.x>-19)move(-19.1)
+ else if(d<=u.range){
+ if(u.cd<=0){
+ u.cd=u.delay;u.hit=b.time;b.events.push([u.type===2?"bow":u.type===4?"heavy":"hit",target.x,target.z])
+ let damage=u.damage*(target.type===-1?(u.type===4?1.32:u.type===2?.36:u.type===3?.36:.54):target.type===3&&u.type===2?.5:target.type===4&&u.type===3?2.45:target.type===4&&u.type===1?1.25:1)
+ // A braced spear line punishes cavalry-style charges. Archers can soften the line from safety.
+ if(u.type===4&&target.type===3)damage*=.55
+ if(u.type===1&&target.type===3)damage*=1.65
+ if(u.type===2&&target.type===1)damage*=1.16
+ target.hp-=damage;target.flash=b.time
+ if(u.type===4)for(let v of b.units)if(v!==target&&v.side!==s&&Math.abs(v.x-target.x)<1.9){v.hp-=damage*.35;v.flash=b.time}
+ if(u.type===2)b.shots.push({x:u.x,z:u.z,to:target,t:0})}}
+ else if(!manual){
+ if(s<0||b.order===2)move(target.x)
+ else move(b.order===0?-19.2:(b.line??-12)-(u.type===2?3:0)+u.z*.68)}
+ }
+ b.shots=b.shots.filter(a=>(a.t+=dt*4)<1)
+ b.units=b.units.filter(u=>{if(u.hp>0)return true;if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side]);if(b.selected===u)b.selected=null;return false})
+ if(b.bases[0].hp<=0||b.oath&&level===5&&b.losses>18)b.result=-1
+ else if(watch&&b.bases[1].hp<=0){
+ b.breaches++;b.gold+=125;b.bases[0].hp=Math.min(1000,b.bases[0].hp+200)
+ b.bases[1].hp=b.bases[1].max+=500;b.events.push(['breach',21,0])
+ }else if(b.bases[1].hp<=0&&!b.units.some(u=>u.boss))b.result=1
+ else if(b.clock&&b.time>=b.clock)b.result=b.defend?1:-1
+ }
+ return b
+}
