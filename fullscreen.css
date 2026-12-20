@@ -496,3 +496,31 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel:has(.outcome) .stats b{font-size:clamp(14px,4.7vw,20px)}
  #panel:has(.outcome) .stats #review-key{font-size:12px;padding:4px}
 }
+
+#hud #training{pointer-events:auto;position:relative;width:auto}
+#hud #training.busy::after{content:'';position:absolute;bottom:2px;left:34%;right:34%;height:2px;background:#ffe49e;box-shadow:0 0 6px #ffc14d}
+#panel:has(.training-list){padding:14px 18px;width:min(95vw,500px)}
+#panel .training-list header,#lineup li{display:flex;align-items:center;gap:8px;text-align:left}
+#panel .training-list header{justify-content:space-between}
+#panel .training-list h1{font-size:23px;margin:0}
+#panel .training-list h1:after{display:none}
+#panel .training-list p{font:500 14px/1.35 system-ui;color:#eee2c9;margin:8px 0;text-align:left}
+#panel .training-list button{font:700 15px Georgia,serif;min-height:44px;padding:6px 12px}
+#lineup{padding:0;list-style:none;margin:0;max-height:min(52dvh,408px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+#lineup li{padding:5px 0;border-top:1px solid #dcbf8638}
+#lineup li:first-child{background:linear-gradient(100deg,#35517c88,transparent)}
+#lineup .portrait{width:53px;height:46px}
+#lineup li div{flex:1}
+#lineup strong,#lineup span{display:block}
+#lineup strong{font:700 17px Georgia,serif}
+#lineup span{color:#ffdc91;font:600 13px/1.45 system-ui;font-variant-numeric:tabular-nums}
+#panel #lineup button:last-child{color:#ffdc91;min-width:80px}
+@media(max-width:420px){
+ #panel:has(.training-list){padding-inline:10px}
+ #lineup li{gap:4px}
+ #lineup .portrait{width:37px;height:35px}
+ #lineup strong{font-size:15px}
+ #lineup span{font-size:11px}
+ #panel #lineup button{padding-inline:6px;font-size:14px}
+ #panel #lineup button:last-child{min-width:64px}
+}

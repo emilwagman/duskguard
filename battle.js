@@ -103,6 +103,19 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.veins--
   return true
  }
+ // The front recruit is committed. Only unstarted orders can move or
+ // return their cost, so changes never transfer elapsed training time.
+ b.revise=(action,index)=>{
+  if(b.result||!Number.isInteger(index)||index<1||index>=b.queue.length)return false
+  if(action==='refund'){
+   const [q]=b.queue.splice(index,1)
+   b.gold+=roster[q.i][1]
+  }else if(action==='next'&&index>1){
+   const [q]=b.queue.splice(index,1)
+   b.queue.splice(1,0,q)
+  }else return false
+  return true
+ }
  b.train=i=>{if(b.can(i)){b.gold-=roster[i][1];b.queue.push({i,t:1.55+i*.48,total:1.55+i*.48});return true}return false}
  // Commands store indices only in the replay. A live mark follows the
  // same soldier when other units leave the field.

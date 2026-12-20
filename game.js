@@ -197,7 +197,7 @@ function guide(back,section=0){
  const nav=tabs.map((label,i)=>'<button id="guide'+i+'" aria-pressed="'+(section===i)+'">'+label+'</button>').join('')
  const pages=[
   [
-   ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Your 20 slots include queued troops.'],
+   ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
    ['Command the line','Hold at the front. Fall back to the gate. Flick to scout, tap to brake. Tap the edge arrow to follow again.'],
    ['Time a parry','Switch to Hold just before impact. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
@@ -217,6 +217,37 @@ function guide(back,section=0){
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
  buttons(html+'</section>',{back,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
 }
+const training=$('#training')
+training.onclick=()=>{
+ if(!visible||!b||b.result||review||procession)return
+ aiming.cancel();pan.cancel();saveBattle();music(0)
+ showTraining()
+}
+function showTraining(scroll=0){
+ const actions={resume}
+ function revise(kind,i){
+  if(!b.revise(kind,i))return
+  recording.command(kind,i)
+  saveBattle();hud()
+  showTraining(kind==='next'?0:$('#lineup').scrollTop)
+ }
+ let ticks=0
+ const list=b.queue.map((q,i)=>{
+  ticks+=Math.ceil(q.t*30-1e-8)
+  const [name,cost]=roster[q.i]
+  if(i>1)actions['prioritize'+i]=()=>revise('next',i)
+  if(i)actions['refund'+i]=()=>revise('refund',i)
+  const when=(ticks/30).toFixed(1)+'s'
+  return '<li>'+bust(q.i)+'<div><strong>'+name+'</strong><span>'+(i?'Ready in ':'Training · ')+when+'</span></div>'+
+   (i>1?'<button id="prioritize'+i+'" aria-label="Train '+name+' next">Next</button>':'')+
+   (i?'<button id="refund'+i+'" aria-label="Cancel '+name+' and refund '+cost+' gold">+◆ '+cost+'</button>':'')+'</li>'
+ }).join('')
+ buttons('<section class="training-list"><header><div><small>Paused · ◆ '+Math.floor(b.gold)+'</small><h1>Training</h1></div><button class="primary" id="resume">Resume</button></header>'+
+ '<p>'+ (list?'Choose Next to move a recruit up, or tap its gold for a refund. The first recruit stays.':'No recruits waiting. Tap a troop card to train one.')+'</p>'+
+ '<ol id="lineup">'+list+'</ol></section>',actions)
+ $('#lineup').scrollTop=scroll
+}
+
 function pause(){
  aiming.cancel()
  pan.cancel()
@@ -471,7 +502,7 @@ function results(){
 const skills=['','Cleave','Snipe','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
  let el=document.createElement('button');el.innerHTML=icon(i)+name+'<b>◆ '+cost+'</b><sup></sup><em></em>'
- el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');hud()}}
+ el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');if(b.stage===1&&b.queue.length>=3&&!b.queueTip){b.queueTip=true;banner('Tap your gold to manage training',2.4)}hud()}}
  $('#hud nav').append(el);return el})
 let orders=[...$('#orders').children].slice(0,3)
 orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('order',i);track();sound(['retreat','hold','attack'][i]);if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Holding the line',1);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
@@ -578,6 +609,9 @@ function hud(){
   returnLine.classList.toggle('east',direction>0)
   caption(returnLine,'➜')
  }
+ const upcoming=b.queue[0]
+ training.setAttribute('aria-label',Math.floor(b.gold)+' gold, '+b.count()+' of '+b.cap+' troops. Manage training')
+ training.classList.toggle('busy',!!upcoming)
  caption($('#gold'),'◆ '+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  caption($('#level'),b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
  recruits.forEach((v,i)=>{
