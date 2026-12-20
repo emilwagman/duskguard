@@ -1,0 +1,37 @@
+// Allocate each marker once. The viewport and touch mapping both cover
+// the full 52 world units, including the space behind the two gates.
+export function scoutStrip(container){
+ const layer=cls=>{
+  const node=container.ownerDocument.createElement('i')
+  node.className=cls;container.append(node)
+  return node
+ }
+ const flag=layer('flag'),danger=layer('danger-zone'),boxes=[],camera=layer('lens')
+ let count=0
+ const pct=x=>Math.round(x*10000/52)/100+'%'
+ const place=(node,x)=>node.style.left=pct(x+26)
+ function marker(u){
+  if(u.hp<=0)return
+  let node=boxes[count]
+  if(!node){
+   node=layer('')
+   boxes.push(node)
+   container.insertBefore(node,camera)
+  }
+  count++
+  const cls=(u.side===1?'friend':'enemy')+(u.type===-1?' keep':u.type===0?' miner':u.boss?' leader':'')
+  if(node.className!==cls)node.className=cls
+  if(node.hidden)node.hidden=false
+  place(node,u.x)
+ }
+ return (b,{width,focus})=>{
+  flag.hidden=!(b.crossing&&!b.sent)
+  danger.hidden=!(b.warning>0)
+  if(!danger.hidden)place(danger,b.targetX-5)
+  count=0
+  b.bases.forEach(marker);b.units.forEach(marker)
+  for(let i=count;i<boxes.length;i++)if(!boxes[i].hidden)boxes[i].hidden=true
+  place(camera,width>=52?-26:focus-width/2)
+  camera.style.width=pct(Math.min(52,width))
+ }
+}

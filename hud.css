@@ -247,3 +247,12 @@
 @media(prefers-reduced-motion:reduce){
   #hud button:active,#panel button:active{transform:none}
 }
+#hud #map i{pointer-events:none}
+#hud #map .lens{border:1px solid #fff;box-sizing:border-box}
+#hud #map .friend{background:#75b5ff}
+#hud #map .enemy{background:#ff7164}
+#hud #map .flag{left:50%;width:3px;background:#ffe49e}
+#hud #map .danger-zone{width:19.23%;background:#ff803c80;height:100%;top:0}
+#hud #map .keep{height:92%;top:4%;width:5px;border-top:2px solid #fff4d7}
+#hud #map .miner{height:30%;top:53%;background:#e9bb60}
+#hud #map .leader{height:95%;top:2%;width:5px;box-shadow:0 0 0 1px #ffda84}

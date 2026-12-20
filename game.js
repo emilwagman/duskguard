@@ -1,3 +1,4 @@
+import {scoutStrip} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
 import {hint as terrainHint} from './terrainRules.js'
@@ -71,7 +72,7 @@ function briefing(){
  timer=Infinity
 }
 function banner(msg,seconds=3){
- $('#banner').textContent=msg;timer=seconds
+ caption($('#banner'),msg);timer=seconds
 }
 let recording,review
 const deck=$('#review'),slider=$('#seek')
@@ -419,35 +420,38 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Space'&&b.selected&&e.target===document.body){e.preventDefault();$('#strike').click()}
  if(e.key==='p'&&b.stage>=6)$('#spell').click()
 })
+const updateStrip=scoutStrip($('#map'))
+function caption(node,value){
+ if(node.textContent!==String(value))node.textContent=value
+}
 function hud(){
- $('#gold').textContent='◆ '+Math.floor(b.gold);$('#count').textContent=b.count()+'/'+b.cap
- $('#level').textContent=b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name
+ caption($('#gold'),'◆ '+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
+ caption($('#level'),b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
  recruits.forEach((v,i)=>{
  v.disabled=!b.can(i)
  const q=b.queue.filter(a=>a.i===i),a=b.queue[0]
- v.querySelector('sup').textContent=q.length||''
+ caption(v.querySelector('sup'),q.length||'')
  v.querySelector('em').style.width=(a&&a.i===i?100*(1-a.t/a.total):0)+'%'
- if(!i)v.querySelector('b').textContent=b.miners()===b.minerCap?'Full':'◆ 60'
+ if(!i)caption(v.querySelector('b'),b.miners()===b.minerCap?'Full':'◆ 60')
  })
- orders.forEach((v,i)=>v.className=b.order===i?'on':'')
+ orders.forEach((v,i)=>v.classList.toggle('on',b.order===i))
  const hold=orders[1],cooldown=Math.max(0,b.guardReady-b.time)
  hold.style.setProperty('--guard',Math.round(100*(1-cooldown/6))+'%')
  hold.classList.toggle('braced',b.order===1&&b.time<b.guardUntil)
  hold.title=cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
- $('#spell').disabled=b.mana<18;$('#spell').textContent=b.mana<18?'Volley '+Math.ceil(18-b.mana):'Volley!'
+ $('#spell').disabled=b.mana<18;caption($('#spell'),b.mana<18?'Volley '+Math.ceil(18-b.mana):'Volley!')
  $('#manual').hidden=!b.selected
  if(b.selected){
  let u=b.selected
- $('#manual span').textContent=roster[u.type][0]+' '+Math.ceil(u.hp)
+ caption($('#manual span'),roster[u.type][0]+' '+Math.ceil(u.hp))
  $('#strike').disabled=u.special>0
- $('#strike').textContent=u.special>0?Math.ceil(u.special)+'s':skills[u.type]
+ caption($('#strike'),u.special>0?Math.ceil(u.special)+'s':skills[u.type])
  }
  const contest=b.crossing&&!b.sent&&b.time>=b.muster-18
  const firing=b.engine&&b.time>=120&&b.time<b.nextStone
  const aim=b.locked===b.nextStone?b.aimed:b.units.filter(u=>u.type&&u.side>0&&u.x>=0).length>=2
- $('#callout').textContent=contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?'Trebuchet · '+(aim?'Gate':'Road')+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):''
- let {width,focus}=position()
- $('#map').innerHTML=(b.crossing&&!b.sent?'<i style="left:50%;width:5px;background:#ffe49e"></i>':'')+(b.warning>0?'<i style="left:'+(50+(b.targetX-5)*100/48)+'%;width:20.84%;background:#ff803c80"></i>':'')+[...b.units,...b.bases].map(u=>'<i style="left:'+(50+u.x*100/48)+'%;background:'+(u.side>0?'#6ea6ff':'#f0564f')+'"></i>').join('')+'<i style="border:1px solid white;left:'+(50+(focus-width/2)*100/48)+'%;width:'+width*100/48+'%"></i>'
+ caption($('#callout'),contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?'Trebuchet · '+(aim?'Gate':'Road')+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
+ updateStrip(b,position())
 }
 function frame(now){
  const dt=Math.min(.1,(now-previous)/1000);previous=now
@@ -544,5 +548,11 @@ title()
 requestAnimationFrame(frame)
 
 if(location.protocol==='https:'&&'serviceWorker' in navigator&&!window.paintedRegions){
- navigator.serviceWorker.register('./worker.js').catch(()=>{})
+ // Refresh a stale app only while the title is still untouched. Never
+ // reload an active battle, an options dialog, or the offline file.
+ const initial=navigator.serviceWorker.controller
+ if(initial)navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(splash.open&&!panel.open&&!map.open&&!visible&&!document.hidden)location.reload()
+ },{once:true})
+ navigator.serviceWorker.register('./worker.js',{updateViaCache:'none'}).catch(()=>{})
 }
