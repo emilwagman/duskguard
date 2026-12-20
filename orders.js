@@ -59,3 +59,25 @@ export function encounter(b,dt,add){
   b.events.push(['horn',b.targetX,0])
  }
 }
+
+// A victory, an intact keep and a mission-specific feat earn separate stars.
+export function feat(n){
+ return [
+  ['Lose at most eight soldiers',b=>b.losses<=8],
+  ['Block one volley',b=>b.blocks>0],
+  ['Take the mill within 2:30',b=>b.time<=150],
+  ['Finish with three Spearmen',b=>count(b,3)>=3],
+  ['Keep the gate undamaged',b=>b.bases[0].hp>=1000],
+  ['Block two volleys',b=>b.blocks>=2],
+  ['Take the road within 2:10',b=>b.time<=130],
+  ['Finish with two Knights',b=>count(b,4)>=2],
+  ['Beat the tide by 20 seconds',b=>b.time<=135],
+  ['Keep all four miners at the finish',b=>count(b,0)>=4],
+  ['Lose at most five soldiers',b=>b.losses<=5],
+  ['Hold with 90% gate health',b=>b.bases[0].hp>=900],
+  ['Block three volleys',b=>b.blocks>=3],
+  ['Take the abbey within 2:45',b=>b.time<=165],
+  ['Lose at most 18 soldiers',b=>b.losses<=18]
+ ][n-1]
+}
+function count(b,type){return b.units.filter(u=>u.type===type&&u.side===1).length}

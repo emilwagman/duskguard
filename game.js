@@ -1,9 +1,10 @@
+import {panCamera} from './pan.js'
 import {installTouchGuard} from './touch.js'
-import {oaths,captains} from './orders.js'
+import {oaths,captains,feat} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {dress} from './hud.js'
 import {battle,roster,stages} from './battle.js'
-import {canvas,prepare,render,pick,position,track,scout,burst} from './view.js'
+import {canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas} from './atlas.js'
 import {unlock,sound,music,mute} from './audio.js'
 const $=s=>document.querySelector(s),panel=$('#panel'),map=$('#atlas')
@@ -14,7 +15,9 @@ try{
 }catch{}
 const persist=()=>{try{localStorage.setItem('duskguard-v2',JSON.stringify(save))}catch{}}
 const splash=$("#splash")
-let b,playing=false,rate=1,drag,previous=performance.now(),next=0,timer=0,sceneTime=0,ending=0,visible=false
+let b,playing=false,rate=1,previous=performance.now(),next=0,timer=0,sceneTime=0,ending=0,visible=false
+const pan=panCamera(position,scout,matchMedia('(prefers-reduced-motion: reduce)').matches)
+function track(){pan.cancel();follow()}
 let current=Math.min(stages.length,save.cleared+1)
 const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const points=()=>Math.floor(save.cleared/3)-save.perks.reduce((a,v)=>a+v,0)
@@ -74,19 +77,21 @@ function forge(){
 }
 function toggle(back){save.muted=!save.muted;mute(save.muted);if(!save.muted)unlock();persist();back()}
 function guide(back){
- let html='<small>Field guide</small><h1>Command the line</h1><p>Train up to 20 units. Hold sets a shield line at your front soldier. When the horn sounds, Hold blocks 88% of the incoming volley. Attack again once it lands. Fall back calls the army to your gate. Attack follows the front. Swipe to scout or tap the strip above.</p><p>Tap a fighter to take control. Tap the ground to move and Strike to unleash a special attack. Release returns it to formation. Volley calls down arrows every 18 seconds. Both keeps fire on attackers. Bring shields and bowmen to a siege.</p>'
+ let html='<small>Field guide</small><h1>Command the line</h1><p>Train up to 20 units. Hold sets a shield line at your front soldier. When the horn sounds, Hold blocks 88% of the incoming volley. Attack again once it lands. Fall back calls the army to your gate. Attack follows the front. Flick to scout or drag the strip above. Tap an order to follow your army.</p><p>Tap a fighter to take control. Tap the ground to move and Strike to unleash a special attack. Release returns it to formation. Volley calls down arrows every 18 seconds. Both keeps fire on attackers. Bring shields and bowmen to a siege.</p>'
  const tips=['Delivers gold. Each extra miner earns less. Limit four.','Closes quickly and cuts through Spearmen.','Shoots over your front line. Weak against shields.','Blocks arrows and stops Knights. Protects Archers.','Hammer strikes hit nearby troops and smash gates.']
  roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · '+cost+'</strong>'+tips[i]+'</span></div>')
  buttons(html+'<button id="back" class="primary">Back</button>',{back})
 }
 function pause(){
+ pan.cancel()
  saveBattle()
  music(0)
- buttons('<small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1><p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+(b.stage>=2&&!b.watch?'<p><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':'')+'<div class="row"><button id="guide">Field guide</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><div class="row"><button id="leave">Map</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>',{restart:()=>start(b.stage,null,b.watch,b.oath),leave:campaign,resume,guide:()=>guide(pause),audio:()=>toggle(pause)})
+ buttons('<small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1><p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+(!b.watch?'<p>★ '+feat(b.stage)[0]+'</p>':'')+(b.stage>=2&&!b.watch?'<p><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':'')+'<div class="row"><button id="guide">Field guide</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><div class="row"><button id="leave">Map</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>',{restart:()=>start(b.stage,null,b.watch,b.oath),leave:campaign,resume,guide:()=>guide(pause),audio:()=>toggle(pause)})
 }
 function resume(){panel.close();if(playing)music(b.level)}
 function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||false){
  forgetBattle()
+ pan.cancel()
  current=watch?Math.min(save.cleared+1,15):n;panel.close();map.close();splash.close();document.body.classList.add("fighting");$("#hud").hidden=false;$("#hud").inert=false
  b=battle(n,restore?.perks||[...save.perks],restore?.difficulty??save.difficulty,watch,oath);if(restore)b.restore(restore);prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
@@ -107,7 +112,7 @@ function finish(){
   b.record=b.time>save.records[b.difficulty]
   save.records[b.difficulty]=Math.max(b.time,save.records[b.difficulty]);persist();return
  }
- const stars=1+Number(b.bases[0].hp>=800)+Number(b.losses<=8)
+ const stars=1+Number(b.bases[0].hp>=800)+Number(feat(b.stage)[1](b))
  b.stars=stars;b.fresh=win&&b.stage>save.cleared
  if(win){
  save.cleared=Math.max(save.cleared,b.stage)
@@ -131,7 +136,8 @@ function results(){
  let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
  let tips=b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
  const dispatch={3:'The windmills turn again. On the ridge, a Spearman raises the first blue banner. Night Watch is now open on the title screen.',6:'The last sleigh crosses the pass. From the far shore, a horn answers.',9:'The harbor lights come on just before the tide. Your convoy sails for the forges.',12:'The furnaces go quiet. Above the soot, a silver road climbs toward the Crown.'}
- let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' One upgrade point earned.':'Your keep survived. Earn extra stars for 80% keep health and eight or fewer losses.'):tips
+ let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' One upgrade point earned.':'Your keep survived.'):tips
+ if(win&&!b.oath)msg+=(msg==='Your keep survived.'?' ':'<br>')+(b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health · '+(feat(b.stage)[1](b)?'★':'☆')+' '+feat(b.stage)[0]
  if(b.oath)msg=win?'Oath kept · '+oaths[b.level-1][0]+' · Seal earned':oaths[b.level-1][1]
  if(b.oath&&b.level===5&&b.losses>18)heading='Oath broken'
  buttons('<small>'+b.name+' · '+difficulty[b.difficulty]+'</small><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'<div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>start(b.stage+1),epilogue:chronicle})
@@ -153,17 +159,37 @@ canvas.addEventListener('webglcontextlost',e=>{
  $('#error').textContent='Graphics paused. Waiting for the device to recover…'
 })
 canvas.addEventListener('webglcontextrestored',()=>{$('#error').textContent=''})
-canvas.onpointerdown=e=>{if(!e.isPrimary){drag=null;return}if(!b||b.result)return;drag=[e.clientX,position().focus,e.clientY];canvas.setPointerCapture(e.pointerId)}
-canvas.onpointermove=e=>{if(e.isPrimary&&drag&&Math.abs(drag[0]-e.clientX)>6){drag[3]=true;scout(drag[1]+(drag[0]-e.clientX)*position().width/canvas.clientWidth)}}
+canvas.onpointerdown=e=>{
+ if(!b||b.result)return
+ pan.down(e,canvas.clientWidth)
+ if(e.isPrimary)canvas.setPointerCapture(e.pointerId)
+}
+canvas.onpointermove=pan.move
+canvas.onpointercancel=pan.cancel
 canvas.onpointerup=e=>{
- if(!e.isPrimary||!drag||drag[3]||b.result)return
+ if(!pan.up(e)||b.result)return
  let {unit,x}=pick(e,b)
  if(unit){b.selected=unit;unit.goal=null;begin();track();sound('select');banner('Tap the ground to move. Strike when in range.',3)}
  else if(b.selected){b.selected.goal=x;track();sound('select')}
  hud()
 }
-canvas.onlostpointercapture=()=>drag=null
-$('#map').onpointerdown=e=>{let strip=$('#map');scout(48*((e.clientX-strip.getBoundingClientRect().left)/strip.clientWidth-.5))}
+canvas.onlostpointercapture=pan.lose
+const plaque=$('#title')
+function scrub(e){
+ const strip=$('#map').getBoundingClientRect()
+ const t=Math.max(0,Math.min(1,(e.clientX-strip.left)/strip.width))
+ // Map the whole gesture to the usable range, including the two ends.
+ const span=Math.max(0,52-position().width)
+ scout((t-.5)*span)
+ next=0
+}
+plaque.onpointerdown=e=>{
+ if(!e.isPrimary||b.result)return
+ pan.cancel()
+ plaque.setPointerCapture(e.pointerId)
+ scrub(e)
+}
+plaque.onpointermove=e=>{if(plaque.hasPointerCapture(e.pointerId))scrub(e)}
 document.onvisibilitychange=()=>{if(document.hidden&&visible&&!splash.open&&playing&&!panel.open&&!map.open&&!b.result)pause()}
 window.addEventListener('keydown',e=>{
  if(splash.open||panel.open||map.open||!b||b.result||e.repeat)return
@@ -227,6 +253,7 @@ function frame(now){
  $('#hud').classList.toggle('danger',b.warning>0&&b.order!==1&&!b.result)
  if(ending>0){ending-=dt;if(ending<=0)results()}
  if(timer>0&&(timer-=dt)<=0)$('#banner').textContent=''
+ pan.frame(dt)
  sceneTime+=dt*rate
  render(b,sceneTime,dt)
  if(now>=next){hud();next=now+95}

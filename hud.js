@@ -158,11 +158,6 @@ export function dress() {
   })
   hud.querySelector('#count').insertAdjacentHTML('beforebegin', svg('24 24','helm',
     '<path fill="#c4cbd0" d="M2 14 4 6Q12 -1 20 6L22 14 19 12 18 20 13 23 13 17 17 14 17 11 12 14 7 11 7 14 11 17 11 23 6 20 5 12Z"/><path fill="#f1ca73" d="M3 9Q12 4 21 9L22 12Q12 7 2 12Z"/>'))
-  // Make the entire minimap plaque tappable, including the stage title.
-  const strip = hud.querySelector('#map')
-  hud.querySelector('#title').addEventListener('pointerdown', event => {
-    if (!strip.contains(event.target)) strip.onpointerdown?.(event)
-  })
   const panel = document.querySelector('#panel')
   new MutationObserver(() => {
     panel.querySelectorAll('.wide').forEach((el,i) => {

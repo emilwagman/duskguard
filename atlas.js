@@ -1,4 +1,4 @@
-import {oaths} from './orders.js'
+import {oaths,feat} from './orders.js'
 // The same journey runs west to east on wide displays and south to north on phones.
 const provinces = ['The West March','Northern Passes','Southern Coast','The Borderlands','The Capital']
 const style=`
@@ -191,7 +191,7 @@ export function atlas({stages,cleared,current,onPlay,onForge,onBack,onTitle,best
     record.textContent=stars(selected)?'★'.repeat(stars(selected))+'☆'.repeat(3-stars(selected))+
       (Number.isFinite(seconds)?'  ·  Best '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):''):''
     name.textContent=title
-    objective.textContent=sworn?oaths[province][1]:brief
+    objective.textContent=sworn?oaths[province][1]:brief+(selected<=cleared?'  ★ '+feat(selected)[0]:'')
     oath.hidden=selected>cleared
     oath.textContent=(best[selected]?.oath?'✓ ':'')+(sworn?'Cancel oath':'Take oath')+' · '+oaths[province][0]
     oath.setAttribute('aria-pressed',String(sworn))
