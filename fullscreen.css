@@ -441,3 +441,8 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel:has(.outcome) button{font-size:14px;min-height:36px;padding:4px 10px}
  #panel:has(.outcome) .stars{font-size:18px}
 }
+#first-light{position:fixed;inset:0;color:#ffe9b6;text-shadow:0 2px 6px #000;z-index:5;background:linear-gradient(#0b101ccc,transparent 28% 66%,#060814ed);pointer-events:auto}
+#first-light>div{display:flex;justify-content:space-between;align-items:center;margin:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+#first-light h1{font:700 clamp(20px,7dvh,42px) Cinzel,Georgia,serif;letter-spacing:.11em;margin:0}
+#first-light p{position:absolute;bottom:max(5dvh,env(safe-area-inset-bottom));width:94%;margin:0 3%;font:600 clamp(15px,3.8dvh,22px)/1.35 Georgia,serif;text-align:center;color:#fff4d5}
+#first-light button{background:#121927b8;border:1px solid #ffc67694;color:#ffdfaa;padding:7px 17px;border-radius:4px;min-height:40px}

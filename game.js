@@ -1,3 +1,4 @@
+import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl} from './aim.js'
 import {liveRate,commitAim,aimedSkills} from './contact.js'
@@ -99,7 +100,7 @@ function campaign(){
  if(!map.open)map.showModal()
 }
 map.oncancel=e=>{e.preventDefault();if(visible&&b&&!b.result){map.close();document.body.classList.add("fighting");if(playing)music(b.level)}}
-panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".controls-menu"))music(0);if(map.open||splash.open)panel.close();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
+panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".controls-menu"))music(0);if(map.open||splash.open)panel.close();else if(!visible)title();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
 function forge(){
  const labels=['Deep veins','Tempered armor','Keen edges']
  const desc=['+1.5 gold per delivery','+4% troop health','+4% attack damage']
@@ -143,7 +144,8 @@ function letters(stage,back){
  const head='<small>Field letter '+stage+' / '+save.cleared+' · '+stages[stage-1][0]+'</small>'
  const body='<div class="council">'+portrait(letter.portrait)+'<h1>'+letter.author+'</h1></div><blockquote>“'+letter.text+'”</blockquote>'
  const nav='<div class="row"><button id="older" '+(stage===1?'disabled':'')+'>Earlier</button><button id="back" class="primary">Back</button><button id="later" '+(stage===save.cleared?'disabled':'')+'>Later</button></div>'
- buttons('<section class="letters">'+head+body+nav+'</section>',{back,older:()=>letters(stage-1,back),later:()=>letters(stage+1,back)})
+ const film=stage===15&&(!visible||b?.result)&&!calm?'<button id="film">Watch First light</button>':''
+ buttons('<section class="letters">'+head+body+film+nav+'</section>',{back,film:epilogue,older:()=>letters(stage-1,back),later:()=>letters(stage+1,back)})
 }
 function controlsMenu(back){
  const s=save.settings
@@ -332,11 +334,39 @@ function finish(){
  current=Math.min(15,save.cleared+1);persist()
  }
 }
+let procession=null
+const cinema=$('#first-light')
+function epilogue(){
+ if(calm){chronicle();return}
+ panel.close();map.close();splash.close()
+ $('#hud').hidden=true
+ document.body.classList.add('fighting')
+ cinema.hidden=false
+ procession=journey(armsIndex())
+ prepare(5);music(5);sound('bell')
+ $('#skip-film').focus()
+}
+function endFilm(){
+ if(!procession)return
+ procession=null;cinema.hidden=true;music(0)
+ chronicle()
+}
+$('#skip-film').onclick=endFilm
+function filmFrame(dt){
+ if(document.hidden)return
+ const t=Math.min(16,procession.time+dt)
+ const x=march(procession,t)
+ scout(x-3.92)
+ const line=t<5?'Nell carried the first light out of the mine.':t<10?'The watch lit the road behind her.':'At dawn, the first lamps answered from the city.'
+ caption($('#film-line'),line)
+ render(procession,t,dt)
+ if(t>=16)endFilm()
+}
 function chronicle(){
  const entries=Object.values(save.best)
  const total=entries.reduce((a,v)=>a+v.stars,0)
  const duration=clock(entries.reduce((a,v)=>a+v.time,0))
- buttons('<small>War of the Marches</small><h1>First light</h1><p>At dawn, a miner walks the length of the causeway carrying a lantern. At each gate, a soldier falls in beside her. By the time they reach the sea, the whole road shines.</p><div class="stats"><span><b>15 / 15</b>Battles</span><span><b>'+total+' / 45</b>Stars</span><span><b>'+duration+'</b>Best times</span></div><div class="row"><button id="home">Title</button><button id="return" class="primary">Campaign map</button></div>',{home:title,return:campaign})
+ buttons('<small>War of the Marches</small><h1>First light</h1><p>Nell left her pit lamp in the bakery window. When Rowan came looking for her, she was asleep on a flour sack. The first loaves were already cooling.</p><div class="stats"><span><b>15 / 15</b>Battles</span><span><b>'+total+' / 45</b>Stars</span><span><b>'+duration+'</b>Best times</span></div><div class="row"><button id="home">Title</button><button id="return" class="primary">Campaign map</button></div>',{home:title,return:campaign})
 }
 function results(){
  if(b.daily){
@@ -361,7 +391,7 @@ function results(){
  if(b.fresh&&win&&b.stage%3===0&&!final)msg+='<br><strong>'+allies[b.level-1].name+' joins your council</strong>'
  if(b.awards?.length)msg+=(b.fresh&&!final&&b.stage%3===0?' · ':'<br>')+'<strong>'+(b.awards.length>1?'Banners':'Banner')+' · '+b.awards.join(' & ')+'</strong>'
  const note=win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
- buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0)council(march,b.level-1);else march()},epilogue:chronicle,letter:()=>letters(b.stage,results)})
+ buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0)council(march,b.level-1);else march()},epilogue,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Snipe','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
@@ -386,7 +416,7 @@ $('#strike').onclick=()=>{
  if(!calm&&b.selected.type!==2)impactPause=.044
  vibrate(12)
  recording.command('strike')
- for(const [name,x,z] of b.events.slice(index)){sound(name);burst(name,x,z)}
+ for(const [name,x,z,side,victim] of b.events.slice(index)){sound(name);burst(name,x,z,side,victim)}
  hud()
 }
 function lead(action,arg){
@@ -400,7 +430,7 @@ canvas.addEventListener('webglcontextlost',e=>{
 })
 canvas.addEventListener('webglcontextrestored',()=>{$('#error').textContent=''})
 canvas.onpointerdown=e=>{
- if(!b||b.result||review)return
+ if(!b||b.result||review||procession)return
  if(!playing&&timer===Infinity)timer=.12
  pan.down(e,canvas.clientWidth)
  if(e.isPrimary)canvas.setPointerCapture(e.pointerId)
@@ -444,6 +474,7 @@ plaque.onpointerdown=e=>{
 plaque.onpointermove=e=>{if(plaque.hasPointerCapture(e.pointerId))scrub(e)}
 document.onvisibilitychange=()=>{if(document.hidden&&visible&&!splash.open&&playing&&!panel.open&&!map.open&&!b.result)pause()}
 window.addEventListener('keydown',e=>{
+ if(procession){if(e.key==='Escape')endFilm();return}
  if(splash.open||panel.open||map.open||!b||b.result||e.repeat)return
  if(e.key==='Escape')pause()
  if(e.key>='1'&&e.key<='5')recruits[+e.key-1].click()
@@ -488,6 +519,7 @@ function hud(){
 function frame(now){
  const dt=Math.min(.1,(now-previous)/1000);previous=now
  requestAnimationFrame(frame)
+ if(procession){filmFrame(dt);return}
  if(review){drawReview(dt);return}
  if(splash.open||map.open||panel.open||!visible)return
  if(playing&&!b.result){
@@ -502,7 +534,7 @@ function frame(now){
  let time=b.time
  b.step(1/30);recording.step()
  if(time<165&&b.time>=165&&(!b.duel||b.daily))banner('Treasury · Gold income increased')
- for(let [name,x,z,value] of b.events){
+ for(let [name,x,z,value,victim] of b.events){
  if(name==='gold'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
  const label=document.createElement('span')
  label.className='deposit';label.textContent='+'+value
@@ -540,7 +572,7 @@ function frame(now){
  if(name==='reserve'&&b.stage<=3&&value==='21'){sound('watch');banner('Patrol incoming · Mix swords and bows',3);continue}
  if(name==='reserve'){sound('watch');banner(captains[b.level-1][0]+' sends '+[...value].map(i=>roster[i][0]).join(' + '));continue}
  sound(name==='incoming'?'bow':name,(x-position().focus)/position().width*2)
- burst(name,x,z,value)
+ burst(name,x,z,value,victim)
  }
  }
  if(b.ally){

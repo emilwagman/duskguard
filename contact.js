@@ -8,7 +8,7 @@ function hurt(b,v,damage,kind){
  v.force=Math.min(1,damage/68)
  if(kind==='block'||kind==='parry')v.blocked=b.time
  v.hp-=damage
- b.events.push([kind,v.x,v.z,v.side])
+ b.events.push([kind,v.x,v.z,v.side,v])
 }
 export function loose(b,from,to,damage,high=false){
  const duration=.105+Math.abs(from.x-to.x)*.023
@@ -117,7 +117,7 @@ export function commitAim(b,index){
  const u=b.selected,v=index===-1?b.bases[1]:b.units[index]
  if(b.result||!Number.isInteger(index)||!inReach(u,v)||b.time<b.skillReady)return false
  cancel(u)
- u.special=7;b.skillReady=b.time+7;u.goal=null;b.marked=null
+ u.directAt=b.time;u.special=7;b.skillReady=b.time+7;u.goal=null;b.marked=null
  u.aimX=v.x
  if(u.type===2||u.type===3){
   const spear=u.type===3
@@ -141,7 +141,7 @@ export function advanceCharge(b,u,dt){
  u.moving=true;u.walk+=dt*18
  if(Math.abs(dx)>dt*11)return
  delete u.charge
- u.hit=b.time;u.cd=Math.max(u.cd,.38)
+ u.directAt=b.time;u.hit=b.time;u.cd=Math.max(u.cd,.38)
  const victims=[...b.units,b.bases[1]].filter(v=>v.side===-1&&v.hp>0&&Math.abs(v.x-u.x)<=u.range+.55+(v.type===-1?1.5:0))
  victims.sort((a,c)=>Math.abs(a.x-u.aimX)-Math.abs(c.x-u.aimX))
  for(const v of victims.slice(0,u.type===4?4:3)){

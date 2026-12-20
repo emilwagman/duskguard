@@ -107,15 +107,5 @@ export function terrain({draw,b,t,focus,width,height,light}){
    }
   }
  }
- if(left<-13&&right>-18.5)mine(draw,snow)
- // Restrained weather, sparse enough to preserve fighters' outlines.
- const count=snow?56:ruin?35:10
- for(let j=0;j<count;j++){
-  const p=(rand(j)+t*(snow?.073:ruin?.37:.041))%1
-  const x=focus+width*(((rand(j+53)+t*.008)%1)-.5)
-  const y=height*((1-p)*.71-.104)
-  if(snow)draw(1,0xe1e6e5,x+.269*Math.sin(j+t),y,j%4?-2:3.5,.052,.054,.047)
-  else if(ruin)draw(0,0x929699,x+p*.92,y,-3,.014,.235,.018,.202)
-  else if(b.level===1)draw(1,j%2?leaf:moss,x+.6*Math.sin(j+t),y,-3,.121,.046,.069,t+j,t)
- }
+ if(!b.pageant&&left<-13&&right>-18.5)mine(draw,snow)
 }

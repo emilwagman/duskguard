@@ -64,7 +64,7 @@ export function encounter(b,dt,add){
    hits++
    u.hp-=damage*(guard?.12:u.type===3?.5:1)
    u.flash=b.time
-   b.events.push([guard?'block':'incoming',u.x,u.z,1])
+   b.events.push([guard?'block':'incoming',u.x,u.z,1,u])
   }
   b.blocks+=Number(blocked>0)
   if(blocked)assist(b,'guard',{x:b.targetX,z:0})

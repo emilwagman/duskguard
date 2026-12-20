@@ -1,3 +1,6 @@
+import {convoy} from './convoy.js'
+import {weather} from './weather.js'
+import {blades} from './trails.js'
 import {siege as trebuchet} from './siege.js'
 import {makeRoad} from './road.js'
 import * as T from './three.js'
@@ -8,7 +11,7 @@ import * as terrainRules from './terrainRules.js'
 const $=s=>document.querySelector(s),R=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,180)
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v))
 const {sin,cos,PI}=Math
-const landscape=valley(scene)
+const landscape=valley(scene),trails=blades(scene)
 document.body.prepend(R.domElement)
 // Sky reflection, warm sun grazing the backs of the helmets and a restrained
 // front light. The low light follows the sun in the horizon.
@@ -107,7 +110,7 @@ export function prepare(level){
  ambient.color.set(top);ambient.groundColor.set(ground);fill.color.set(bounce)
  sun.color.set(key);sun.intensity=power;sun.position.set(level===2?-24:24,32,-14)
  scene.fog.color.set(fog)
- poses.clear();fallen=[];salvo=[];footfalls=new WeakMap()
+ trails.reset();poses.clear();fallen=[];salvo=[];footfalls=new WeakMap()
  focus=width<17?-17:-15;follow=true;fx=[];pulse=shake=win=0
 }
 export function track(){follow=true}
@@ -174,7 +177,12 @@ function dust(x,z,y,size){
 function rain(x,z,dir,delay=0){
  for(let q=0;q<3&&salvo.length<90;q++)salvo.push({x:x+(q-1)*.47,z:z+q*.17,dir,age:-delay-.053*q})
 }
-export function burst(name,x=focus,z=0,side=1){
+export function burst(name,x=focus,z=0,side=1,victim){
+ if(victim){
+  const at=actorPosition(victim)
+  x=at.x+(victim.type===-1?1.38:.32)*(at.facing||side)
+  z=victim.type===-1?-1:at.z
+ }
  if(name==='victory'||name==='defeat'){win=side;shake=.18}
  if(still)return
  if(name==='pulse')pulse=1
@@ -189,9 +197,9 @@ export function burst(name,x=focus,z=0,side=1){
  if(big||name==='heavy'||name==='train')dust(x,z,.17,big?4:1.04)
  for(let j=0;j<n&&fx.length<235;j++){
   const ember=name==='gold'||(!big&&name!=='fall'&&j%3!==0)
-  const scale=big?10:4
+  const scale=big?10:name==='parry'?6:4
   fx.push({x,y:big?3.4:name==='fall'?.39:1.21,z:z+.67,
-   vx:(Math.random()-.5)*scale*1.6,vy:Math.random()*scale,
+   vx:(Math.random()-.5)*scale*1.6+(victim?side*(name==='block'||name==='parry'?1.9:-1.1):0),vy:Math.random()*scale,
    age:0,life:big?1.48:.14+Math.random()*.25,ember,
    c:ember?(j%2?0xffbe5d:0xfff0c2):[0x725742,0x776b5a,0xb7a58d][j%3]})
  }
@@ -353,25 +361,20 @@ function overlays(b,t){
  }
 }
 function strikes(b){
+ trails.begin()
  for(const u of b.units){
-  const p=actorPosition(u),s=u.side,f=u.boss?1.23:u.type===4?1.117:u.type===3?1.045:1
+  const p=actorPosition(u)
+  if(Math.abs(p.x-focus)>width*.5+3)continue
+  const f=u.boss?1.23:u.type===4?1.117:u.type===3?1.045:1
   if(b.time-u.flash<.09)light(0xffdf8f,p.x,1.26*f,p.z+.8,1.03*f)
+  trails.sample(b,u,p)
   const age=b.time-u.hit
-  if(!u.type||u.type===2||!(age>=0&&age<.2))continue
-  const thrust=u.type===3
-  const progress=clamp(age/(u.type===4?.145:.11))
-  const fade=clamp((.2-age)*9)
-  if(thrust){
-   light(0xffe6b2,p.x+s*f*(1.9+.68*progress),1.25*f,p.z+.33,.63*fade,.24*fade)
-   continue
-  }
-  for(let k=0;k<6;k++){
-   const angle=1.28-progress*1.72+k*.118
-   const x=p.x+s*(.54+cos(angle)*1.12)*f,y=(1.34+sin(angle)*1.08)*f
-   draw(5,k<2?0xffefb5:0xbfc6cc,x,y,p.z+.37,.158*f,fade*(6-k)*.009,.035,s*(angle+PI*.5))
-   if(!k)light(0xffefc6,x,y,p.z+.41,.62*fade)
+  if(Number.isFinite(p.tipX)&&age>=0&&age<.095){
+   const shine=(1-age/.095)*(u.type===4?.94:.66)
+   light(0xffedc4,p.tipX,p.tipY,p.tipZ+.16,shine)
   }
  }
+ trails.end()
 }
 function siege(b,t){
  shadow(-16.38,-2.61,4.43,2.77)
@@ -434,13 +437,15 @@ export function render(b,t,dt){
   }
   frames=elapsed=0
  }
- const ctx={draw,b,t,focus,width,height,selected:b.selected,beginFighter,endFighter,light,still}
+ const ctx={draw,b,t,focus,width,height,selected:b.selected,beginFighter,endFighter,light,still,quality}
  landscape(ctx)
  terrain({...ctx,t:still?0:t})
+ weather(ctx)
+ convoy(ctx)
  terrainRules.paint(ctx)
  if(b.engine&&b.time>=120)trebuchet(ctx)
  actors(ctx)
- siege(b,still?0:t)
+ if(!b.pageant)siege(b,still?0:t)
  overlays(b,t)
  aimGuide(b)
  if(!still){casualties(b,dt);strikes(b)}

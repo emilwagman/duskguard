@@ -116,7 +116,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    v.x=Math.min(20.5,v.x+1.65)
    v.cd=Math.max(v.cd,1.15)
   }
-  b.events.push([u.type===2?'bow':'heavy',v.x,v.z])
+  b.events.push([u.type===2?'bow':'heavy',v.x,v.z,v.side,v])
  }
  cancel(u);u.hit=b.time;u.special=7;b.skillReady=b.time+7;return true
  }
