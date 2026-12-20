@@ -547,3 +547,11 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel .forge-layout h1{display:inline-block;vertical-align:middle;margin-right:4px;font-size:19px}
  #panel .forge-layout .arms-link svg{display:none}
 }
+#hud #keep-alert{
+ position:absolute;top:calc(var(--top) + 10px);left:0;width:54px;height:46px;
+ padding:3px 0;background:linear-gradient(#a43422,#550f0d);color:#ffe7ad;
+ font:800 14px/17px system-ui;z-index:4
+}
+#hud #keep-alert svg{display:block;margin:0 auto;width:32px;height:17px;stroke:none;fill:currentColor}
+#hud #keep-alert span{display:block;line-height:17px}
+#hud:has(#keep-alert:not([hidden])) #banner{max-width:min(550px,calc(100% - 120px))}

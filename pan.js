@@ -91,3 +91,11 @@ export function distantFight(b,{focus,width,follow}){
  }
  return nearest
 }
+
+// Give the player time to react to approaching infantry as well as ranged fire.
+export function keepDanger(b,{focus,width}){
+ const home=b.bases[0]
+ if(b.result||home.hp<=0||home.x>=focus-width/2-0.5)return false
+ return b.time-home.flash<=3.5||b.units.some(u=>
+  u.side===-1&&u.hp>0&&u.type>0&&Math.abs(u.x-home.x)<=Math.max(8,u.range+2))
+}

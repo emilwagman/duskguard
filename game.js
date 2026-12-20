@@ -9,7 +9,7 @@ import {hint as terrainHint} from './terrainRules.js'
 import {recorder} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
-import {panCamera,returnDirection,distantFight} from './pan.js'
+import {panCamera,returnDirection,distantFight,keepDanger} from './pan.js'
 import {installTouchGuard} from './touch.js'
 import {oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
@@ -348,7 +348,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  b.arms=armsIndex()
  recording=recorder(b)
  dress(b.stage)
- prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
+ alarmAt=-Infinity;keepAlert.hidden=true;prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
  $('#spell').hidden=n<6||b.banned(2)
  briefing();sound('start');hud();next=0
@@ -615,6 +615,14 @@ function caption(node,value){
  if(node.textContent!==String(value))node.textContent=value
 }
 const returnLine=$('#return-line')
+const keepAlert=$('#keep-alert')
+let alarmAt=-Infinity
+keepAlert.onclick=()=>{
+ pan.cancel()
+ scout(b.bases[0].x+5)
+ keepAlert.hidden=true
+ next=0
+}
 let fightX=null
 returnLine.onclick=()=>{
  if(fightX==null)track()
@@ -625,7 +633,15 @@ function hud(){
  const view=position()
  fightX=distantFight(b,view)
  const direction=fightX==null?returnDirection(b,view):Math.sign(fightX-view.focus)
- returnLine.hidden=!direction
+ const danger=keepDanger(b,view)
+ if(danger){
+  if(keepAlert.hidden&&b.time-alarmAt>=12){sound('bell');alarmAt=b.time}
+  const health=Math.ceil(100*b.bases[0].hp/b.bases[0].max)+'%'
+  caption($('#keep-alert span'),health)
+  keepAlert.setAttribute('aria-label','Keep in danger, '+health+' health. View home')
+ }
+ keepAlert.hidden=!danger
+ returnLine.hidden=!direction||(danger&&direction<0)
  if(direction){
   returnLine.classList.toggle('east',direction>0)
   returnLine.setAttribute('aria-label',fightX!=null?'View distant fight':b.selected?'Return to selected soldier':'Follow the action')
