@@ -217,13 +217,19 @@ function arrow(x,y,z,dx,dy){
  draw(3,0xb7bfca,x+.51*ux,y+.51*uy,z,.265,.123,.093,r)
  draw(5,0xe9dbbc,x-.379*ux,y-.379*uy,z,.203,.102,.069,r)
 }
+const origins=new WeakMap()
 function projectiles(b,dt){
  for(const a of b.shots){
   // Track the current animated target. The derivative gives the arrow pitch.
-  const goal=actorPosition(a.to),p=a.t,dx=goal.x-a.x
+  if(!origins.has(a)){
+   const shooter=!a.high&&b.units.find(u=>u.type===2&&u.z===a.z&&Math.abs(u.x-a.x)<.24&&u.side!==a.to.side)
+   const start=shooter?actorPosition(shooter):a
+   origins.set(a,{x:start.x+(shooter?.side||0)*.59,z:start.z})
+  }
+  const start=origins.get(a),goal=actorPosition(a.to),p=a.t,dx=goal.x-start.x
   const launch=a.high?4.08:1.47,land=a.to.type===-1?1.69:1.19
   const apex=.11*Math.abs(dx)+(a.high?.05:.39)
-  arrow(a.x+dx*p,launch+(land-launch)*p+4*p*(1-p)*apex,a.z+(goal.z-a.z)*p,dx,land-launch+4*apex*(1-2*p))
+  arrow(start.x+dx*p,launch+(land-launch)*p+4*p*(1-p)*apex,start.z+(goal.z-start.z)*p,dx,land-launch+4*apex*(1-2*p))
  }
  if(!still&&b.warning>0&&b.warning<.75){
   // Draw from simulation time so the last shield order works even at 2x.

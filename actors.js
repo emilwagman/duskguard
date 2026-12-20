@@ -55,8 +55,23 @@ function arrange({units,line,order,time},t){
     const atGate=u.side*u.x>=19.5-u.range-.17
     p.ready+=((!u.moving&&(engaged||atGate)?1:0)-p.ready)*(1-Math.exp(-dt*18))
     const speed=1-Math.exp(-dt*11)
-    p.dx+=(clamp(rx,-1.45,1.45)-p.dx)*speed
-    p.dz+=(clamp(rz,-.8,.8)-p.dz)*speed
+    // Give stationary bowmen a staggered firing line when they converge
+    // on a gate. Leave mobile archers free to pass through the formation.
+    const firing=u.type===2&&!u.moving&&atGate
+    if(firing){
+      let rank=0,count=0
+      for(const v of units){
+        if(v.side!==u.side||v.type!==2||v.moving||v.side*v.x<19.5-v.range-.17)continue
+        if(v===u)rank=count
+        count++
+      }
+      if(count>1){
+        rx=u.side*(Math.min(1.34,(count-1)*.59)-rank%4*1.21+Math.floor(rank/4)%2*.52)
+        rz=(Math.floor(rank/4)%3-1)*1.37+(rank%2)*.52-u.z*1.12
+      }
+    }
+    p.dx+=(clamp(rx,firing?-2.48:-1.45,firing?1.52:1.45)-p.dx)*speed
+    p.dz+=((firing?rz:clamp(rz,-.8,.8))-p.dz)*speed
     // Include rank separation in the stride to keep the support foot planted.
     const delta=Math.abs(u.x+p.dx-p.x)
     if(u.moving)p.gait=(p.gait+delta/(u.type===4?1.26:1.55))%1
