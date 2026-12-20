@@ -103,8 +103,15 @@ function campaign(){
 map.oncancel=e=>{e.preventDefault();if(visible&&b&&!b.result){map.close();document.body.classList.add("fighting");if(playing)music(b.level)}}
 panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".controls-menu"))music(0);if(map.open||splash.open)panel.close();else if(!visible)title();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
 function forge(){
+ dress(Math.min(save.cleared+1,15))
  const labels=['Deep veins','Tempered armor','Keen edges']
- const desc=['+1.5 gold per delivery','+4% troop health','+4% attack damage']
+ const effects=[' gold per load',' health',' damage']
+ const names=[['Steel pick','Brass fittings','Pit lamp'],['Shoulder plates','Steel collars','Gilt trim'],['Honed steel','Bound grips','Masterwork']]
+ const desc=save.perks.map((rank,i)=>{
+  const value=n=>'+'+(n*(i?4:1.5))+(i?'%':'')
+  if(rank===3||!points())return (rank?names[i][rank-1]:'Base gear')+'<br>'+value(rank)+effects[i]
+  return 'Next · '+names[i][rank]+'<br>'+value(rank)+' → '+value(rank+1)+effects[i]
+ })
  let html='<section class="forge-layout"><div><small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><button id="colors" class="arms-link">'+emblem(armsIndex())+' Banners</button> <button id="advisers" class="arms-link">Council'+(available(save.adviser,save.cleared)?' · '+allies[save.adviser].name:'')+'</button><p>Earn a point every three stages. Reassign between battles.</p><b>◆ '+points()+' available</b></div><div class="perks">'
  let acts={colors:wardrobe,advisers:()=>council()}
  labels.forEach((v,i)=>{
@@ -238,7 +245,7 @@ function showTraining(scroll=0){
   if(i>1)actions['prioritize'+i]=()=>revise('next',i)
   if(i)actions['refund'+i]=()=>revise('refund',i)
   const when=(ticks/30).toFixed(1)+'s'
-  return '<li>'+bust(q.i)+'<div><strong>'+name+'</strong><span>'+(i?'Ready in ':'Training · ')+when+'</span></div>'+
+  return '<li>'+bust(q.i,b.stage)+'<div><strong>'+name+'</strong><span>'+(i?'Ready in ':'Training · ')+when+'</span></div>'+
    (i>1?'<button id="prioritize'+i+'" aria-label="Train '+name+' next">Next</button>':'')+
    (i?'<button id="refund'+i+'" aria-label="Cancel '+name+' and refund '+cost+' gold">+◆ '+cost+'</button>':'')+'</li>'
  }).join('')
@@ -340,6 +347,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  else {enlist(b,save.adviser,save.cleared);slots.clear(b)}
  b.arms=armsIndex()
  recording=recorder(b)
+ dress(b.stage)
  prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
  $('#spell').hidden=n<6||b.banned(2)
@@ -392,6 +400,7 @@ function epilogue(){
  document.body.classList.add('fighting')
  cinema.hidden=false
  procession=journey(armsIndex())
+ procession.perks=save.perks
  prepare(5);music(5);sound('bell')
  $('#skip-film').focus()
 }
@@ -423,6 +432,7 @@ function openLesson(){
  const type=recruitAfter(b)
  if(!type)return
  lesson=drill(type,armsIndex())
+ lesson.state.perks=b.perks
  const [name,cost]=roster[type]
  panel.close()
  $('#hud').hidden=true

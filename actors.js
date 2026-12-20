@@ -116,7 +116,9 @@ function arrange(b,t){
     const atGate=u.side*u.x>=19.5-u.range-.17
     p.ready+=((!u.moving&&(engaged||atGate)?1:0)-p.ready)*(1-Math.exp(-dt*18))
     const speed=p.placed?1-Math.exp(-dt*9):1
-    const dx=p.ranked?p.slotX-u.x:clamp(rx,-1.45,1.45)
+    // Keep miners on the camera side of the wheelbarrow and iron rail.
+    const pit=u.type===0&&u.side===1&&u.x<-14?smooth((u.x+19.7)/3):0
+    const dx=p.ranked?p.slotX-u.x:clamp(rx,-1.45,1.45)-.68*pit
     const dz=p.ranked?p.slotZ-u.z*1.12:clamp(rz,-.8,.8)
     const shuffle=p.placed&&p.ranked?clamp(Math.abs(dx-p.dx)+Math.abs(dz-p.dz)*.27,0,.62):0
     p.pace+=((u.moving?1:shuffle)-p.pace)*(1-Math.exp(-dt*17))
@@ -134,7 +136,7 @@ function arrange(b,t){
     p.stride=stride
     p.placed=true
     p.x=u.x+p.dx
-    p.z=clamp(u.z*1.12+p.dz,-1.85,2.1)
+    p.z=clamp(u.z*1.12*(1-.66*pit)+pit*1.12+p.dz,-1.85,2.1)
   }
 }
 
@@ -342,7 +344,7 @@ function gatehouse({b,draw,t,still},u){
   }
 }
 
-function fighter({draw,b,t,selected},u,p){
+function fighter({draw,b,t,selected,still},u,p){
   const {x,z,phase}=p,k=u.type,s=p.facing
   const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
@@ -351,6 +353,12 @@ function fighter({draw,b,t,selected},u,p){
   const stage=b.stage??15,melee=blade||guard||heavy
   const buckler=blade&&stage>=4,armored=guard||heavy||(blade&&stage>=7)
   const veteran=blade&&stage>=10
+  // Use the deployed company's forge ranks, including in checkpoints and replays.
+  const kit=u.side>0?b.perks:null
+  const mine=miner?kit?.[0]||0:0
+  const armor=miner?0:kit?.[1]||0
+  const weapon=miner?0:kit?.[2]||0
+  const cuttingEdge=weapon?0xf9f3dd:silver
   const style=Math.round(phase/2.39)%4
   const hair=[0x3c2119,0x94421e,0x281e1a,0x784121][style]
   const f=(u.boss?1.23:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
@@ -388,11 +396,15 @@ function fighter({draw,b,t,selected},u,p){
   const sling=guard&&aimed?1:thrown?1-smooth(driven/.29):0
   const effort=melee?hit*(1-.45*p.brace):0
   const skin=phase%3<1?0xd39161:0xffbc83,hand=armored?iron:skin
-  const plate=u.boss?brass:heavy?0x919ba7:steel,trim=u.boss?gilt:edge,cloth=blade||ranger?silk:coat
+  const plate=u.boss?brass:heavy?0x919ba7:steel,trim=u.boss||armor>=2?gilt:edge,cloth=blade||ranger?silk:coat
   const {pace,gait,brace}=p
   const step=Math.cos(tau*gait)*pace
   const breath=Math.sin(t*3.1+phase)
-  const dig=miner&&!u.moving&&!u.load?(1+Math.sin(b.time*6.8+phase))*.5:0
+  const mining=miner&&!u.moving&&!u.load&&Math.abs(u.x+16)<.8
+  // The delivery timer continues while walking. Strike just before loading,
+  // even when a short walk leaves less than a full swing at the seam.
+  const stroke=u.cd>0?Math.PI/2+(.29-u.cd)*6.8:b.time*6.8+phase
+  const dig=mining?(1+Math.sin(stroke))*.5:0
   const distance=clamp((p.reach??u.range??0)/f-(guard?1.8:heavy?2.1:1.3),-.22,.35)
   const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
   const hipX=shift-.045*damage
@@ -491,6 +503,10 @@ function fighter({draw,b,t,selected},u,p){
   part(0,brass,hipX+.114,hips+.134,.24*heft,.109,.089,.056)
   part(6,armored?iron:skin,lean,shoulder+.143,0,.202,.24,.218)
   part(6,cloth,lean,shoulder+.125,0,.425*heft,.102,.452*heft,0,.39)
+  if(armor>=2){
+    part(6,armor===3?gilt:steel,lean,shoulder+.161,0,.512*heft,.103,.524*heft,0,.39)
+    if(armor===3)part(6,brass,hipX+.004,hips-.15,0,.516*heft,.084,.524*heft,0,.39)
+  }
   if(heavy||guard){
     // A broad shadowed eye slit survives even at phone size.
     part(6,iron,headX,headY-.034,0,.465,.445,.475,0,.393)
@@ -542,6 +558,20 @@ function fighter({draw,b,t,selected},u,p){
       part(6,coat,cx-.023,cy+.16,0,.59,.109,.568)
       part(0,oak,-.227+lean*.53,shoulder-.128,-.036,.315,.478,.4,.166)
       for(const j of sides)part(0,bronze,-.227+lean*.53,shoulder-.141+j*.153,-.036,.35,.049,.427,.166)
+      if(mine){
+        const pack=-.227+lean*.53
+        part(0,mine===3?brass:steel,pack-.121,shoulder-.083,.025,.173,.591,.521,.166)
+        part(0,coat,pack-.117,shoulder-.075,.047,.193,.279,.528,.166)
+        if(mine>=2)part(1,gilt,pack-.101,shoulder-.059,.309,.116)
+        if(mine===3){
+          const lamp=pack-.215
+          part(6,bronze,lamp,shoulder+.324,0,.28,.348,.28)
+          part(6,0xffda83,lamp,shoulder+.321,0,.304,.215,.304)
+          for(const d of sides)part(0,hide,lamp+.111*d,shoulder+.321,.099,.037,.264,.039)
+          part(6,iron,lamp,shoulder+.493,0,.344,.076,.333)
+          part(1,brass,lamp,shoulder+.555,0,.119,.133,.066)
+        }
+      }
       if(u.load)for(const a of sides)part(1,a===1?brass:gilt,-.308+lean*.5+.059*a,shoulder+.169,.078*a,.187,.178,.187)
     }else if(ranger){
       part(1,cloth,cx-.068,cy+.189,0,.633,.406,.594)
@@ -568,7 +598,7 @@ function fighter({draw,b,t,selected},u,p){
   const overhead=heavy&&u.overhead?wind:0
   const gx=.427+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
   const gy=1.169+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
-  const angle=miner?(u.moving?.411:-.27+2.52*dig):
+  const angle=miner?(mining?-.27+2.52*dig:.411):
     blade?.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.536*p.ready-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
@@ -595,7 +625,12 @@ function fighter({draw,b,t,selected},u,p){
       link(6,heavy?brass:trim,hx+.16*(ex-hx),hy+.16*(ey-hy),hx+.29*(ex-hx),hy+.29*(ey-hy),l,.172)
     }
     part(1,armored?plate:leather,lean-.048,shoulder,l,.321*heft,.279,.219)
-    if(armored&&a===1){
+    if(armor&&a===1){
+      // A steel shoulder cap gains a rolled rim, then a brass rivet.
+      part(1,armor>=3?iron:steel,lean-.045,shoulder+.041,l+.048,.428*heft,.294,.311)
+      part(6,armor>=2?gilt:silver,lean-.045,shoulder+.008,l+.046,.447*heft,.069,.334,.12)
+      if(armor>=3)part(1,brass,lean-.041,shoulder+.094,l+.188,.119)
+    }else if(armored&&a===1){
       part(0,trim,lean-.044,shoulder-.038,l+.102,.29,.042,.034,.1)
     }
   }
@@ -617,8 +652,10 @@ function fighter({draw,b,t,selected},u,p){
   p.thrust=guard||stab;p.rising=reverse
   if(ranger){
     for(const a of sides){
-      link(0,oak,bowX,bowY,bowX-.046,bowY+a*.546,.266,.091)
+      link(0,weapon?0xb27939:oak,bowX,bowY,bowX-.046,bowY+a*.546,.266,.091)
       link(0,oak,bowX-.046,bowY+a*.546,bowX-.276,bowY+a*.981,.266,.072)
+      if(weapon)link(0,weapon>=2?gilt:edge,bowX-.046,bowY+a*.546,bowX-.143,bowY+a*.731,.269,.093)
+      if(weapon===3)part(1,gilt,bowX-.276,bowY+a*.981,.266,.12)
       link(0,0xeee0bf,bowX-.276,bowY+a*.981,nock,bowY,.283,.015)
     }
     if((aimed||winding)&&drawstring>.02){
@@ -634,7 +671,9 @@ function fighter({draw,b,t,selected},u,p){
       p.tipY=(bash?shieldY:ay+.312*dy)*f
       p.tipZ=z+(bash?.51:-.19)*f
       link(0,oak,gx-.846*dx,gy-.846*dy,ax,ay,-.19,.079)
-      part(3,silver,ax,ay,-.19,.143,.633,.124,-angle)
+      part(3,cuttingEdge,ax,ay,-.19,weapon?.217:.143,.633,.124,-angle)
+      if(weapon>=2)part(6,gilt,ax-.203*dx,ay-.203*dy,-.19,.163,.288,.166,-angle)
+      if(weapon===3)part(0,brass,ax-.147*dx,ay-.147*dy,-.19,.463,.096,.117,-angle)
       part(6,steel,ax-.221*dx,ay-.221*dy,-.19,.116,.169,.118,-angle)
       part(6,brass,ax-.334*dx,ay-.334*dy,-.19,.099,.063,.101,-angle)
       part(2,iron,gx-.878*dx,gy-.878*dy,-.19,.105,.172,.105,Math.PI-angle)
@@ -647,20 +686,31 @@ function fighter({draw,b,t,selected},u,p){
       p.tipZ=z+.28*f
     }
     link(0,hide,gx-.214*dx,gy-.214*dy,gx,gy,.278,.078)
-    link(0,blade?edge:oak,gx,gy,ax,ay,.28,blade?.145:.098)
+    link(0,blade?(weapon?cuttingEdge:edge):oak,gx,gy,ax,ay,.28,blade?(weapon?.176:.145):.098)
     if(miner){
-      part(0,iron,ax,ay,.288,.542,.111,.102,-angle)
+      if(mining&&!still){
+        const age=((stroke+tau*4-Math.PI/2)%tau)/6.8
+        if(age<.32)for(let j=0;j<4;j++){
+          const life=age/.32
+          part(1,j%2?0xffd877:oak,1.38+age*(j-1.6)*1.5,.28+age*(3.3+j*.37-14*age),.27+age*(j-1.5),.107*(1-life))
+        }
+      }
+      part(0,mine?edge:iron,ax,ay,.288,mine?.611:.542,mine?.145:.111,.102,-angle)
+      if(mine)part(0,mine>1?gilt:steel,ax,ay,.299,.156,.232,.149,-angle)
       for(const a of sides)part(3,steel,ax+a*dy*.276-dx*.069,ay-a*dx*.276-dy*.069,.29,.107,.296,.113,-angle-.64*a)
     }else if(blade){
       part(1,brass,gx-.214*dx,gy-.214*dy,.28,.126)
-      part(3,silver,ax,ay,.28,.157,.333,.107,-angle)
-      part(0,armored?brass:iron,gx+.128*dx,gy+.128*dy,.287,.424,.086,.144,-angle)
+      part(3,cuttingEdge,ax,ay,.28,weapon?.181:.157,.333,.107,-angle)
+      part(0,weapon>=2?gilt:armored?brass:iron,gx+.128*dx,gy+.128*dy,.287,weapon>=2?.585:.424,.086,.144,-angle)
+      if(weapon===3)part(1,gilt,gx-.214*dx,gy-.214*dy,.28,.203)
       if(armored)link(0,silver,gx+.17*dx,gy+.17*dy,ax,ay,.342,.035)
     }else{
       part(0,iron,ax,ay,.278,.434,.218,.193,-angle)
       part(0,plate,ax+dy*.223,ay-dx*.223,.279,.114,.281,.244,-angle)
-      part(0,trim,ax+dy*.287,ay-dx*.287,.279,.043,.278,.243,-angle)
+      part(0,weapon?cuttingEdge:trim,ax+dy*.287,ay-dx*.287,.279,.043,.278,.243,-angle)
       part(3,steel,ax-dy*.259,ay+dx*.259,.269,.408,.193,.196,-angle)
+      if(weapon>=2)part(6,gilt,ax-.242*dx,ay-.242*dy,.28,.14,.319,.14,-angle)
+      if(weapon===3)part(3,cuttingEdge,ax+.221*dx,ay+.221*dy,.28,.183,.342,.192,-angle)
       part(0,brass,ax,ay,.283,.071,.267,.249,-angle)
       part(6,iron,ax+.122*dx,ay+.122*dy,.28,.126,.112,.115,-angle)
     }

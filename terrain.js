@@ -38,8 +38,16 @@ function mine(draw,snow){
   m(1,i%2?0x635842:0x736855,a,h*.43,.89+rand(i)*.35,.383,h,.307,i)
   m(1,i%2?0xb6893d:0xcfa24d,a,h*.79,1.04+rand(i)*.35,.178,.135,.145,i)
  }
+ // The exposed vein sits on the front edge of the road, under the pick.
+ for(let i=0;i<9;i++){
+  const a=rand(i+132)-.5,h=.22+.21*rand(i+46)
+  const l=3.97+1.23*a
+  m(1,i%2?0x635842:0x736855,1.02+1.55*a,h*.38,l,.51,h,.51,i)
+  m(1,i%2?0xd89a35:0xffcd65,1.02+1.55*a,h*.71,l+.09,.21,.128,.21,i)
+ }
  // Planked handcart with iron tires and two visible spoked wheels.
- const cx=1.343
+ // The cart waits on the gate side, leaving room for the first bowman.
+ const cx=-1.52
  m(0,bark,cx,.364,1.611,1.42,.154,.731)
  for(let j=0;j<3;j++)m(0,j%2?wood:oak,cx,.468+j*.143,1.624,1.072+j*.075,.135,.698)
  for(const a of sides){

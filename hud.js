@@ -41,6 +41,33 @@ const hat = `
   <path fill="#131c2c" d="M5 29Q39 21 74 28L57 30 25 29 12 32Z"/>
   <path fill="url(#rim)" d="M15 20Q31 14 62 19L63 21Q37 17 14 22Z"/>
 `
+const sword = `   <g transform="rotate(22 72 48)">
+    <path fill="url(#steel)" stroke="#0f1824" d="M65 64 67 14 72 0 77 14 79 64Z"/>
+    <path fill="#fff6da" d="M66 64 67 14 72 1 71 18 69 64Z"/>
+    <path fill="#475667" d="M72 12 75 55 72 61Z"/>
+    <path fill="url(#leather)" d="M69 64H75V100H69Z"/>
+    <path fill="url(#rim)" stroke="#42331d" d="M49 67 53 62 69 60 72 57 75 60 92 62 95 67 77 65 72 69 66 65Z"/>
+   </g>`
+// The levy starts in a plain wool shirt. Its first campaign issue is a
+// cloth headband and buckler. The mail portrait comes with the skullcap.
+const levy = (buckler) => `
+  <path fill="url(#cloth)" stroke="#0f1c32" stroke-width="1.5" d="M1 88Q3 62 17 56L30 49 48 53 60 51Q77 57 84 87Z"/>
+  <path fill="#557cc1" d="M3 83Q6 58 26 55L36 62 25 61 19 67 21 86H15L15 67Z"/>
+  <path fill="#112444" d="M25 86L20 65 34 86ZM47 60 53 72 64 54 49 57Z"/>
+  <path fill="url(#skin)" d="M28 34L27 51 46 64 54 43Z"/>
+  <path fill="#d6b98c" d="M22 51L27 49 46 62 53 51 57 52 47 68Z"/>
+  <path fill="url(#leather)" d="M12 56L20 53 60 86H49Z"/>
+  <path fill="url(#rim)" fill-rule="evenodd" d="M31 70L38 62 47 70 40 77ZM35 70L38 66 43 70 40 74Z"/>
+  ${face('#863d24','#b56938')}
+  <path fill="#73331d" stroke="#351c16" stroke-width="1.5" d="M19 38Q11 36 16 28 9 20 17 15 14 9 25 10 29 1 43 7 58 1 64 15L56 22 48 19Q43 26 34 23L32 32 26 29 27 41Z"/>
+  <path fill="#ba602e" d="M15 22Q14 15 29 14L21 23 23 17ZM27 11Q30 4 43 9L35 11 30 17ZM39 17Q48 5 61 14L54 14 47 19 48 14Z"/>
+  <path fill="#f3a35b" d="M25 11L33 7 31 10ZM42 10L50 7 56 10 50 9Z"/>
+  ${buckler?`<path fill="url(#cloth)" stroke="#122444" d="M17 20Q44 13 61 19L60 24 20 27 9 41 13 27 1 33Z"/>
+  <path fill="#8da7d9" d="M18 20Q41 13 61 19L60 20Q38 16 18 23Z"/>
+  <circle cx="12" cy="79" r="22" fill="url(#steel)" stroke="#1b2435" stroke-width="2"/>
+  <circle cx="12" cy="79" r="17" fill="url(#cloth)"/><circle cx="12" cy="79" r="9" fill="url(#steel)"/>`:''}
+  ${sword}
+`
 const portraits = [
   // A leather cap, linen shirt and the long double-ended pick of a miner.
   `<path fill="url(#leather)" d="M4 86Q6 61 24 54L41 49 65 56Q77 59 85 86Z"/>
@@ -65,13 +92,7 @@ const portraits = [
    <circle cx="27" cy="27" r="4.3" fill="#141b25"/><circle cx="27" cy="27" r="3" fill="#e2bb70"/>
    <path fill="url(#steel)" d="M2 80Q3 55 23 56L30 71 24 86H1Z"/>
    <path fill="none" stroke="#1b2233" stroke-width="2" d="M4 73 29 64M2 80 30 71"/>
-   <g transform="rotate(22 72 48)">
-    <path fill="url(#steel)" stroke="#0f1824" d="M65 64 67 14 72 0 77 14 79 64Z"/>
-    <path fill="#fff6da" d="M66 64 67 14 72 1 71 18 69 64Z"/>
-    <path fill="#475667" d="M72 12 75 55 72 61Z"/>
-    <path fill="url(#leather)" d="M69 64H75V100H69Z"/>
-    <path fill="url(#rim)" stroke="#42331d" d="M49 67 53 62 69 60 72 57 75 60 92 62 95 67 77 65 72 69 66 65Z"/>
-   </g>`,
+   ${sword}`,
   // Yew longbow, fletchings and a woollen hood.
   `<g transform="rotate(-17 15 48)">
      <path stroke="#b48b55" stroke-width="2" d="M10 10V70M17 4V65M24 13V65"/>
@@ -124,14 +145,15 @@ const portraits = [
      <path fill="url(#rim)" d="M76 25H85V31H76ZM76 57H85V61H76Z"/>
    </g>`
 ]
-export function bust(i) {
+export function bust(i,stage=15) {
   const id = 'retinue-' + serial++ + '-'
   const gradients = Object.entries(colors).map(([name, shades]) =>
     '<linearGradient id="'+id+name+'" x2="95%" y2="22%">'+shades.map((color,n) =>
       '<stop offset="'+n/(shades.length-1)+'" stop-color="'+color+'"/>').join('')+'</linearGradient>'
   ).join('')
   const rings = '<pattern id="'+id+'links" width="5" height="4" patternUnits="userSpaceOnUse"><path d="M0 0Q2 4 5 0M-2 2Q0 5 2 2M2 2Q4 5 7 2" stroke="#bbc7cf" stroke-opacity=".52" stroke-width=".85" fill="none"/></pattern>'
-  return svg('100 86','portrait','<defs>'+gradients+rings+'</defs>'+portraits[i].replaceAll('url(#','url(#'+id))
+  const art=i===1&&stage<7?levy(stage>=4):portraits[i]
+  return svg('100 86','portrait','<defs>'+gradients+rings+'</defs>'+art.replaceAll('url(#','url(#'+id))
 }
 
 const orders = [
@@ -139,12 +161,16 @@ const orders = [
   'M12 1 22 5 21 14 17 20 12 23 7 20 3 14 2 5ZM12 4 5 7 6 14 12 20 18 14 19 7ZM12 6 16 11 12 17 8 11Z',
   'M2 1 7 3 18 16 20 13 22 15 19 18 23 21 21 23 17 19 14 22 12 20 15 17 3 6ZM22 1 21 6 15 13 12 10 17 3ZM10 14 12 17 9 19 12 21 10 23 7 20 3 23 1 21 5 17 2 14 4 12 7 16Z'
 ]
-export function dress() {
+export function dress(stage=1) {
   const hud = document.querySelector('#hud')
-  if (hud.dataset.dressed) return
+  hud.dataset.stage=stage
+  if (hud.dataset.dressed) {
+    hud.querySelectorAll('nav button')[1].querySelector('.portrait').outerHTML=bust(1,stage)
+    return
+  }
   hud.dataset.dressed = 'true'
   hud.querySelectorAll('nav button').forEach((el, i) => {
-    el.querySelector('svg').outerHTML = bust(i)
+    el.querySelector('svg').outerHTML = bust(i,stage)
     const name = Array.from(el.childNodes).find(n => n.nodeType === 3 && n.textContent.trim())
     if (name) {
       const label = document.createElement('span')
@@ -162,7 +188,7 @@ export function dress() {
   new MutationObserver(() => {
     panel.querySelectorAll('.wide').forEach((el,i) => {
       const icon = el.querySelector('svg:not(.portrait)')
-      if (icon) icon.outerHTML = bust(el.tagName === 'BUTTON' ? [0,3,1][i] : i)
+      if (icon) icon.outerHTML = bust(el.tagName === 'BUTTON' ? [0,3,1][i] : i,+hud.dataset.stage)
     })
   }).observe(panel, {childList:true})
 }

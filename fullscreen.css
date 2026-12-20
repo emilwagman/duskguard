@@ -524,3 +524,26 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel #lineup button{padding-inline:6px;font-size:14px}
  #panel #lineup button:last-child{min-width:64px}
 }
+@media(max-width:420px) and (orientation:portrait){
+ #panel:has(.forge-layout){padding:12px;width:96vw}
+ #panel .forge-layout .wide{padding:5px 7px;gap:6px;font-size:12px;line-height:1.22}
+ #panel .forge-layout .wide strong{font-size:15px}
+ #panel .forge-layout .portrait{width:44px;height:40px}
+ #panel .forge-layout p{font-size:13px;margin:6px auto}
+ #panel .forge-layout .row{gap:4px;margin-top:5px}
+ #panel .forge-layout button{padding:5px 8px;min-height:42px;font-size:14px}
+ #panel .forge-layout h1{font-size:22px;margin:2px auto}
+ #panel .forge-layout h1:after{display:none}
+}
+@media(max-width:420px) and (orientation:portrait){
+ #panel .forge-layout .row{flex-wrap:nowrap}
+ #panel .forge-layout .row button{padding-inline:4px;flex:auto;min-width:0;font-size:13px}
+}
+@media(max-width:420px) and (orientation:portrait) and (max-height:620px){
+ #panel .forge-layout>div:first-child small{display:none}
+ #panel .forge-layout>div:first-child p{font-size:12px}
+ #panel .forge-layout .forge-actions p{font-size:12px}
+ #panel .forge-layout .arms-link{font-size:13px;padding:3px 6px}
+ #panel .forge-layout h1{display:inline-block;vertical-align:middle;margin-right:4px;font-size:19px}
+ #panel .forge-layout .arms-link svg{display:none}
+}

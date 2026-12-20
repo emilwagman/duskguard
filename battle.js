@@ -39,7 +39,7 @@ function swordReserve(b){
 export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,initialSeed){
  const [name,brief,limit,deck,interval,strength]=stages[stage-1]
  const level=Math.ceil(stage/3),power=strength*[.80,1,1.095][difficulty]*(watch?1:stage===1?1.32:stage<=3?1.015:stage<8?1.04:.99)
- let b={veins:3,watch,round:0,breaches:0,difficulty,events:[],clock:stage===5?95:stage===9?155:stage===12?145:0,defend:stage===5||stage===12,stage,level,name,brief,limit,time:0,gold:220,order:1,units:[],shots:[],queue:[],mana:0,wave:stage===10?1:6,result:0,losses:0,kills:0,earned:0,selected:null}
+ let b={perks,veins:3,watch,round:0,breaches:0,difficulty,events:[],clock:stage===5?95:stage===9?155:stage===12?145:0,defend:stage===5||stage===12,stage,level,name,brief,limit,time:0,gold:220,order:1,units:[],shots:[],queue:[],mana:0,wave:stage===10?1:6,result:0,losses:0,kills:0,earned:0,selected:null}
  if(watch){
  b.name='Night Watch'
  b.brief='Defend the gate. Every fourth wave brings a captain. Breach the enemy gate for repairs and gold.'
