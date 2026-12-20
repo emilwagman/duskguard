@@ -232,3 +232,27 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
 #review input{flex:1;min-width:40px;accent-color:#ffd783;height:38px;touch-action:none}
 #review button{padding:6px 9px;min-width:44px;color:#ffedc9;background:#203653;border:1px solid #ccac72}
 @media(max-width:570px){#review div:first-child{display:grid;gap:2px;text-align:center}#panel .stats span{font-size:11px}#panel .stats b{font-size:17px}}
+.portrait-medal{display:block;flex:none;width:var(--medal,62px);aspect-ratio:1;border:2px solid #e6bf77;outline:1px solid #382721;box-shadow:0 3px 8px #000b,inset 0 0 0 2px #100f17aa;border-radius:50%;background-image:url(captains.jpg);background-size:300% 200%;background-repeat:no-repeat}
+.commander-0{background-position:0 0}
+.commander-1{background-position:50% 0}
+.commander-2{background-position:100% 0}
+.commander-3{background-position:0 100%}
+.commander-4{background-position:50% 100%}
+.commander-5{background-position:100% 100%}
+.council,#hud #banner:has(.portrait-medal){display:flex;align-items:center;justify-content:center;gap:12px}
+#hud #banner:has(.portrait-medal){padding:6px 26px 6px 15px;text-align:left;text-wrap:pretty;max-width:min(91%,560px);background:linear-gradient(95deg,#071222f2,#111d30ee 92%,transparent);border-radius:50px 0 0 50px}
+#hud #banner b{display:block;color:#ffdc94;font:800 16px Cinzel,Georgia,serif;margin-bottom:3px}
+#atlas .rival{display:flex;gap:9px;align-items:center;position:absolute;top:10px;left:12px;--medal:clamp(54px,9vh,88px);color:#ffe7b3;font:700 15px Georgia,serif;text-shadow:0 1px 3px black}
+#atlas .rival span+span{background:#121628d9;padding:5px 7px;border-bottom:1px solid #e2bd73}
+@media(max-height:700px),(max-aspect-ratio:6/5){#atlas .rival{display:none}}
+@media(max-height:460px){
+ #hud #banner:has(.portrait-medal){--medal:43px;max-width:min(86%,550px);padding:3px 20px 3px 5px;gap:8px}
+ #hud #banner b{font-size:13px;margin:0}
+ .council{--medal:45px}
+}
+@media(max-height:295px){
+ #hud #banner:has(.portrait-medal){--medal:34px;padding-block:1px}
+ #hud #banner b{display:inline;font:700 12px Georgia,serif}
+ #hud #banner b::after{content:" · "}
+ .council{--medal:39px}
+}

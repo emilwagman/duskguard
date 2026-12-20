@@ -1,4 +1,4 @@
-import {oaths,feat} from './orders.js'
+import {oaths,feat,captains} from './orders.js'
 // The same journey runs west to east on wide displays and south to north on phones.
 const provinces = ['The West March','Northern Passes','Southern Coast','The Borderlands','The Capital']
 // Benefits start at the named stage. Forge points and Night Watch are
@@ -230,7 +230,8 @@ export function atlas({stages,cleared,current,onPlay,onForge,onBack,onTitle,best
   const region=make('div','province'),name=make('div','mission'),objective=make('div','objective'),play=make('button','launch')
   const panorama=make('div','panorama'),vista=make('img','vista'),record=make('div','record')
   vista.alt=''
-  panorama.append(vista,region,name,record)
+  const foe=make('div','rival')
+  panorama.append(vista,foe,region,name,record)
   const oath=make('button','oath'),challenge=make('div','feat')
   let sworn=false
   oath.onclick=()=>{sworn=!sworn;refresh()}
@@ -258,6 +259,7 @@ export function atlas({stages,cleared,current,onPlay,onForge,onBack,onTitle,best
     const url=globalThis.paintedRegions?.[province]||'region'+(province+1)+'.jpg'
     if(vista.dataset.region!==url){vista.dataset.region=url;vista.src=url}
     const seconds=Math.round(best[selected]?.time)
+    foe.innerHTML='<span class="portrait-medal commander-'+province+'"></span><span>'+captains[province][0]+'</span>'
     const benefit=reward(selected,cleared)
     record.dataset.benefit=benefit?'yes':'no'
     panel.dataset.replay=selected<=cleared?'yes':'no'

@@ -43,6 +43,15 @@ document.addEventListener('pointerdown',unlock,{once:true})
 document.addEventListener('keydown',unlock,{once:true})
 let icons=['M4 20 16 8M6 4Q17 2 21 17M10 5 19 14','M3 21 8 16M5 12 12 19M8 14 17 4 22 2 20 7 11 17Z','M3 4Q22 1 20 21ZM3 21 21 3M16 3H21V8','M12 2 21 6V12Q20 18 12 22Q4 18 3 12V6ZM12 6V18M8 11H16','M3 3H18V11H3ZM7 11V22H12V11M18 5H21V9H18']
 function icon(i){return '<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'}
+const portrait=i=>'<span class="portrait-medal commander-'+i+'" aria-hidden="true"></span>'
+function briefing(){
+ const intro=$('#banner')
+ const ally=b.oath||b.daily||b.watch||b.stage===1
+ const who=ally?'Captain Rowan':captains[b.level-1][0]
+ const orders=b.oath?oaths[b.level-1][1]:b.brief
+ intro.innerHTML=portrait(ally?5:b.level-1)+'<span><b>'+(ally?'Orders from ':'Facing ')+who+'</b>'+orders+'</span>'
+ timer=Infinity
+}
 function banner(msg,seconds=3){
  $('#banner').textContent=msg;timer=seconds
 }
@@ -96,7 +105,7 @@ function pause(){
  const home=b.watch||b.daily
  const detail=home?'':'<p class="feat">★ '+feat(b.stage)[0]+'</p>'
  const captain=b.stage>=2&&!home?'<p class="orders"><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':''
- const head='<small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1>'
+ const head='<div class="council">'+portrait(home?5:b.level-1)+'<div><small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1></div></div>'
  const text='<p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+detail+captain
  const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
  buttons('<div class="pause-grid"><div>'+head+text+'</div><div>'+controls+'</div></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),home:title,leave:campaign,resume,guide:()=>guide(pause),audio:()=>toggle(pause)})
@@ -164,7 +173,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
  $('#spell').hidden=n<6||b.banned(2)
- banner(b.oath?oaths[b.level-1][1]:b.brief,Infinity);sound('start');hud();next=0
+ briefing();sound('start');hud();next=0
  if(restore){playing=true;banner('Battle restored',2);render(b,sceneTime,.1);pause()}
 }
 function begin(){
@@ -219,9 +228,10 @@ function results(){
  }
  let win=b.result===1,final=win&&b.stage===15
  let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
- let tips=b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
+ let tips=b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
  const dispatch={3:'The windmills turn again. On the ridge, a Spearman raises the first blue banner. Night Watch is now open on the title screen.',6:'The last sleigh crosses the pass. From the far shore, a horn answers.',9:'The harbor lights come on just before the tide. Your convoy sails for the forges.',12:'The furnaces go quiet. Above the soot, a silver road climbs toward the Crown.'}
  let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' One upgrade point earned.':'Your keep survived.'):tips
+ if(win&&msg==='Your keep survived.'&&b.captured)msg='You cut off the patrol at the flag.'
  if(win&&!b.oath)msg+=(msg==='Your keep survived.'?' ':'<br>')+(b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health · '+(feat(b.stage)[1](b)?'★':'☆')+' '+feat(b.stage)[0]
  if(b.oath)msg=win?'Oath kept · '+oaths[b.level-1][0]+' · Seal earned':oaths[b.level-1][1]
  if(b.oath&&b.level===5&&b.losses>18)heading='Oath broken'
