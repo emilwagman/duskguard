@@ -194,11 +194,11 @@ const seal=`<svg viewBox="0 0 30 36" aria-hidden="true">
   <circle cx="15" cy="14" r="10.5" stroke="#ffca72" stroke-width="1.5" fill="#841e24"/>
   <path fill="#ffe4a0" d="M7.5 10L12 13L15 7L18 13L22.5 10L21 18H9ZM9 19H21V21H9Z"/>
 </svg>`
-export function atlas({stages,cleared,current,onPlay,onForge,onBack,onTitle,best={},available=0}){
+export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onBack,onTitle,best={},available=0}){
   let selected=Math.min(stages.length,Math.max(1,current||1))
   const root=make('div','atlas-shell')
   root.append(make('style','',style))
-  const banner=make('div','atlas-top','<div class="crest">'+crest+'</div><div class="dispatch"><div class="wordmark">DUSKGUARD</div><div class="counter">Campaign · '+cleared+' / '+stages.length+' cleared</div></div>')
+  const banner=make('div','atlas-top','<div class="crest">'+shield+'</div><div class="dispatch"><div class="wordmark">DUSKGUARD</div><div class="counter">Campaign · '+cleared+' / '+stages.length+' cleared</div></div>')
   const score=stages.slice(0,cleared).reduce((total,_,i)=>total+Math.min(3,Math.max(1,Number(best[i+1]?.stars)||1)),0)
   const seals=stages.slice(0,cleared).filter((_,i)=>best[i+1]?.oath).length
   const ledger=make('div','ledger',`<span><b>★</b>${score} / ${stages.length*3}</span><span>${seal}${seals} / ${stages.length}</span>`)

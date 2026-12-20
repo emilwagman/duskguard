@@ -1,3 +1,4 @@
+import {liveries,embroider} from './heraldry.js'
 const sides=[-1,1]
 const black=0x171617, iron=0x353942, steel=0x76808a, edge=0xb6bdbe, silver=0xd6d9d4
 const hide=0x4c3021,oak=0x835131,bronze=0x91602f,brass=0xc58b3e,gilt=0xf5c86c
@@ -91,6 +92,7 @@ function bar(draw,x,y,z,ratio,tint,w,h){
 const stones=[0x817767,0x948b78,0xb0a38c,0x9c9484,0x746e64,0x8e816b]
 function gatehouse({b,draw,t},u){
   const {x,side:s}=u,{coat,ink,silk,meter}=team(s),hp=clamp(u.hp/u.max)
+  const arms=s===1&&b.arms?liveries[b.arms]:null
   const z=-2.65
   if(hp>0)fractures.delete(u)
   else if(!fractures.has(u))fractures.set(u,t)
@@ -117,10 +119,10 @@ function gatehouse({b,draw,t},u){
       const wave=Math.sin(t*3-i*.85+a)
       const xx=a+dir*(.077+i*.146)
       const yy=y+.87+i*.012*wave-i*.014,zz=-.14+.09*wave
-      const c=i%4===0?coat:silk
+      const c=i%4===0?(arms?.coat??coat):(arms?.silk??silk)
       if(i<5){
         piece(0,c,xx,yy,zz,.175,.589,.109)
-        piece(0,gilt,xx,yy+.044,zz+.066,.173,i===1?.58:.087,.037)
+        piece(0,arms?.metal??gilt,xx,yy+.044,zz+.066,.173,i===1?.58:.087,.037)
       }else for(const j of sides)piece(0,c,xx,yy+j*(.139+.043*(i-5)),zz,.176,.28-.069*(i-5),.11,-j*.105)
     }
   }
@@ -191,9 +193,12 @@ function gatehouse({b,draw,t},u){
         // Gilt cross sewn on a narrow surcoat suspended between the arrow slits.
         piece(0,hide,tx,3.22,.932,.98,.085,.092)
         piece(0,ink,tx,2.42,.911,.82,1.47,.103)
-        piece(0,coat,tx,2.44,.984,.725,1.434,.057)
+        piece(0,arms?.coat??coat,tx,2.44,.984,.725,1.434,.057)
+        if(arms)embroider(piece,arms,tx,2.48,1.035,.49)
+        else{
         piece(0,gilt,tx,2.562,1.023,.124,1.17,.029)
         piece(0,gilt,tx,2.764,1.023,.61,.119,.03)
+        }
         for(const m of sides)piece(0,brass,tx+m*.336,2.445,1.029,.041,1.432,.031)
       }
     }
@@ -219,7 +224,8 @@ function gatehouse({b,draw,t},u){
 
 function fighter({draw,b,t,selected},u,p){
   const {x,z,phase}=p,k=u.type,s=p.facing
-  const {coat,ink,silk}=team(u.side)
+  const arms=u.side===1&&b.arms?liveries[b.arms]:null
+  const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
   const miner=k===0,blade=k===1,ranger=k===2,guard=k===3,heavy=k===4,armored=!miner&&!ranger
   const f=(u.boss?1.23:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
   const elapsed=b.time-(u.hit??-10),wounded=b.time-(u.flash??-10)
@@ -502,11 +508,14 @@ function fighter({draw,b,t,selected},u,p){
       part(0,brass,sx,yy,sz,w,.214*scale,.151)
       part(0,cloth,sx,yy,sz+.077,w-.077*scale,(i===0||i===4?.155:.212)*scale,.04)
     }
+    if(arms)embroider(part,arms,sx,sy+.06,sz+.115,.43*scale)
+    else{
     part(0,gilt,sx,sy,sz+.105,.107*scale,.927*scale,.022)
     part(0,gilt,sx,sy+.162*scale,sz+.117,.579*scale,.113*scale,.024)
     for(const a of sides)part(1,brass,sx+.256*a*scale,sy+.363*scale,sz+.111,.048)
     part(1,bronze,sx,sy+.162,sz+.144,.165,.164,.083)
     part(1,gilt,sx,sy+.162,sz+.176,.094,.093,.052)
+    }
   }
   // The orthographic camera rises one unit per four units of depth.
   // Reserve helmet space even for healthy units that have no visible bar.

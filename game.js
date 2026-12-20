@@ -1,3 +1,4 @@
+import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
 import {hint as terrainHint} from './terrainRules.js'
 import {recorder} from './review.js'
@@ -18,6 +19,7 @@ try{
  const stored=JSON.parse(localStorage.getItem('duskguard-v2'))
  if(stored&&Number.isInteger(stored.cleared)&&stored.cleared>=0&&stored.cleared<=15&&Array.isArray(stored.perks)&&stored.perks.length===3&&stored.perks.every(v=>Number.isInteger(v)&&v>=0&&v<=3)&&[0,1,2].includes(stored.difficulty)&&stored.best)Object.assign(save,stored)
 }catch{}
+const armsIndex=()=>Number.isInteger(save.arms)&&collection(save.best)[save.arms]?.available?save.arms:0
 const persist=()=>{try{localStorage.setItem('duskguard-v2',JSON.stringify(save))}catch{}}
 const splash=$("#splash")
 let b,playing=false,rate=1,previous=performance.now(),next=0,timer=0,sceneTime=0,ending=0,visible=false
@@ -75,7 +77,7 @@ function buttons(html,actions){
 function campaign(){
  music(0);panel.close();splash.close();document.body.classList.remove("fighting")
  let resume=visible&&b&&!b.result
- let root=atlas({onTitle:title,best:save.best,available:points(),stages,cleared:save.cleared,current,onPlay:(n,oath)=>{map.close();start(n,null,false,oath)},onForge:()=>forge(),onBack:resume?()=>{map.close();document.body.classList.add("fighting");if(playing)music(b.level)}:null})
+ let root=atlas({shield:emblem(armsIndex()),onTitle:title,best:save.best,available:points(),stages,cleared:save.cleared,current,onPlay:(n,oath)=>{map.close();start(n,null,false,oath)},onForge:()=>forge(),onBack:resume?()=>{map.close();document.body.classList.add("fighting");if(playing)music(b.level)}:null})
  map.replaceChildren(root)
  if(!map.open)map.showModal()
 }
@@ -84,8 +86,8 @@ panel.oncancel=e=>{e.preventDefault();if(map.open||splash.open)panel.close();els
 function forge(){
  const labels=['Deep veins','Tempered armor','Keen edges']
  const desc=['+1.5 gold per delivery','+4% troop health','+4% attack damage']
- let html='<section class="forge-layout"><div><small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><p>Earn a point every three stages. Reassign between battles.</p><b>◆ '+points()+' available</b></div><div class="perks">'
- let acts={}
+ let html='<section class="forge-layout"><div><small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><button id="colors" class="arms-link">'+emblem(armsIndex())+' Banners</button><p>Earn a point every three stages. Reassign between battles.</p><b>◆ '+points()+' available</b></div><div class="perks">'
+ let acts={colors:wardrobe}
  labels.forEach((v,i)=>{
  html+='<button class="wide" id="perk'+i+'" '+(points()<=0||save.perks[i]>=3?'disabled':'')+'>'+icon([0,3,1][i])+'<span><strong>'+v+'</strong>'+desc[i]+'</span><b>'+save.perks[i]+' / 3</b></button>'
  acts['perk'+i]=()=>{if(points()>0){save.perks[i]++;sound('upgrade');persist();forge()}}
@@ -93,6 +95,14 @@ function forge(){
  html+='</div><div class="forge-actions"><div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button>'+(save.cleared?'<button id="letters">Letters</button>':'')+'<button class="primary" id="done">Done</button></div>'
  if(!window.paintedRegions)html+='<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
  buttons(html+'</div></section>',{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>toggle(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge),letters:()=>letters(save.cleared,forge)})
+}
+function wardrobe(){
+ const current=armsIndex(),actions={done:forge}
+ const cards=collection(save.best).map(({name,detail,available},i)=>{
+  actions['arms'+i]=()=>{if(!available)return;save.arms=i;persist();sound('upgrade');wardrobe()}
+  return '<button id="arms'+i+'" aria-pressed="'+(i===current)+'" '+(available?'':'disabled')+'>'+emblem(i)+'<strong>'+name+'</strong><span>'+(i===current?'Equipped':detail)+'</span></button>'
+ })
+ buttons('<section class="armory"><h1>Banners</h1><p>Earn all nine stars in a province to wear its colors. Banners change uniforms, shields and flags.</p><div>'+cards.join('')+'</div><button id="done" class="primary">Done</button></section>',actions)
 }
 function letters(stage,back){
  const letter=fieldLetter(stage)
@@ -174,6 +184,7 @@ function drawReview(dt){
   else r.tail+=dt
  }else r.tail=0
  const state=r.seek(tick)
+ state.arms=b.arms
  if(r.lastTick<0)prepare(state.level)
  r.lastTick=tick;slider.value=tick
  const troops=state.units.filter(u=>u.type&&u.side===1)
@@ -197,6 +208,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  if(challenge){challenge.setup(b);b.daily=challenge.id}
  if(restore)b.restore(restore)
  else slots.clear(b)
+ b.arms=armsIndex()
  recording=recorder(b)
  prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
@@ -233,8 +245,10 @@ function finish(){
  b.stars=stars;b.fresh=win&&b.stage>save.cleared
  if(win){
  save.cleared=Math.max(save.cleared,b.stage)
+ const earned=collection(save.best)
  let prev=save.best[b.stage]
  save.best[b.stage]={oath:!!(prev?.oath||b.oath),stars:Math.max(prev?.stars||0,stars),time:Math.min(prev?.time||Infinity,b.time)}
+ b.awards=collection(save.best).filter((v,i)=>v.available&&!earned[i].available).map(v=>v.name)
  current=Math.min(15,save.cleared+1);persist()
  }
 }
@@ -264,6 +278,7 @@ function results(){
  if(win&&!b.oath)msg+=(msg==='Your keep survived.'?' ':'<br>')+(b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health · '+(feat(b.stage)[1](b)?'★':'☆')+' '+feat(b.stage)[0]
  if(b.oath)msg=win?'Oath kept · '+oaths[b.level-1][0]+' · Seal earned':oaths[b.level-1][1]
  if(b.oath&&b.level===5&&b.losses>18)heading='Oath broken'
+ if(b.awards?.length)msg+='<br><strong>Forge · New banners · '+b.awards.join(' & ')+'</strong>'
  const note=win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
  buttons('<small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+note+'<h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'<div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>start(b.stage+1),epilogue:chronicle,letter:()=>letters(b.stage,results)})
 }

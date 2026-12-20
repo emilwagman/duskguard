@@ -294,3 +294,46 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #review button{padding:5px;min-width:36px;font:700 13px Georgia,serif}
  #review input{margin:0}
 }
+#panel .forge-layout .arms-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:3px 12px;color:#ffdd9a}
+#panel .arms-link svg{width:20px;height:24px}
+#panel:has(.armory){width:min(96vw,710px);padding:16px}
+#panel .armory>div{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px auto}
+#panel .armory>div button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:700 16px Georgia,serif;padding:10px 3px;color:#ffdfa3;min-width:0}
+#panel .armory>div button[aria-pressed=true]{background:linear-gradient(#1b4463,#0e2946);border-color:#ffdb83;box-shadow:inset 0 0 0 2px #cfa15c}
+#panel .armory svg{height:55px;width:47px;filter:drop-shadow(0 3px 3px #0007)}
+#panel .armory span{color:#e8e8ec;font:600 11px/1.2 system-ui}
+#panel .armory button:disabled{opacity:.72}
+#panel .armory button:disabled svg{filter:grayscale(.93) brightness(.65)}
+@media(max-width:550px){
+ #panel .armory>div{grid-template-columns:repeat(2,1fr)}
+ #panel .armory svg{height:40px}
+ #panel .armory>div button{padding:5px;gap:2px;font-size:15px}
+}
+@media(max-height:460px) and (orientation:landscape){
+ #panel:has(.armory){padding:6px 12px}
+ #panel .armory h1{font-size:21px;margin:0}
+ #panel .armory h1:after{display:none}
+ #panel .armory p{margin:3px auto;font-size:12px}
+ #panel .armory>div{grid-template-columns:repeat(4,1fr);gap:5px;margin:5px 0}
+ #panel .armory>div button{gap:2px;font-size:14px;padding:4px 2px}
+ #panel .armory svg{height:clamp(25px,11vh,48px)}
+ #panel .armory #done{padding:5px 20px;min-height:34px}
+ #panel .forge-layout h1{display:inline-block;margin-right:8px;vertical-align:middle}
+}
+@media(max-height:310px) and (orientation:landscape){
+ #panel .armory p{display:none}
+ #panel .armory>div button{font-size:13px;gap:1px}
+ #panel .armory span{font-size:10px}
+ #panel .armory svg{height:23px}
+ #panel .armory #done{font-size:14px;min-height:32px}
+}
+@media(max-width:550px) and (orientation:portrait){
+ #panel:has(.armory){padding:10px}
+ #panel .armory h1{font-size:23px;margin:2px}
+ #panel .armory h1:after{display:none}
+ #panel .armory p{font-size:13px;line-height:1.28;margin:5px}
+ #panel .armory>div{gap:5px;margin:8px 0}
+ #panel .armory svg{height:clamp(23px,5.4vh,42px)}
+ #panel .armory span{font-size:10px}
+ #panel .armory #done{min-height:38px;padding:4px 20px}
+}
