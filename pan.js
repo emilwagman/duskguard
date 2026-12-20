@@ -67,3 +67,24 @@ export function returnDirection(b,{focus,width,follow}){
  const offset=followPoint(b,width)-focus
  return Math.abs(offset)>width*.43?Math.sign(offset):0
 }
+
+// While following one soldier, offer a look at combat beyond the screen.
+// Scouting keeps the existing return arrow bound to that soldier.
+export function distantFight(b,{focus,width,follow}){
+ if(!follow||!b.selected||b.result||width>=52||Math.abs(b.selected.x-focus)>width*.43)return null
+ let nearest=null,distance=Infinity
+ for(const u of b.units){
+  if(u===b.selected||u.side!==1||!u.type||u.hp<=0)continue
+  const gap=Math.abs(u.x-focus)
+  if(gap<=width*.55||gap>=distance)continue
+  for(const v of b.units){
+   if(v.side!==-1||v.hp<=0||Math.abs(v.x-u.x)>Math.max(v.range,u.range))continue
+   const middle=(u.x+v.x)/2
+   if(Math.abs(middle-focus)<=width*.5)continue
+   nearest=middle
+   distance=gap
+   break
+  }
+ }
+ return nearest
+}

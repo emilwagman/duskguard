@@ -9,7 +9,7 @@ import {hint as terrainHint} from './terrainRules.js'
 import {recorder} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
-import {panCamera,returnDirection} from './pan.js'
+import {panCamera,returnDirection,distantFight} from './pan.js'
 import {installTouchGuard} from './touch.js'
 import {oaths,captains,feat} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
@@ -601,13 +601,21 @@ function caption(node,value){
  if(node.textContent!==String(value))node.textContent=value
 }
 const returnLine=$('#return-line')
-returnLine.onclick=()=>{track();returnLine.hidden=true}
+let fightX=null
+returnLine.onclick=()=>{
+ if(fightX==null)track()
+ else{pan.cancel();scout(fightX)}
+ returnLine.hidden=true
+}
 function hud(){
- const direction=returnDirection(b,position())
+ const view=position()
+ fightX=distantFight(b,view)
+ const direction=fightX==null?returnDirection(b,view):Math.sign(fightX-view.focus)
  returnLine.hidden=!direction
  if(direction){
   returnLine.classList.toggle('east',direction>0)
-  caption(returnLine,'➜')
+  returnLine.setAttribute('aria-label',fightX!=null?'View distant fight':b.selected?'Return to selected soldier':'Follow the action')
+  caption(returnLine,fightX!=null?'⚔︎›':'➜')
  }
  const upcoming=b.queue[0]
  training.setAttribute('aria-label',Math.floor(b.gold)+' gold, '+b.count()+' of '+b.cap+' troops. Manage training')
