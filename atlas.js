@@ -258,7 +258,7 @@ export function atlas({stages,cleared,current,onPlay,onForge,onBack,onTitle,best
     region.textContent='Stage '+String(selected).padStart(2,'0')+'  ·  '+provinces[province]
     const url=globalThis.paintedRegions?.[province]||'region'+(province+1)+'.jpg'
     if(vista.dataset.region!==url){vista.dataset.region=url;vista.src=url}
-    const seconds=Math.round(best[selected]?.time)
+    const seconds=Math.floor(best[selected]?.time)
     foe.innerHTML='<span class="portrait-medal commander-'+province+'"></span><span>'+captains[province][0]+'</span>'
     const benefit=reward(selected,cleared)
     record.dataset.benefit=benefit?'yes':'no'
