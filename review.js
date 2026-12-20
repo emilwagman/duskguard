@@ -38,6 +38,7 @@ export function recorder(source){
    if(kind==='parry')note(source.events.some(e=>e[0]==='repel')?'Aldren staggered':'Parry',x)
    if(kind==='hammer')note(value?'Hammer blocked':'Hammer strike',x)
    if(kind==='rally')note(source.stage===15?'The Marshal arrives':'Gate reinforcements',x)
+   if(kind==='denied')note('Ford held',x)
    if(kind==='countershot')note('Your gate struck',x)
    if(kind==='stone')note(value?'Gate struck':'Road struck',x)
    if(kind==='cutoff')note('Patrol cut off',x)

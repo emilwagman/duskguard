@@ -11,7 +11,7 @@ import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
 import {panCamera,returnDirection,distantFight} from './pan.js'
 import {installTouchGuard} from './touch.js'
-import {oaths,captains,feat} from './orders.js'
+import {oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,recruitAfter} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
@@ -206,7 +206,7 @@ function guide(back,section=0){
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, half gate health ends the extra fire.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
-   ['Artillery duel','From stage 4, untimed Standard and Veteran assaults enter a duel at 3:00. Keep two across or lose 25% gate health. No duels in oaths or raids.']
+   ['Artillery duel','From stage 4, untimed Standard and Veteran assaults enter a duel at 3:00. Keep two across or lose 25% gate health. Kingsford comes under fire at 1:00. No duels in oaths or raids.']
   ]
  ]
  let html='<section class="fieldbook"><div class="book-head"><small>Field guide</small><button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
@@ -648,9 +648,10 @@ function hud(){
  caption($('#strike'),wait>0?Math.ceil(wait)+'s':skills[u.type])
  }
  const contest=b.crossing&&!b.sent&&b.time>=b.muster-18
- const firing=b.engine&&b.time>=120&&b.time<b.nextStone
- const aim=b.locked===b.nextStone?b.aimed:b.units.filter(u=>u.type&&u.side>0&&u.x>=0).length>=2
- caption($('#callout'),contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?'Trebuchet · '+(aim?'Gate':'Road')+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
+ const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
+ const firing=b.engine&&(early||b.time>=120)&&b.time<b.nextStone
+ const aim=holdsFord(b)
+ caption($('#callout'),contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
  updateStrip(b,position())
 }
 function frame(now){
@@ -707,6 +708,8 @@ function frame(now){
  if(name==='wagon'){banner('Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
  if(name==='crossing'){banner('Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
  if(name==='cutoff'){banner('Road secured · Patrol cut off',3);sound('upgrade');continue}
+ if(name==='ford'){sound('watch');banner('Enemy trebuchet · Send two past the flag in 19s',4);continue}
+ if(name==='denied'){sound('upgrade');banner('Ford held · Enemy shot stopped',1.8);continue}
  if(name==='engine'){sound('rally');banner('Trebuchet ready · Send two soldiers past the centre to target the gate',5);continue}
  if(name==='launch'){sound('bow',-1);continue}
  if(name==='stone'){burst('heavy',x,z);sound('heavy',.7);banner(value?'Direct hit · Gate struck':'Stone landed on the road',1.8);continue}
@@ -733,9 +736,9 @@ function frame(now){
  if(!b.result&&b.wave<=4.5&&b.flankSize()){
   banner('Sword rush · Train bows · '+Math.ceil(b.wave)+'s',.2)
  }
- if(!b.result&&b.duel&&!b.daily&&b.bases[1].hp>0&&b.nextStone>=180&&b.nextStone-b.time<=6){
-  const ahead=b.locked===b.nextStone?b.aimed:b.units.filter(u=>u.type&&u.side===1&&u.x>=0).length>=2
-  banner((ahead?'Their gate targeted':'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
+ if(!b.result&&b.duel&&!b.daily&&b.bases[1].hp>0&&(b.nextStone>=180||fordSiege(b))&&b.nextStone-b.time<=6){
+  const ahead=holdsFord(b)
+  banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
  if(b.warning>0&&!b.result)banner((b.order===1?'Shields up':b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  const marshal=b.stage===15&&b.units.find(u=>u.overhead)

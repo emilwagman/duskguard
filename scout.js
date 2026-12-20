@@ -1,3 +1,4 @@
+import {fordSiege} from './orders.js'
 // Allocate each marker once. The viewport and touch mapping both cover
 // the full 52 world units, including the space behind the two gates.
 export function scoutStrip(container){
@@ -25,7 +26,7 @@ export function scoutStrip(container){
   place(node,u.x)
  }
  return (b,{width,focus})=>{
-  flag.hidden=!(b.crossing&&!b.sent)
+  flag.hidden=!(fordSiege(b)||b.crossing&&!b.sent)
   danger.hidden=!(b.warning>0)
   if(!danger.hidden)place(danger,b.targetX-5)
   count=0

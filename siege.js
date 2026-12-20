@@ -1,3 +1,4 @@
+import {fordSiege} from './orders.js'
 // The counterweight and sling are driven by simulation time. A checkpoint
 // restored mid-flight therefore draws the same shot, even at double speed.
 const {sin,cos,hypot,atan2,PI}=Math
@@ -12,25 +13,26 @@ const fromY=axleY+long*sin(release)+sling*sin(loose)
 
 export function siege(ctx){
  const {draw,b,focus,width,still,light}=ctx
- if(b.time<120||b.watch||b.stage<2||b.stage===5||b.stage===12)return
- const elapsed=b.time-120,cycle=elapsed%20,until=20-cycle
+ const ford=fordSiege(b)&&b.time>=40&&b.nextStone-b.time<=20.01
+ if((b.time<120&&!ford)||b.watch||b.stage<2||b.stage===5||b.stage===12)return
+ const elapsed=b.time-120,cycle=b.time%20,until=20-cycle
  const hitX=b.aimed?21:(b.siegeX??21)
  const hitY=b.aimed?2.67:.45,hitZ=b.aimed?-1.46:.32
  const onscreen=(x,pad)=>Math.abs(x-focus)<width*.5+pad
- if(onscreen(axleX,4))engine(ctx,elapsed,cycle)
+ if(elapsed>=0&&onscreen(axleX,4))engine(ctx,elapsed,cycle)
  // The red crew needs a full cycle to assemble and load. A successful
  // blue push denies them a firing solution, even if the troops fall later.
- if(b.duel&&!b.daily&&b.time>=160&&b.bases[1].hp>0){
+ if(b.duel&&!b.daily&&(ford||b.time>=160)&&b.bases[1].hp>0){
   if(onscreen(-axleX,4)){
    const red=(i,color,x,y,z,w,h,d,r=0,a=0)=>draw(i,color===0x254588?0x932c23:color,-x,y,z,w,h,d,-r,-a)
-   engine({...ctx,draw:red},elapsed-40,b.aimed&&until<=flight?18.96:cycle)
+   engine({...ctx,draw:red},b.time-(ford?40:160),b.aimed&&until<=flight?18.96:cycle)
   }
   if(!b.aimed&&until<=flight){
    const u=1-until/flight,x=-fromX+(-21+fromX)*u
    if(onscreen(x,1))ball(draw,x,fromY+(2.67-fromY)*u+7.5*u*(1-u),axleZ+(-1.46-axleZ)*u,3+u*18)
   }
  }
- if(until<=flight){
+ if(elapsed>=0&&until<=flight){
   const u=1-until/flight
   const x=fromX+(hitX-fromX)*u
   if(onscreen(x,1)){
