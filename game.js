@@ -9,7 +9,7 @@ import {hint as terrainHint} from './terrainRules.js'
 import {recorder} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
-import {panCamera} from './pan.js'
+import {panCamera,returnDirection} from './pan.js'
 import {installTouchGuard} from './touch.js'
 import {oaths,captains,feat} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
@@ -197,7 +197,7 @@ function guide(back,section=0){
  const pages=[
   [
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Your 20 slots include queued troops.'],
-   ['Command the line','Hold at the front. Fall back to the gate. Flick to scout, tap to brake. Orders recenter the view.'],
+   ['Command the line','Hold at the front. Fall back to the gate. Flick to scout, tap to brake. Tap the edge arrow to follow again.'],
    ['Time a parry','Switch to Hold just before impact. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
   ],[],
@@ -503,7 +503,15 @@ const updateStrip=scoutStrip($('#map'))
 function caption(node,value){
  if(node.textContent!==String(value))node.textContent=value
 }
+const returnLine=$('#return-line')
+returnLine.onclick=()=>{track();returnLine.hidden=true}
 function hud(){
+ const direction=returnDirection(b,position())
+ returnLine.hidden=!direction
+ if(direction){
+  returnLine.classList.toggle('east',direction>0)
+  caption(returnLine,'➜')
+ }
  caption($('#gold'),'◆ '+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  caption($('#level'),b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
  recruits.forEach((v,i)=>{

@@ -259,3 +259,5 @@
 #hud #manual #strike{touch-action:none;min-width:5.25em;user-select:none;-webkit-touch-callout:none}
 #hud #manual #strike[data-aim=locked]{color:#ffebaf;background:linear-gradient(#2c5844,#152f27)}
 #hud #manual #strike[data-aim=free]{color:#ffe7c7;background:linear-gradient(#84402c,#491710)}
+#hud #return-line{position:absolute;top:calc(var(--top) + 10px);left:0;width:46px;height:44px;font:24px/1 system-ui;color:var(--gold);transform:rotate(180deg);transition:none}
+#hud #return-line.east{left:auto;right:0;transform:none}

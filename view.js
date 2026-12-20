@@ -1,3 +1,4 @@
+import {followPoint} from './pan.js'
 import {convoy} from './convoy.js'
 import {weather} from './weather.js'
 import {blades} from './trails.js'
@@ -115,7 +116,7 @@ export function prepare(level){
 }
 export function track(){follow=true}
 export function scout(x){follow=false;focus=x}
-export function position(){return {focus,width}}
+export function position(){return {focus,width,follow}}
 export function pick(e,b,padding=0){
  const innerWidth=canvas.clientWidth,innerHeight=canvas.clientHeight
  let best=Infinity,unit
@@ -411,9 +412,7 @@ function siege(b,t){
 export function render(b,t,dt){
  frameId++
  if(follow){
-  let front=-21
-  for(const u of b.units)if(u.side===1&&u.type)front=Math.max(front,u.x)
-  const goal=win?win*18:b.selected?b.selected.x+1:b.order===1&&b.line!=null?b.line+2:b.order===2&&front>-20?front+2:width<17?-17:-15
+  const goal=win?win*18:followPoint(b,width)
   focus+=(goal-focus)*(1-Math.exp(-dt*4.5))
  }
  const limit=Math.max(0,26-width/2)

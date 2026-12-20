@@ -49,3 +49,21 @@ export function panCamera(read,write,reduced=false){
  }
  return {down,move,up,frame,cancel,tune:value=>{sensitivity=Math.min(1.6,Math.max(.5,value))},lose:()=>{drag=null}}
 }
+
+// Keep the return cue and the tracking camera pointed at the same group.
+export function followPoint(b,width){
+ if(b.selected)return b.selected.x+1
+ if(b.order===1&&b.line!=null)return b.line+2
+ if(b.order===2){
+  let front=-21
+  for(const u of b.units)if(u.side===1&&u.type>0&&u.hp>0)front=Math.max(front,u.x)
+  if(front>-20)return front+2
+ }
+ return width<17?-17:-15
+}
+
+export function returnDirection(b,{focus,width,follow}){
+ if(follow||b.result||width>=52)return 0
+ const offset=followPoint(b,width)-focus
+ return Math.abs(offset)>width*.43?Math.sign(offset):0
+}
