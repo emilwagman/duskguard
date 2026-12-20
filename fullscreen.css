@@ -223,3 +223,12 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel:has(.stats) h1{font-size:21px}
  #panel:has(.stats) button{min-height:40px}
 }
+#panel #review-key{font:700 13px/1.1 Georgia,serif;color:#ffdd91;padding:4px 8px;min-height:40px;margin-left:4px}
+#review[hidden]{display:none}
+#review{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));touch-action:none}
+#review div{display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 12px;color:#ffe1a3;background:linear-gradient(#1a2c46f5,#061022f5);border:1px solid #cfa568;box-shadow:0 2px 6px #0007;font:700 14px/1.3 system-ui}
+#review div:last-child{width:min(97%,820px);gap:7px;padding:4px}
+#log-line{color:#eef2fa}
+#review input{flex:1;min-width:40px;accent-color:#ffd783;height:38px;touch-action:none}
+#review button{padding:6px 9px;min-width:44px;color:#ffedc9;background:#203653;border:1px solid #ccac72}
+@media(max-width:570px){#review div:first-child{display:grid;gap:2px;text-align:center}#panel .stats span{font-size:11px}#panel .stats b{font-size:17px}}

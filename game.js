@@ -1,3 +1,4 @@
+import {recorder} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
 import {panCamera} from './pan.js'
@@ -45,7 +46,14 @@ function icon(i){return '<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>
 function banner(msg,seconds=3){
  $('#banner').textContent=msg;timer=seconds
 }
+let recording,review
+const deck=$('#review'),slider=$('#seek')
 function buttons(html,actions){
+ if(html.includes('class="stats"')&&!html.includes('First light')&&recording){
+  html=html.replace('class="stats">','class="stats"><button id="review-key">Review<br>▶</button>')
+  actions['review-key']=()=>openReview(results)
+ }
+
  panel.innerHTML=html
  for(let [id,fn] of Object.entries(actions)){
  let el=panel.querySelector('#'+id);if(el)el.onclick=()=>{sound('select');fn()}
@@ -93,6 +101,54 @@ function pause(){
  const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Sound '+(save.muted?'off':'on')+'</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
  buttons('<div class="pause-grid"><div>'+head+text+'</div><div>'+controls+'</div></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),home:title,leave:campaign,resume,guide:()=>guide(pause),audio:()=>toggle(pause)})
 }
+function openReview(back){
+ const r=recording.reader()
+ review={...r,back,at:r.first,rate:1,auto:true,lastTick:-1}
+ slider.min=r.first;slider.max=r.last;slider.value=r.first
+ $('#play-log').textContent='Ⅱ'
+ $('#log-rate').textContent='1×'
+ $('#hud').hidden=true
+ panel.close();deck.hidden=false
+ prepare(b.level);pan.cancel()
+}
+function closeReview(){
+ const {back}=review
+ review=null;deck.hidden=true;$('#hud').hidden=false
+ prepare(b.level)
+ render(b,sceneTime,.1)
+ back()
+}
+$('#exit-log').onclick=closeReview
+slider.oninput=()=>{
+ review.at=+slider.value;review.auto=false;$('#play-log').textContent='▶'
+ review.lastTick=-1
+}
+$('#play-log').onclick=()=>{
+ if(review.at>=review.last){review.at=review.first;review.lastTick=-1}
+ review.auto=!review.auto
+ $('#play-log').textContent=review.auto?'Ⅱ':'▶'
+}
+$('#log-rate').onclick=()=>{
+ review.rate=review.rate===1?2:review.rate===2?.5:1
+ $('#log-rate').textContent=review.rate+'×'
+}
+function drawReview(dt){
+ const r=review
+ if(r.auto)r.at=Math.min(r.last,r.at+dt*r.rate*30)
+ if(r.at>=r.last&&r.auto){r.auto=false;$('#play-log').textContent='▶'}
+ const tick=Math.floor(r.at)
+ if(tick===r.lastTick)return
+ const state=r.seek(tick)
+ if(r.lastTick<0)prepare(state.level)
+ r.lastTick=tick;slider.value=tick
+ const troops=state.units.filter(u=>u.type&&u.side===1)
+ const front=Math.max(-17,...troops.map(u=>u.x))
+ const foe=Math.min(18,...state.units.filter(u=>u.side<0).map(u=>u.x))
+ scout(state.selected?.x??(front+Math.min(front+7,foe))*.5)
+ $('#log-info').textContent=clock(state.time)+' / '+clock(b.time)+'  ·  '+['Fall back','Hold','Attack'][state.order]+'  ·  ◆ '+Math.floor(state.gold)
+ $('#log-line').textContent=troops.length+' fighters  ·  '+state.losses+' lost  ·  '+state.kills+' defeated'
+ render(state,state.time,dt*r.rate)
+}
 function resume(){panel.close();if(playing)music(b.level)}
 function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||false,day=restore?.daily){
  lastWrite=0
@@ -104,6 +160,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  if(challenge){challenge.setup(b);b.daily=challenge.id}
  if(restore)b.restore(restore)
  else slots.clear(b)
+ recording=recorder(b)
  prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
  $('#spell').hidden=n<6||b.banned(2)
@@ -174,20 +231,21 @@ const skills=['','Cleave','Snipe','Bash','Crush']
 const instructions=['','Cut through three enemies','Pick off a bowman behind the line','Push troops back and interrupt attacks','Smash the gate and nearby defenders']
 const recruits=roster.map(([name,cost],i)=>{
  let el=document.createElement('button');el.innerHTML=icon(i)+name+'<b>◆ '+cost+'</b><sup></sup><em></em>'
- el.onclick=()=>{if(b.train(i)){begin();sound('select');hud()}}
+ el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');hud()}}
  $('#hud nav').append(el);return el})
 let orders=[...$('#orders').children].slice(0,3)
-orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);track();sound(['retreat','hold','attack'][i]);if(i===1)banner('Shields up · Holding the line',1.5);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
-$('#spell').onclick=()=>{if(b.cast()){sound('pulse');burst('pulse');hud()}}
+orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('order',i);track();sound(['retreat','hold','attack'][i]);if(i===1)banner('Shields up · Holding the line',1.5);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
+$('#spell').onclick=()=>{if(b.cast()){recording.command('cast');sound('pulse');burst('pulse');hud()}}
 $('#speed').onclick=e=>{rate=3-rate;e.target.textContent=rate+'×';sound('select')}
 $('#pause').onclick=()=>{if(!b.result)pause()}
 $('#strike').onclick=()=>{
  const index=b.events.length
  if(!b.strike()){banner('Move closer to a target',1.5);return}
+ recording.command('strike')
  for(const [name,x,z] of b.events.slice(index)){sound(name);burst(name,x,z)}
  hud()
 }
-$('#release').onclick=()=>{b.selected=null;track();hud()}
+$('#release').onclick=()=>{b.selected=null;recording.command('select',-1);track();hud()}
 canvas.addEventListener('webglcontextlost',e=>{
  e.preventDefault();saveBattle()
  if(visible&&playing&&!b.result&&!map.open&&!panel.open)pause()
@@ -195,7 +253,7 @@ canvas.addEventListener('webglcontextlost',e=>{
 })
 canvas.addEventListener('webglcontextrestored',()=>{$('#error').textContent=''})
 canvas.onpointerdown=e=>{
- if(!b||b.result)return
+ if(!b||b.result||review)return
  pan.down(e,canvas.clientWidth)
  if(e.isPrimary)canvas.setPointerCapture(e.pointerId)
 }
@@ -204,8 +262,8 @@ canvas.onpointercancel=pan.cancel
 canvas.onpointerup=e=>{
  if(!pan.up(e)||b.result)return
  let {unit,x}=pick(e,b)
- if(unit){b.selected=unit;unit.goal=null;begin();track();sound('select');banner(skills[unit.type]+' · '+instructions[unit.type],3)}
- else if(b.selected){b.selected.goal=x;track();sound('select')}
+ if(unit){recording.command('select',b.units.indexOf(unit));b.selected=unit;unit.goal=null;begin();track();sound('select');banner(skills[unit.type]+' · '+instructions[unit.type],3)}
+ else if(b.selected){recording.command('move',x);b.selected.goal=x;track();sound('select')}
  hud()
 }
 canvas.onlostpointercapture=pan.lose
@@ -263,13 +321,14 @@ function hud(){
 function frame(now){
  const dt=Math.min(.1,(now-previous)/1000);previous=now
  requestAnimationFrame(frame)
+ if(review){drawReview(dt);return}
  if(splash.open||map.open||panel.open||!visible)return
  if(playing&&!b.result){
  accumulator+=dt*rate
  while(accumulator>=1/30&&!b.result){
  accumulator-=1/30
  let time=b.time
- b.step(1/30)
+ b.step(1/30);recording.step()
  if(time<165&&b.time>=165)banner('Treasury · Gold income increased')
  for(let [name,x,z,value] of b.events){
  if(name==='gold'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
