@@ -750,6 +750,10 @@ function indicators({draw,selected,b},visible){
     if(ratio>0)draw(5,u.side===1?0x69beff:0xff6952,x-w*(1-ratio)/2,y,z+.045,w*ratio,h,.032)
   }
 }
+export function richMiner(b){
+  if(!b.veins||b.result||b.units.some(u=>u.rich))return
+  return b.units.find(u=>u.side===1&&u.type===0&&u.hp>0&&u.load)
+}
 export function actors(context){
   const {b,focus,width,t}=context
   arrange(b,t)
@@ -763,6 +767,13 @@ export function actors(context){
       fighter(context,u,p)
       context.endFighter?.()
     }
+  }
+  const marked=richMiner(b)
+  if(marked&&visible.includes(marked)){
+    const p=actorPosition(marked),y=2.98+(context.still?0:.075*Math.sin(t*5))
+    context.draw(5,0x382012,p.x,y,p.z,.59,.59,.11,Math.PI/4)
+    context.draw(5,0xffcf39,p.x,y+.023,p.z+.085,.46,.46,.092,Math.PI/4)
+    context.draw(5,0xfff6b6,p.x-.06,y+.125,p.z+.15,.17,.17,.045,Math.PI/4)
   }
   indicators(context,visible)
 }

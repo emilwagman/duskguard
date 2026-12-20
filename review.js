@@ -69,6 +69,7 @@ export function recorder(source){
      const [,action,arg]=clip.inputs[index++]
      if(['select','move','mark'].includes(action))state.lead(action,arg)
      else if(action==='order')state.command(arg)
+     else if(action==='prospect')state.prospect(arg)
      else if(action==='train')state.train(arg)
      else if(action==='aim')commitAim(state,arg)
      else if(action==='strike')state.strike()

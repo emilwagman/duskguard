@@ -5,7 +5,7 @@ import {blades} from './trails.js'
 import {siege as trebuchet} from './siege.js'
 import {makeRoad} from './road.js'
 import * as T from './three.js'
-import {actors,actorPosition} from './actors.js'
+import {actors,actorPosition,richMiner} from './actors.js'
 import {terrain} from './terrain.js'
 import {valley} from './valley.js'
 import * as terrainRules from './terrainRules.js'
@@ -119,11 +119,16 @@ export function scout(x){follow=false;focus=x}
 export function position(){return {focus,width,follow}}
 export function pick(e,b,padding=0){
  const innerWidth=canvas.clientWidth,innerHeight=canvas.clientHeight
+ const marked=richMiner(b)
  let best=Infinity,unit
  for(let u of b.units){
- if(!u.type)continue
- let at=actorPosition(u),p=new T.Vector3(at.x,u.type===4?1.3:1.05,at.z).project(camera)
+ if(!u.type&&u!==marked)continue
+ let at=actorPosition(u),p=new T.Vector3(at.x,!u.type?2.16:u.type===4?1.3:1.05,at.z).project(camera)
  let d=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
+ if(!u.type){
+  p.set(at.x,2.98,at.z).project(camera)
+  d=Math.min(d,Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY))
+ }
  if(d<best&&d<Math.max(26,innerHeight/height*1.25)+padding){best=d;unit=u}
  }
  return {unit,x:Math.max(-20,Math.min(20,focus+(e.clientX/innerWidth-.5)*width))}

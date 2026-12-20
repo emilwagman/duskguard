@@ -23,7 +23,7 @@ export const stages=[
 export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,initialSeed){
  const [name,brief,limit,deck,interval,strength]=stages[stage-1]
  const level=Math.ceil(stage/3),power=strength*[.80,1,1.095][difficulty]*(watch?1:stage===1?1.32:stage<=3?1.015:stage<8?1.04:.99)
- let b={watch,round:0,breaches:0,difficulty,events:[],clock:stage===5?95:stage===9?155:stage===12?145:0,defend:stage===5||stage===12,stage,level,name,brief,limit,time:0,gold:220,order:1,units:[],shots:[],queue:[],mana:0,wave:stage===10?1:6,result:0,losses:0,kills:0,earned:0,selected:null}
+ let b={veins:3,watch,round:0,breaches:0,difficulty,events:[],clock:stage===5?95:stage===9?155:stage===12?145:0,defend:stage===5||stage===12,stage,level,name,brief,limit,time:0,gold:220,order:1,units:[],shots:[],queue:[],mana:0,wave:stage===10?1:6,result:0,losses:0,kills:0,earned:0,selected:null}
  if(watch){
  b.name='Night Watch'
  b.brief='Defend the gate. Every fourth wave brings a captain. Breach the enemy gate for repairs and gold.'
@@ -48,7 +48,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const roll=()=>{const v=seed/2147483647;seed=seed*16807%2147483647;return v}
  let rally=false,serial=0,wave=0,rank=0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
-  state:{ally:b.ally?{...b.ally}:null,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
+  state:{veins:b.veins,ally:b.ally?{...b.ally}:null,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
   marked:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
@@ -56,7 +56,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(data.version!==2||stage!==data.stage||saved.units.length>44||saved.bases.length!==2||!Number.isFinite(saved.time))throw Error('Invalid battle')
   seed=data.seed;rally=data.rally;serial=data.serial;wave=data.wave;rank=data.rank
   for(const field of ['round','breaches','time','units','order','gold','queue','losses','kills','earned','mana','wave','bases'])b[field]=saved[field]
-  for(const key of ["guardUntil","guardReady","parries","control","captured","nextStone","locked","siegeHit","aimed","siegeX","line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
+  for(const key of ["veins","guardUntil","guardReady","parries","control","captured","nextStone","locked","siegeHit","aimed","siegeX","line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
   if(b.terrain&&saved.terrain)Object.assign(b.terrain,saved.terrain)
   if(!saved.nextStone)b.nextStone=Math.max(140,20*(1+Math.floor(b.time/20)))
   b.shots=(saved.shots||[]).map(a=>({...a,to:a.to<0?b.bases[-1-a.to]:b.units[a.to]})).filter(a=>a.to)
@@ -78,6 +78,14 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.count=()=>b.units.filter(u=>u.side===1).length+b.queue.length
  b.miners=()=>b.units.filter(u=>u.side===1&&!u.type).length+b.queue.filter(q=>!q.i).length
  b.can=i=>!b.result&&i>=0&&i<limit&&b.gold>=roster[i][1]&&!b.banned(i)&&b.count()<b.cap&&(i!==0||b.miners()<b.minerCap)
+ // One rich load in transit at a time. Cash is credited at the gate.
+ b.prospect=i=>{
+  const u=b.units[i]
+  if(!u||b.result||!b.veins||u.type!==0||u.side!==1||u.hp<=0||!u.load||b.units.some(v=>v.rich))return false
+  u.rich=true
+  b.veins--
+  return true
+ }
  b.train=i=>{if(b.can(i)){b.gold-=roster[i][1];b.queue.push({i,t:1.55+i*.48,total:1.55+i*.48});return true}return false}
  // Commands store indices only in the replay. A live mark follows the
  // same soldier when other units leave the field.
@@ -209,7 +217,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const move=x=>{cancel(u);let dx=x-u.x;if(Math.abs(dx)>.09){u.moving=true;u.walk+=dt*10;u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*[2.8,3,2.4,1.8,1.45][u.type])}}
  if(!u.type){let goal=u.load?-20:-16+u.z*.32;miners++
  if(Math.abs(goal-u.x)>.1)move(goal)
- else if(u.cd<=0){if(u.load){let amount=[0,34,28,17,9][miners]+perks[0]*1.5;b.gold+=amount;b.earned+=amount;b.events.push(["gold",u.x,u.z,amount])}u.load=!u.load;u.cd=2.4}continue}
+ else if(u.cd<=0){if(u.load){let amount=[0,34,28,17,9][miners]+perks[0]*1.5+(u.rich?12:0);u.rich=false;b.gold+=amount;b.earned+=amount;b.events.push(["gold",u.x,u.z,amount])}u.load=!u.load;u.cd=2.4}continue}
  let s=u.side,target=b.bases[s===1?1:0],d=Math.abs(target.x-u.x)
  if(target.hp<=0)d=Infinity
  for(let v of b.units)if(v.hp>0&&v.side!==s&&Math.abs(v.x-u.x)<d){target=v;d=Math.abs(v.x-u.x)}

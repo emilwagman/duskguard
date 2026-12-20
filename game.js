@@ -211,7 +211,7 @@ function guide(back,section=0){
  let html='<section class="fieldbook"><div class="book-head"><small>Field guide</small><button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
   html+='<p>Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
-  const tips=['Carries gold to the keep. Each extra miner earns less. Limit four.','Cuts through spears. Cleave hits up to three enemies.','Punishes swords. Snipe reaches a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Support every three spears with at least two other fighters.','Crush breaks gates and hits up to four targets. Watch for spears.']
+  const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Cuts through spears. Cleave hits up to three enemies.','Punishes swords. Snipe reaches a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Support every three spears with at least two other fighters.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
  buttons(html+'</section>',{back,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
@@ -315,7 +315,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  if(restore){playing=true;banner('Battle restored',2);render(b,sceneTime,.1);pause()}
 }
 function begin(){
- if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Miners work automatically. Hold until ready.':b.stage===3?'Switch to Hold just before a blow to parry.':'Tap a fighter to lead it. Flick to scout.',2.8)}
+ if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===3?'Switch to Hold just before a blow to parry.':'Tap a fighter to lead it. Flick to scout.',2.8)}
 }
 function finish(){
  aiming.cancel()
@@ -457,7 +457,14 @@ canvas.onpointercancel=pan.cancel
 canvas.onpointerup=e=>{
  if(!pan.up(e)||b.result)return
  let {unit,x}=pick(e,b)
- if(unit?.side===-1){
+ if(unit?.type===0){
+  const i=b.units.indexOf(unit)
+  if(b.prospect(i)){
+   recording.command('prospect',i)
+   sound('forge');vibrate(10)
+   banner('Rich load · +12 on delivery',1.1)
+  }
+ }else if(unit?.side===-1){
   const name=unit.boss?'Commander':roster[unit.type][0]
   if(b.selected){
    lead('mark',b.units.indexOf(unit));banner('Pursuing '+name,1.3)
