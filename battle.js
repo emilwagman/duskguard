@@ -20,6 +20,22 @@ export const stages=[
  ['Abbey Road','Cut off the armoured patrol at the flag. The city watch rallies at half gate health.',5,'431212',5.4,.89],
  ['The Last Keep','Train a guard before your fourth miner. Defeat Marshal Aldren and take the royal gate.',5,'431212',5.55,.89]
 ]
+// The garrison sees only living troops already on the road. Forecast and
+// muster use the same count, so adding support can cancel a threatened rush.
+function swordReserve(b){
+ if(b.stage<4||b.watch||b.oath||b.daily||!b.difficulty)return 0
+ let spears=0,support=0,enemies=0
+ for(const u of b.units){
+  if(u.hp<=0)continue
+  if(u.side<0)enemies++
+  else if(u.type===3)spears++
+  else if(u.type)support++
+ }
+ if(spears<3||spears*2<support*3)return 0
+ const size=b.stage<=5?2:b.stage<=7?4:b.stage===10?4:6
+ // Leave room for the regular recruit and keep the normal army cap.
+ return Math.max(0,Math.min(size,16-enemies))
+}
 export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,initialSeed){
  const [name,brief,limit,deck,interval,strength]=stages[stage-1]
  const level=Math.ceil(stage/3),power=strength*[.80,1,1.095][difficulty]*(watch?1:stage===1?1.32:stage<=3?1.015:stage<8?1.04:.99)
@@ -47,6 +63,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  let seed=initialSeed??Math.max(1,Math.floor(Math.random()*2147483647))
  const roll=()=>{const v=seed/2147483647;seed=seed*16807%2147483647;return v}
  let rally=false,serial=0,wave=0,rank=0
+ b.flankSize=()=>wave%2===1?swordReserve(b):0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
   state:{veins:b.veins,ally:b.ally?{...b.ally}:null,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
@@ -175,11 +192,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  if(field[3]>=3&&field[3]>field[2]+field[1]+field[4]){
   k=1
-  const support=field[1]+field[2]+field[4]
+  const reserve=swordReserve(b)
   const enemyCount=b.units.filter(v=>v.side<0).length
-  if(!b.oath&&!b.daily&&difficulty>0&&field[3]>=3*support&&enemyCount<=14){
-   add(-1,1);add(-1,1)
-   if(wave%6===0)b.events.push(['flank',20,0])
+  if(reserve){
+   for(let i=0;i<reserve;i++)add(-1,1)
+   b.events.push(['flank',20,0,reserve+1])
   }else if(!field[2]&&stage>=6&&enemyCount<17)add(-1,1)
  }
  else if(field[4]>=2&&field[4]>field[2]+field[1])k=3

@@ -211,7 +211,7 @@ function guide(back,section=0){
  let html='<section class="fieldbook"><div class="book-head"><small>Field guide</small><button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
   html+='<p>Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
-  const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Cuts through spears. Cleave hits up to three enemies.','Punishes swords. Snipe reaches a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Support every three spears with at least two other fighters.','Crush breaks gates and hits up to four targets. Watch for spears.']
+  const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Cuts through spears. Cleave hits up to three enemies.','Punishes swords. Snipe reaches a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
  buttons(html+'</section>',{back,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
@@ -585,7 +585,7 @@ function frame(now){
   if(!calm)impactPause=.066
   vibrate(30);sound('breach');continue
  }
- if(name==='flank'){banner('Swords flanking your spears · Train archers',2.5);sound('rally');continue}
+ if(name==='flank'){banner(value+' swords charging · Cover spears with bows',1.8);sound('rally');continue}
  if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
  if(name==='terrain'){banner(value,2.4);sound(b.stage===6?'select':b.stage===14?'bell':'forge');continue}
@@ -615,6 +615,9 @@ function frame(now){
   }
  }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
+ }
+ if(!b.result&&b.wave<=4.5&&b.flankSize()){
+  banner('Sword rush · Train bows · '+Math.ceil(b.wave)+'s',.2)
  }
  if(!b.result&&b.duel&&!b.daily&&b.bases[1].hp>0&&b.nextStone>=180&&b.nextStone-b.time<=6){
   const ahead=b.locked===b.nextStone?b.aimed:b.units.filter(u=>u.type&&u.side===1&&u.x>=0).length>=2
