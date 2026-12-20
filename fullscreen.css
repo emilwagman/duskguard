@@ -383,3 +383,61 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel .fieldbook .wide{padding-block:3px}
  #panel .fieldbook .portrait{height:42px;width:42px}
 }
+#panel:has(.war-table){width:min(94vw,640px);padding:clamp(12px,2.4vw,25px)}
+.war-table header{display:flex;align-items:center;justify-content:space-between}
+#panel .war-table h1{font-size:clamp(23px,5vw,36px);margin:0}
+#panel .war-table h1:after{display:none}
+.advisers{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:14px 0}
+#panel .advisers button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;--medal:clamp(44px,13vw,74px);font-size:16px}
+#panel .advisers button[aria-pressed=true]{background:linear-gradient(#415d7a,#203857);color:#ffe09f;box-shadow:inset 0 0 0 2px #f4c679}
+#panel .advisers small{font:600 11px system-ui;letter-spacing:0;text-transform:none}
+.advisers .unknown .portrait-medal{filter:grayscale(1);opacity:.55}
+.war-table h2{color:#f4ce88;font:700 23px Georgia,serif;margin:3px}
+#panel .war-table p{font-size:15px;line-height:1.35;margin:8px 0}
+.war-table footer{border-top:1px solid #d5b27569;padding-top:10px;margin-top:12px;color:#c7cdd6;font:13px/1.35 system-ui}
+@media (orientation:landscape) and (max-height:490px){
+ #panel:has(.war-table){width:min(97vw,860px);padding:9px 14px}
+ .war-table{display:grid;grid-template-columns:36% 1fr;gap:6px 16px}
+ .war-table header,.war-table footer{grid-column:1/-1}
+ .advisers{grid-template-columns:1fr 1fr;margin:0}
+ #panel .advisers button{--medal:clamp(28px,11dvh,52px);font-size:14px;padding:4px;gap:2px}
+ #panel .war-table article{align-self:center}
+ #panel .war-table p{font-size:14px;margin:5px auto;line-height:1.2}
+ #panel .war-table h2{font-size:20px}
+ .war-table footer{font-size:12px;margin:0;padding:4px 0 0}
+ #panel .war-table .row{margin-top:5px}
+ #panel .war-table button{padding:5px 9px;min-height:36px;font-size:14px}
+}
+@media(orientation:landscape) and (max-height:490px){
+ #panel .forge-layout>div:first-child small{display:none}
+ #panel .forge-layout>div:first-child>b{display:block;font-size:14px}
+ #panel .forge-layout .arms-link{font-size:14px;padding:4px 8px;vertical-align:middle}
+}
+@media(orientation:landscape) and (max-height:305px){
+ #panel .war-table h1{font-size:21px}
+ .war-table{gap:4px 12px}
+ #panel .war-table p{font-size:13px;line-height:1.15;margin:4px 0}
+ .war-table footer{font-size:11px;line-height:1.2}
+ #panel .war-table small{font-size:11px;line-height:1.1}
+ #panel .war-table button{min-height:33px;padding:3px 6px}
+ #panel .forge-layout .arms-link{padding:3px 6px;font-size:13px}
+ #panel .forge-layout .arms-link svg{display:none}
+}
+#panel:has(.outcome) p strong{color:#ffdc91}
+@media (orientation:landscape) and (max-height:490px){
+ #panel:has(.outcome){width:min(94vw,730px);padding:12px 22px}
+ #panel .outcome{display:flex;align-items:center;justify-content:center;gap:14px}
+ #panel .outcome h1:after{display:none}
+ #panel:has(.outcome) .stats{margin:4px 0;padding:5px 0}
+ #panel:has(.outcome) p{margin:5px 0;text-wrap:pretty}
+ #panel:has(.outcome) .row{margin-top:5px}
+}
+@media(orientation:landscape) and (max-height:300px){
+ #panel:has(.outcome){width:96vw;padding:9px 13px}
+ #panel:has(.outcome) .report-title small{font-size:11px;letter-spacing:.07em}
+ #panel:has(.outcome) .outcome h1{font-size:20px}
+ #panel:has(.outcome) .stats{margin:2px 0;padding:2px 0}
+ #panel:has(.outcome) p{font-size:13px;line-height:1.18}
+ #panel:has(.outcome) button{font-size:14px;min-height:36px;padding:4px 10px}
+ #panel:has(.outcome) .stars{font-size:18px}
+}

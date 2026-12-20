@@ -1,6 +1,24 @@
 import {oaths,feat,captains} from './orders.js'
 // The same journey runs west to east on wide displays and south to north on phones.
 const provinces = ['The West March','Northern Passes','Southern Coast','The Borderlands','The Capital']
+// A charter is won with the third victory in a province. These short
+// reports follow the grain convoy described in the captains' letters.
+const charters=[
+  ['Edric opens the winter road.', 'M19 11V33M19 19Q11 15 13 10Q18 11 19 16M19 25Q10 24 9 17Q16 17 19 22M19 31Q10 30 9 24Q16 24 19 29M21 19Q29 15 27 10Q22 11 21 16M21 25Q30 24 31 17Q24 17 21 22M21 31Q30 30 31 24Q24 24 21 29'],
+  ['Maud sends a rider to the coast.', 'M5 28L15 12L19 19L24 9L35 28ZM12 22L15 20L17 22L16 20L15 17ZM19 23L24 20L28 23L24 15Z'],
+  ['Rolf sends the grain upriver.', 'M19 10H21V25H19ZM17 12L7 23H17ZM23 13Q31 15 32 23H23ZM5 25Q20 28 35 25L29 31H11Z'],
+  ['Oswin fits iron rims to the carts.', 'M5 13H14V11H34V18H28Q23 19 23 23Q23 27 29 28V31H11V28Q17 27 17 23Q17 19 13 19L5 15Z'],
+  ['Nell leads the convoy home.', 'M6 13L15 20L20 10L25 20L34 13L30 26H10ZM10 28H30V31H10Z']
+]
+function standard(i,held){
+  const studs=[0,1,2].map(n=>`<circle cx="${12+n*8}" cy="6.8" r="2" fill="${n<held?'#ffe593':'#311e17'}"/>`).join('')
+  return `<svg viewBox="0 0 40 46" aria-hidden="true">
+    <path d="M1 2H39V17Q39 35 20 45Q1 35 1 17Z" fill="var(--rim)" stroke="#4b3323" stroke-width="1.7"/>
+    <path d="M4 5H36V17Q36 33 20 41Q4 33 4 17Z" fill="var(--field)" stroke="#382818" stroke-width="1.1"/>
+    <path d="M4 5H20V41Q4 33 4 17Z" fill="#ffffff" opacity=".09"/>
+    <path d="${charters[i][1]}" fill-rule="evenodd" fill="var(--device)" stroke="var(--device)" stroke-width="${i===0?1.15:.3}" stroke-linejoin="round"/>
+    ${studs}</svg>`
+}
 // Benefits start at the named stage. Forge points and Night Watch are
 // awarded after victory, so their wording is deliberately different.
 const recruits={2:'Archers',4:'Spearmen',6:'Volley',8:'Knights'}
@@ -176,6 +194,38 @@ const style=`
   #atlas .brief[data-replay=yes][data-sworn=no] .objective{display:block}
 }
 
+/* The coast turns with the parchment. Each charter stays upright, with
+   a finger-sized hit area independent of the painted shield. */
+#atlas .atlas-shell .charter{
+  position:absolute;translate:-50% -50%;width:var(--reach);height:var(--reach);
+  padding:0;border:0;min-height:0;box-shadow:none;background:none;z-index:0;
+  --field:#ae9c78;--device:#5e5038;--rim:#d7c393
+}
+#atlas .charter[data-state=front]{--field:#7b2630;--device:#ffe9b2;--rim:#ebb25e}
+#atlas .charter[data-state=held]{--field:#173b62;--device:#ffdd88;--rim:#f9cd73}
+#atlas .charter svg{height:var(--shield);width:auto;filter:drop-shadow(0 1px 1px #36231575)}
+#atlas .charter[aria-pressed=true] svg{filter:drop-shadow(0 0 2px #fff3bb) drop-shadow(0 0 2px #fff3bb)}
+#atlas .charter[aria-pressed=true]::before,#atlas .charter[aria-pressed=true]::after{
+  position:absolute;content:'';width:5px;height:5px;transform:rotate(45deg);
+  background:#ffe5a7;border:1px solid #553623;left:calc(50% - var(--shield)*.5 - 8px)
+}
+#atlas .charter[aria-pressed=true]::after{left:calc(50% + var(--shield)*.5 + 1px)}
+#atlas .charter:focus-visible{outline:2px solid #223a52}
+#atlas .marker{z-index:1}
+@media(max-width:450px),(min-width:621px) and (max-width:740px){
+  #atlas .counter span{display:none}
+}
+#atlas .record[data-report=yes]{font:italic 700 15px/1.26 Georgia,serif;letter-spacing:0;color:#ffe4a0}
+#atlas .record[data-report=yes]::before{content:'✓ ';color:#a7e1d7}
+#atlas .illustration .march{stroke-dasharray:6 6}
+@media(prefers-reduced-motion:no-preference){
+  #atlas .illustration .march{animation:map-march 1.6s linear infinite}
+  @keyframes map-march{to{stroke-dashoffset:-12}}
+}
+@media(max-height:460px){
+  #atlas .record[data-report=yes]{font-size:13px}
+}
+
 `
 
 const make=(tag,cls,content='')=>{
@@ -198,7 +248,7 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onBack
   let selected=Math.min(stages.length,Math.max(1,current||1))
   const root=make('div','atlas-shell')
   root.append(make('style','',style))
-  const banner=make('div','atlas-top','<div class="crest">'+shield+'</div><div class="dispatch"><div class="wordmark">DUSKGUARD</div><div class="counter">Campaign · '+cleared+' / '+stages.length+' cleared</div></div>')
+  const banner=make('div','atlas-top','<div class="crest">'+shield+'</div><div class="dispatch"><div class="wordmark">DUSKGUARD</div><div class="counter"><span>'+cleared+'/'+stages.length+' battles · </span>'+Math.floor(cleared/3)+'/5 provinces</div></div>')
   const score=stages.slice(0,cleared).reduce((total,_,i)=>total+Math.min(3,Math.max(1,Number(best[i+1]?.stars)||1)),0)
   const seals=stages.slice(0,cleared).filter((_,i)=>best[i+1]?.oath).length
   const ledger=make('div','ledger',`<span><b>★</b>${score} / ${stages.length*3}</span><span>${seal}${seals} / ${stages.length}</span>`)
@@ -233,8 +283,8 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onBack
   const foe=make('div','rival')
   panorama.append(vista,foe,region,name,record)
   const oath=make('button','oath'),challenge=make('div','feat')
-  let sworn=false
-  oath.onclick=()=>{sworn=!sworn;refresh()}
+  let sworn=false,report=false
+  oath.onclick=()=>{sworn=!sworn;report=false;refresh()}
   panel.append(panorama,make('div','etch',etched),objective,challenge,oath,play)
   panel.setAttribute('aria-live','polite')
   root.append(banner,land,panel)
@@ -248,14 +298,29 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onBack
     if(best[n]?.oath&&n<=cleared)pin.append(make('i','seal',seal))
     pin.setAttribute('aria-label',n+' · '+title+(n>cleared+1?', locked':n<=cleared?', cleared with '+stars(n)+' of 3 stars'+(best[n]?.oath?', oath seal earned':''):', current destination'))
     if(stars(n))pin.append(make('div','rating','★'.repeat(stars(n))))
-    pin.onclick=()=>{selected=n;sworn=false;refresh()}
+    pin.onclick=()=>{selected=n;sworn=report=false;refresh()}
     land.append(pin)
     return pin
+  })
+  const chartersOnMap=provinces.map((province,i)=>{
+    const held=Math.max(0,Math.min(3,cleared-i*3))
+    const button=make('button','charter',standard(i,held))
+    button.dataset.state=held===3?'held':cleared>=i*3?'front':'locked'
+    button.title=province+' · '+(held===3?charters[i][0]:held+' / 3 held')
+    button.setAttribute('aria-label',button.title)
+    button.onclick=()=>{
+      selected=i*3+Math.min(held+1,3)
+      sworn=false;report=held===3
+      refresh()
+    }
+    land.append(button)
+    return button
   })
   function refresh(){
     const [title,brief]=stages[selected-1]
     const province=Math.floor((selected-1)/3)
     region.textContent='Stage '+String(selected).padStart(2,'0')+'  ·  '+provinces[province]
+    chartersOnMap.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===province)))
     const url=globalThis.paintedRegions?.[province]||'region'+(province+1)+'.jpg'
     if(vista.dataset.region!==url){vista.dataset.region=url;vista.src=url}
     const seconds=Math.floor(best[selected]?.time)
@@ -266,6 +331,8 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onBack
     panel.dataset.sworn=sworn?'yes':'no'
     record.textContent=stars(selected)?'★'.repeat(stars(selected))+'☆'.repeat(3-stars(selected))+
       (Number.isFinite(seconds)?'  ·  Best '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):''):benefit
+    record.dataset.report=report?'yes':'no'
+    if(report)record.textContent=charters[province][0]
     name.textContent=title
     objective.textContent=sworn?oaths[province][1]:brief
     challenge.textContent=sworn||selected>cleared+1?'':'★ '+feat(selected)[0]
@@ -287,6 +354,17 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onBack
     lastWidth=w;lastHeight=h
     const {drawing,points,size}=illustrate(w,h,cleared)
     art.innerHTML=drawing
+    const wide=w>=h,along=Math.max(w,h),across=Math.min(w,h)
+    const reach=Math.max(40,Math.floor(Math.min(62,along*.134,across*.16)))
+    const diameter=Math.min(reach-14,Math.max(21,Math.round(across*.115)))
+    const edge=Math.max(reach*.5,across*.084)
+    land.style.setProperty('--reach',reach+'px')
+    land.style.setProperty('--shield',diameter+'px')
+    chartersOnMap.forEach((button,i)=>{
+      const x=along*(.22+i*.14)
+      button.style.left=(wide?x:w-edge)+'px'
+      button.style.top=(wide?h-edge:h-x)+'px'
+    })
     land.style.setProperty('--pin',size+'px')
     land.style.setProperty('--touch',Math.min(54,Math.max(40,size+15))+'px')
     pins.forEach((pin,i)=>{pin.style.left=points[i][0]+'px';pin.style.top=points[i][1]+'px'})
@@ -381,7 +459,10 @@ function illustrate(w,h,cleared){
     'M923 -10H1010V518H674L676 318L748 279L793 241C800 175 818 207 880 167S893 95 923 54Z'
   ]
   const washes=['#97ab5b','#98adbd','#55a49b','#cc8352','#af5050']
-  borders.forEach((d,i)=>add(`<path d="${d}" fill="${washes[i]}" fill-opacity=".19" stroke="#6b492e" stroke-width="1.6" stroke-dasharray="3 5" stroke-opacity=".42"/>`))
+  borders.forEach((d,i)=>{
+    const held=cleared>=3*(i+1)
+    add(`<path d="${d}" fill="${held?'#458a9f':washes[i]}" fill-opacity="${held?.31:.19}" stroke="${held?blue:'#6b492e'}" stroke-width="${held?2.3:1.6}" stroke-dasharray="3 5" stroke-opacity=".56"/>`)
+  })
   for(let i=0;i<82;i++){
     const x=rand()*1000,y=rand()*470
     add(`<ellipse cx="${x|0}" cy="${y|0}" rx="${15+rand()*65|0}" ry="${10+rand()*31|0}" opacity=".085" fill="${['#fff7d1','#8c6338','#94a066'][i%3]}" transform="rotate(${rand()*60-30|0} ${x|0} ${y|0})"/>`)
@@ -443,7 +524,9 @@ function illustrate(w,h,cleared){
     const [x,y]=points[i-1],[u,v]=points[i]
     const sign=i%2?1:-1
     const d=`M${x} ${y}Q${(x+u)/2+(y-v)*.18*sign} ${(y+v)/2+(u-x)*.18*sign} ${u} ${v}`
-    add(`<path d="${d}" stroke="#f1ddac" stroke-width="${Math.max(4,scale*8)}"/><path d="${d}" stroke="${i<=cleared?blue:red}" stroke-width="${Math.max(2,scale*3.6)}" ${i<=cleared?'':`stroke-dasharray="${Math.max(3,scale*5)} ${Math.max(3,scale*6)}"`}/>`)
+    const next=i===cleared,held=i<cleared
+    add(`<path d="${d}" stroke="${next?'#ffeb99':'#f1ddac'}" stroke-width="${Math.max(next?6:4,scale*8)}"/>
+      <path d="${d}" stroke="${held?blue:next?red:'#956e51'}" stroke-width="${Math.max(next?3:2,scale*3.6)}" ${held?'':next?'class="march"':'stroke-dasharray="3 5"'}/>`)
   }
   // Timber crossing on the north road between the first two passes.
   const [bx,by]=point([351,176])
@@ -452,7 +535,6 @@ function illustrate(w,h,cleared){
     <path d="M-6 -9H6M-6 -5H6M-6 -1H6M-6 3H6M-6 7H6M-6 11H6M-5 -14V14M5 -14V14" stroke-width="1.1"/>
     <path d="M-8 -15V-9M8 -15V-9M-8 9V15M8 9V15" stroke-width="3"/>
   </g>`)
-  stamp('cog',...point([345,548]),scale*1.1)
   stamp('cog',...point([904,535]),scale*.91)
   const [cx,cy]=point([91,520])
   add(`<g transform="translate(${cx} ${cy}) scale(${scale})">
@@ -464,10 +546,8 @@ function illustrate(w,h,cleared){
     add(`<g transform="rotate(${j*45})" stroke="${ink}" stroke-width=".95"><path d="M0 -${r}L8 -8L0 0L-8 -8Z" fill="#fbebbf"/><path d="M0 -${r}L8 -8L0 0Z" fill="${j%2?blue:red}"/></g>`)
   }
   add(`<circle r="5" fill="#a27c3e" stroke="${ink}"/><text transform="translate(${wide?0:-65} ${wide?-59:5})" text-anchor="middle" fill="${ink}" font-family="Georgia,serif" font-size="16" font-weight="bold">N</text></g>`)
-  // Small capitals on the open water, with a stippled paper layer over all ink.
-  const [sx,sy]=point([609,553])
-  add(`<text transform="translate(${sx} ${sy}) rotate(${wide?0:-90})" text-anchor="middle" font-family="Georgia,serif" font-size="${Math.min(26*scale,21)}" font-style="italic" letter-spacing="${3*scale}" fill="#354644" stroke="#ced5b3" stroke-width="${scale*4}" paint-order="stroke">Mare Australe</text>
-    <rect width="100%" height="100%" fill="url(#grain)" opacity=".68"/>
+  // The shields occupy the sea margin, leaving the route and towns clear.
+  add(`<rect width="100%" height="100%" fill="url(#grain)" opacity=".68"/>
     <rect x="4" y="4" width="${Math.max(0,w-8)}" height="${Math.max(0,h-8)}" stroke="${ink}" stroke-width="1.5"/>
     <rect x="7" y="7" width="${Math.max(0,w-14)}" height="${Math.max(0,h-14)}" stroke="#62401e" stroke-width=".8"/>`)
   for(const a of [1,-1])for(const b of [1,-1]){

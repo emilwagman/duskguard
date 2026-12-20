@@ -48,7 +48,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const roll=()=>{const v=seed/2147483647;seed=seed*16807%2147483647;return v}
  let rally=false,serial=0,wave=0,rank=0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
-  state:{skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
+  state:{ally:b.ally?{...b.ally}:null,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
   marked:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
@@ -60,6 +60,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(b.terrain&&saved.terrain)Object.assign(b.terrain,saved.terrain)
   if(!saved.nextStone)b.nextStone=Math.max(140,20*(1+Math.floor(b.time/20)))
   b.shots=(saved.shots||[]).map(a=>({...a,to:a.to<0?b.bases[-1-a.to]:b.units[a.to]})).filter(a=>a.to)
+  b.ally=saved.ally?{...saved.ally}:null
   b.skillReady=saved.skillReady??b.time+Math.max(0,...b.units.map(u=>u.special||0))
   b.selected=b.units[data.selected]||null
   b.marked=b.selected&&b.units[data.marked]?.side===-1?b.units[data.marked]:null

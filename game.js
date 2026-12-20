@@ -1,3 +1,4 @@
+import {allies,available,enlist} from './allies.js'
 import {aimControl} from './aim.js'
 import {liveRate,commitAim,aimedSkills} from './contact.js'
 import {scoutStrip} from './scout.js'
@@ -70,7 +71,7 @@ function briefing(){
  const ally=b.oath||b.daily||b.watch||b.stage===1
  const who=ally?'Captain Rowan':captains[b.level-1][0]
  const orders=b.oath?oaths[b.level-1][1]:b.brief
- intro.innerHTML=portrait(ally?5:b.level-1)+'<span><b>'+(ally?'Orders from ':'Facing ')+who+'</b>'+orders+'</span>'
+ intro.innerHTML=portrait(ally?5:b.level-1)+'<span><b>'+(ally?'Orders from ':'Facing ')+who+(b.ally?' · With '+allies[b.ally.id].name:'')+'</b>'+orders+'</span>'
  timer=Infinity
 }
 function banner(msg,seconds=3){
@@ -102,8 +103,8 @@ panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".controls-menu"))m
 function forge(){
  const labels=['Deep veins','Tempered armor','Keen edges']
  const desc=['+1.5 gold per delivery','+4% troop health','+4% attack damage']
- let html='<section class="forge-layout"><div><small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><button id="colors" class="arms-link">'+emblem(armsIndex())+' Banners</button><p>Earn a point every three stages. Reassign between battles.</p><b>◆ '+points()+' available</b></div><div class="perks">'
- let acts={colors:wardrobe}
+ let html='<section class="forge-layout"><div><small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><button id="colors" class="arms-link">'+emblem(armsIndex())+' Banners</button> <button id="advisers" class="arms-link">Council'+(available(save.adviser,save.cleared)?' · '+allies[save.adviser].name:'')+'</button><p>Earn a point every three stages. Reassign between battles.</p><b>◆ '+points()+' available</b></div><div class="perks">'
+ let acts={colors:wardrobe,advisers:()=>council()}
  labels.forEach((v,i)=>{
  html+='<button class="wide" id="perk'+i+'" '+(points()<=0||save.perks[i]>=3?'disabled':'')+'>'+icon([0,3,1][i])+'<span><strong>'+v+'</strong>'+desc[i]+'</span><b>'+save.perks[i]+' / 3</b></button>'
  acts['perk'+i]=()=>{if(points()>0){save.perks[i]++;sound('upgrade');persist();forge()}}
@@ -111,6 +112,22 @@ function forge(){
  html+='</div><div class="forge-actions"><div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Controls</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button>'+(save.cleared?'<button id="letters">Letters</button>':'')+'<button class="primary" id="done">Done</button></div>'
  if(!window.paintedRegions)html+='<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
  buttons(html+'</div></section>',{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>controlsMenu(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge),letters:()=>letters(save.cleared,forge)})
+}
+function council(back=forge,initial=save.adviser){
+ const active=available(save.adviser,save.cleared)?save.adviser:-1
+ const focused=allies[initial]?initial:Math.max(0,Math.min(3,Math.floor(save.cleared/3)-1))
+ const member=allies[focused],open=available(focused,save.cleared)
+ const actions={back,alone:()=>{save.adviser=-1;persist();back()},appoint:()=>{
+  if(!open)return
+  save.adviser=focused;persist();sound('upgrade');back()
+ }}
+ const faces=allies.map((a,i)=>{
+  actions['adviser'+i]=()=>council(back,i)
+  return '<button id="adviser'+i+'" aria-pressed="'+(focused===i)+'" class="'+(available(i,save.cleared)?'':'unknown')+'">'+portrait(i)+'<b>'+a.name+'</b><small>'+(i===active?'Serving':available(i,save.cleared)?'Allied':'Battle '+(i+1)*3)+'</small></button>'
+ }).join('')
+ const line=open?member.story:'Win '+member.place+' to bring '+member.name+' to the council.'
+ const action=open&&active!==focused?'<button id="appoint" class="primary">Appoint '+member.name+'</button>':''
+ buttons('<section class="war-table"><header><h1>War council</h1><button id="back">'+(back===forge?'Back':'March on')+'</button></header><div class="advisers">'+faces+'</div><article><small>'+captains[focused][0]+'</small><h2>'+member.skill+'</h2><p>'+line+'</p><p><strong>'+member.uses+' per battle</strong> · '+member.tip+'</p><div class="row">'+(active!==-1?'<button id="alone">March alone</button>':'')+action+'</div></article><footer>One adviser in later provinces. No help in oaths, daily battles or Night Watch.</footer></section>',actions)
 }
 function wardrobe(){
  const current=armsIndex(),actions={done:forge}
@@ -187,7 +204,7 @@ function pause(){
  music(0)
  const home=b.watch||b.daily
  const detail=home?'':'<p class="feat">★ '+feat(b.stage)[0]+'</p>'
- const captain=b.stage>=2&&!home?'<p class="orders"><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':''
+ const captain=b.ally?'<p class="orders"><b>'+allies[b.ally.id].name+' · '+b.ally.left+' left</b> · '+allies[b.ally.id].tip+'</p>':b.stage>=2&&!home?'<p class="orders"><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':''
  const head='<div class="council">'+portrait(home?5:b.level-1)+'<div><small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1></div></div>'
  const text='<p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+(b.terrain?'<p>'+terrainHint(b.stage)+(b.stage===6?' · '+Math.ceil(b.terrain.supply)+' healing left':'')+'</p>':'')+detail+captain
  const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Controls</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
@@ -269,7 +286,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  b=battle(n,challenge?.perks||restore?.perks||[...save.perks],challenge?1:restore?.difficulty??save.difficulty,watch,oath,challenge?.seed)
  if(challenge){challenge.setup(b);b.daily=challenge.id}
  if(restore)b.restore(restore)
- else slots.clear(b)
+ else {enlist(b,save.adviser,save.cleared);slots.clear(b)}
  b.arms=armsIndex()
  recording=recorder(b)
  prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
@@ -335,15 +352,16 @@ function results(){
  let win=b.result===1,final=win&&b.stage===15
  let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
  let tips=b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
- const dispatch={3:'The windmills turn again. On the ridge, a Spearman raises the first blue banner. Night Watch is now open on the title screen.',6:'The last sleigh crosses the pass. From the far shore, a horn answers.',9:'The harbor lights come on just before the tide. Your convoy sails for the forges.',12:'The furnaces go quiet. Above the soot, a silver road climbs toward the Crown.'}
- let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' One upgrade point earned.':'Your keep survived.'):tips
+ const dispatch={3:'The mill turns again. Night Watch unlocked.',6:'The last sleigh crosses the pass.',9:'The grain fleet catches the tide.',12:'Iron rims carry the carts to Kingsford.'}
+ let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' Forge +1.':'Your keep survived.'):tips
  if(win&&msg==='Your keep survived.'&&b.captured)msg='You cut off the patrol at the flag.'
  if(win&&!b.oath)msg+=(msg==='Your keep survived.'?' ':'<br>')+(b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health · '+(feat(b.stage)[1](b)?'★':'☆')+' '+feat(b.stage)[0]
  if(b.oath)msg=win?'Oath kept · '+oaths[b.level-1][0]+' · Seal earned':oaths[b.level-1][1]
  if(b.oath&&b.level===5&&b.losses>18)heading='Oath broken'
- if(b.awards?.length)msg+='<br><strong>Forge · New banners · '+b.awards.join(' & ')+'</strong>'
+ if(b.fresh&&win&&b.stage%3===0&&!final)msg+='<br><strong>'+allies[b.level-1].name+' joins your council</strong>'
+ if(b.awards?.length)msg+=(b.fresh&&!final&&b.stage%3===0?' · ':'<br>')+'<strong>'+(b.awards.length>1?'Banners':'Banner')+' · '+b.awards.join(' & ')+'</strong>'
  const note=win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
- buttons('<small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+note+'<h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'<div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>start(b.stage+1),epilogue:chronicle,letter:()=>letters(b.stage,results)})
+ buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0)council(march,b.level-1);else march()},epilogue:chronicle,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Snipe','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
@@ -383,6 +401,7 @@ canvas.addEventListener('webglcontextlost',e=>{
 canvas.addEventListener('webglcontextrestored',()=>{$('#error').textContent=''})
 canvas.onpointerdown=e=>{
  if(!b||b.result||review)return
+ if(!playing&&timer===Infinity)timer=.12
  pan.down(e,canvas.clientWidth)
  if(e.isPrimary)canvas.setPointerCapture(e.pointerId)
 }
@@ -408,6 +427,7 @@ canvas.onpointerup=e=>{
 canvas.onlostpointercapture=pan.lose
 const plaque=$('#title')
 function scrub(e){
+ if(!playing&&timer===Infinity)timer=.12
  const strip=$('#map').getBoundingClientRect()
  const t=Math.max(0,Math.min(1,(e.clientX-strip.left)/strip.width))
  // Map the whole gesture to the usable range, including the two ends.
@@ -488,6 +508,7 @@ function frame(now){
  label.className='deposit';label.textContent='+'+value
  $('#hud').append(label);setTimeout(()=>label.remove(),900)
  }
+ if(name==='ally')continue
  if(name==='direct'){
   if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+' · Hit',.85)
   if(!calm)impactPause=.05
@@ -521,6 +542,13 @@ function frame(now){
  sound(name==='incoming'?'bow':name,(x-position().focus)/position().width*2)
  burst(name,x,z,value)
  }
+ }
+ if(b.ally){
+  const aid=b.events.find(e=>e[0]==='ally')
+  if(aid){
+   if(!b.events.some(e=>e[0]==='repel'))banner(aid[3],2)
+   sound('upgrade')
+  }
  }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
  }

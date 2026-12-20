@@ -1,3 +1,4 @@
+import {assist} from './allies.js'
 // Durations are in simulation seconds. Recovery and wind-up together take
 // the weapon's normal attack interval. Moving out of reach can spoil a swing.
 const windup=[0,.17,.22,.23,.43]
@@ -20,6 +21,7 @@ export function flight(b,dt){
   if(a.t<1)return true
   if(a.damage&&a.to.hp>0){
    hurt(b,a.to,a.damage,a.to.type===3?'block':'shaft')
+   if(a.aimed&&!a.javelin)assist(b,'bow',a.to)
    if(a.aimed)b.events.push(['direct',a.to.x,a.to.z,a.javelin?3:2])
   }
   return false
@@ -59,6 +61,7 @@ export function attack(b,u,target){
     b.parries++
     hurt(b,target,u.damage*.08,'parry')
     u.cd=3.1;u.blocked=b.time
+    assist(b,'parry',target)
     b.events.push(['repel',u.x,u.z])
     return
    }
@@ -85,6 +88,7 @@ export function attack(b,u,target){
  // A timely shield wall catches the whole swing, including a Knight's cleave.
  if(target.side===1&&b.order===1&&b.guardUntil>b.time&&[1,3,4].includes(target.type)){
   hurt(b,target,damage*.12,'parry')
+  assist(b,'parry',target)
   u.cd+=.45
   b.parries++
   return
@@ -124,6 +128,7 @@ export function commitAim(b,index){
   u.hit=b.time
   b.events.push(['bow',u.x,u.z])
  }else{
+  u.chargeGate=v.type===-1
   const gap=v.x-u.x
   const stop=u.range*.78+(v.type===-1?1.5:0)
   u.charge=u.x+Math.sign(gap)*Math.max(0,Math.abs(gap)-stop)
@@ -141,6 +146,7 @@ export function advanceCharge(b,u,dt){
  victims.sort((a,c)=>Math.abs(a.x-u.aimX)-Math.abs(c.x-u.aimX))
  for(const v of victims.slice(0,u.type===4?4:3)){
   hurt(b,v,u.damage*(v.type===-1&&u.type===4?2.45:1.55),'heavy')
+  if(u.type===4&&v.type===-1&&u.chargeGate)assist(b,'charge',v)
  }
  if(victims.length)b.events.push(['direct',victims[0].x,victims[0].z,u.type])
 }

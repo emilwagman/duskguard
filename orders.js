@@ -1,3 +1,4 @@
+import {assist} from './allies.js'
 // Each province changes the terms of a rematch. Rules are applied by the
 // simulation, so checkpoints and UI use the same recruitment constraints.
 export const oaths=[
@@ -66,6 +67,7 @@ export function encounter(b,dt,add){
    b.events.push([guard?'block':'incoming',u.x,u.z,1])
   }
   b.blocks+=Number(blocked>0)
+  if(blocked)assist(b,'guard',{x:b.targetX,z:0})
   b.events.push(['salvo',b.targetX,0,blocked?'Shields held · Attack to advance':hits?'Volley hit · Hold to block the next':'Volley evaded'])
   b.salvo=time+([0,31,34,23,35,23][level])
  }else if(time>=b.salvo){

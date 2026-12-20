@@ -7,6 +7,13 @@ const teams=[
   {ink:0x162343,coat:0x1b4085,silk:0x2858a1,meter:0x4a84c9}
 ]
 const team=side=>teams[side===1?1:0]
+// The red garrison wears the device the player can earn in its province.
+// Keep the cloth red even when the player equips the captured colors.
+const garrisons=liveries.slice(0,6).map(({metal,lines},i)=>({
+  metal,lines,coat:[0x841d32,0x972d21,0x882438,0xa52b22,0x842029,0x941533][i],
+  silk:[0xb93643,0xcf4834,0xc14356,0xe3492c,0xbd3020,0xd02245][i]
+}))
+const insignia=(b,side)=>side<0?garrisons[b.level]:(b.arms?liveries[b.arms]:null)
 const clamp=(x,low=0,high=1)=>Math.max(low,Math.min(x,high))
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
 const tau=Math.PI*2
@@ -131,15 +138,76 @@ function bar(draw,x,y,z,ratio,tint,w,h){
 // Twin flanking towers guard an arched opening. Loose masonry is keyed to the
 // damage threshold so each falling block has the same trajectory every frame.
 const stones=[0x817767,0x948b78,0xb0a38c,0x9c9484,0x746e64,0x8e816b]
-function gatehouse({b,draw,t},u){
+const coursesByMarch=[
+  stones,
+  [0x917456,0x958563,0xbca988,0x9f896f,0x826b51,0xaa8e68],
+  [0x78838d,0x899093,0xb5c4c6,0xa5abb3,0x5e6772,0x82919c],
+  [0xb09572,0xbaa37e,0xe6cf9e,0xcbb693,0xa38361,0xaf9070],
+  [0x555353,0x69625b,0x908679,0x7d7771,0x43403d,0x65594f],
+  [0x857677,0x918583,0xb8a282,0xa39689,0x68595a,0x96857a]
+]
+// Distinct rooflines sit on intact towers only. Return the base of the
+// standard, or null where a working signal fire occupies the parapet.
+function towerCap(piece,level,x,h,t){
+  const ring=(c,dy,width,height)=>piece(6,c,x,h+dy,0,width,height,width,0,.393)
+  const roof=(c,dy,width,height)=>piece(2,c,x,h+dy+height*.5,0,width,height,width,0,.224)
+  if(level===1){
+    // Projecting oak gallery and a low shingle roof over the archers.
+    ring(hide,.22,2.13,.14)
+    ring(0x302320,.43,1.87,.31)
+    for(let i=-1;i<=1;i++)piece(0,oak,x+i*.675,h+.43,i?.65:.89,.18,.39,.17,0,i*.78)
+    ring(oak,.62,2.21,.12)
+    roof(0x7a3a22,.65,2.43,.57)
+    return h+.75
+  }
+  if(level===2){
+    // The snow line ends at an exposed dark band of slate.
+    ring(0x384554,.63,2.17,.155)
+    roof(0x374658,.69,2.46,1.23)
+    roof(0xe4eff7,.89,2.15,1.055)
+    return h+1.24
+  }
+  if(level===3){
+    ring(0x514539,.58,1.13,.28)
+    ring(iron,.779,1.39,.18)
+    const flare=.06*Math.sin(t*7+x)
+    piece(7,0xff842b,x,h+1.07,0,.79,.96+flare,.78,.13)
+    piece(7,0xffdb76,x+.08,h+1.16,.27,.39,.79-flare,.36,-.18)
+    for(const dir of sides)piece(0,iron,x+.44*dir,h+.957,.27,.086,.51,.09,-dir*.22)
+    return null
+  }
+  if(level===4){
+    ring(iron,.226,2.146,.24)
+    ring(0x97633a,.085,2.15,.059)
+    for(let i=-2;i<=2;i++){
+      const angle=i*Math.PI/6
+      piece(1,brass,x+1.03*Math.sin(angle),h+.22,1.03*Math.cos(angle),.109)
+    }
+    return h+.38
+  }
+  if(level===5){
+    // Gilt collars and a stepped canopy on the Marshal's watchtowers.
+    ring(0x342e3a,.64,2.11,.16)
+    ring(gilt,.74,2.158,.052)
+    roof(0x413b4f,.76,2.33,.68)
+    ring(brass,1.087,1.24,.083)
+    roof(0x332f46,1.11,1.32,.68)
+    piece(1,gilt,x,h+1.76,0,.175)
+    return h+1.14
+  }
+  return h+.334
+}
+function gatehouse({b,draw,t,still},u){
   const {x,side:s}=u,{coat,ink,silk,meter}=team(s),hp=clamp(u.hp/u.max)
-  const arms=s===1&&b.arms?liveries[b.arms]:null
+  const arms=insignia(b,s),level=s<0?b.level:0
+  const masonry=coursesByMarch[level]||stones
+  const wind=still?0:t
   const z=-2.65
   if(hp>0)fractures.delete(u)
   else if(!fractures.has(u))fractures.set(u,t)
   const drop=hp?0:clamp((t-fractures.get(u))*1.12)
   const fall=drop*drop
-  const shake=clamp(1-10*(b.time-(u.flash??-1)))*Math.sin(t*90)*.065
+  const shake=still?0:clamp(1-10*(b.time-(u.flash??-1)))*Math.sin(t*90)*.065
   function piece(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
     draw(i,c,x+a+shake,y,z+l,w,h,d,r,turn)
   }
@@ -157,7 +225,7 @@ function gatehouse({b,draw,t},u){
     piece(6,hide,a,y+.51,-.14,.056,1.44,.056)
     piece(1,brass,a,y+1.25,-.14,.119)
     for(let i=0;i<8;i++){
-      const wave=Math.sin(t*3-i*.85+a)
+      const wave=Math.sin(wind*3-i*.85+a)
       const xx=a+dir*(.077+i*.146)
       const yy=y+.87+i*.012*wave-i*.014,zz=-.14+.09*wave
       const c=i%4===0?(arms?.coat??coat):(arms?.silk??silk)
@@ -171,8 +239,8 @@ function gatehouse({b,draw,t},u){
   // Recessed gate and iron lattice.
   if(hp>0)block(0x5e584d,0,1.75,-.26,3.98,3.5,1.43)
   else for(let j=0;j<7;j++)for(let i=-2;i<=2;i++)
-    block(stones[(i+2+3*j)%6],i*.79,.25+j*.5,-.26,.79,.5,1.43)
-  for(let j=0;j<10;j++)block(stones[j%6],0,.171+j*.34,.417,2.68,.321,.23)
+    block(masonry[(i+2+3*j)%6],i*.79,.25+j*.5,-.26,.79,.5,1.43)
+  for(let j=0;j<10;j++)block(masonry[j%6],0,.171+j*.34,.417,2.68,.321,.23)
   if(hp>0)block(0x201c1a,0,.98,.564,1.82,1.98,.12)
   for(let j=0;j<10;j++){
     const a=(j-4.5)*.177
@@ -184,15 +252,15 @@ function gatehouse({b,draw,t},u){
   for(let j=0;j<6;j++)block(iron,0,.34+j*.345,.756,1.82,.076,.065)
   for(let j=0;j<13;j++){
     const angle=Math.PI*(j+.5)/13
-    block(j===6?0xd4c19b:stones[(j+1)%4],Math.cos(angle)*1.003,1.734+Math.sin(angle)*1.003,.76,.237,j===6?.47:.3,.27,angle-Math.PI/2)
+    block(j===6?0xd4c19b:masonry[(j+1)%4],Math.cos(angle)*1.003,1.734+Math.sin(angle)*1.003,.76,.237,j===6?.47:.3,.27,angle-Math.PI/2)
   }
   for(const a of sides){
-    for(let j=0;j<6;j++)block(stones[(j+1)%4],a*1.012,.144+.29*j,.74,.306,.281,.26)
-    block(stones[2],a*1.01,1.72,.788,.41,.126,.34)
+    for(let j=0;j<6;j++)block(masonry[(j+1)%4],a*1.012,.144+.29*j,.74,.306,.281,.26)
+    block(masonry[2],a*1.01,1.72,.788,.41,.126,.34)
   }
   block(0x49443e,0,3.3,.52,3.12,.117,.59)
-  block(stones[2],0,3.414,.52,3.14,.104,.66)
-  for(let j=-2;j<3;j++)if(hp>.34||j!==0)block(stones[j+2],j*.57,3.67,.51,.32,.412,.48)
+  block(masonry[2],0,3.414,.52,3.14,.104,.66)
+  for(let j=-2;j<3;j++)if(hp>.34||j!==0)block(masonry[j+2],j*.57,3.67,.51,.32,.412,.48)
   // Fluted octagonal courses, slit windows and machicolations.
   for(const a of sides){
     const tx=1.88*a
@@ -203,7 +271,7 @@ function gatehouse({b,draw,t},u){
       const h=.357,bottom=j*h
       const xx=tx+fall*.078*a*j,yy=(bottom+.18)*(1-fall*.82)
       const d=j<2?1.95:1.757
-      piece(6,stones[(j*3+(a===1?1:0))%5],xx,yy,0,d,h+.001,d,tilt,.393)
+      piece(6,masonry[(j*3+(a===1?1:0))%5],xx,yy,0,d,h+.001,d,tilt,.393)
       if(!drop){
         piece(0,0x645c51,tx+(j%2?.18:-.14),yy,.821,.018,h,.034)
         if(j%3===0)piece(0,0xc0ad8e,tx+.09,yy-.125,.832,.42,.026,.015)
@@ -211,27 +279,29 @@ function gatehouse({b,draw,t},u){
     }
     const ledge=course=>course*.357
     const top=ledge(courses)
-    piece(6,stones[2],tx,.623,0,2.01,.172,2.01,0,.393)
+    piece(6,masonry[2],tx,.623,0,2.01,.172,2.01,0,.393)
     if(!drop){
       for(const y of [1.32,2.79,3.69]){
         if(y>top-.17)continue
         piece(0,0x1b1b1a,tx,y,.85,.105,.48,.081)
         piece(0,black,tx,y+.076,.851,.31,.069,.077)
-        piece(0,stones[2],tx,y-.25,.868,.26,.079,.153)
+        piece(0,masonry[2],tx,y-.25,.868,.26,.079,.153)
       }
-      piece(6,stones[4],tx,top,0,1.93,.19,1.93,0,.393)
-      piece(6,stones[2],tx,top+.128,0,2.065,.117,2.065,0,.393)
+      piece(6,masonry[4],tx,top,0,1.93,.19,1.93,0,.393)
+      piece(6,masonry[2],tx,top+.128,0,2.065,.117,2.065,0,.393)
       for(let j=0;j<8;j++){
         const angle=j*tau/8
         if(broken&&j%3===0)continue
         const dx=Math.sin(angle),dz=Math.cos(angle)
-        piece(0,stones[1],tx+dx*.811,top-.119,dz*.811,.238,.446,.238,0,angle)
-        piece(0,stones[(j+2)%5],tx+dx*.799,top+.387,dz*.799,.398,.44,.391,0,angle)
-        piece(0,stones[2],tx+dx*.799,top+.638,dz*.799,.444,.087,.433,0,angle)
+        piece(0,masonry[1],tx+dx*.811,top-.119,dz*.811,.238,.446,.238,0,angle)
+        if(!broken&&level===1)continue
+        piece(0,masonry[(j+2)%5],tx+dx*.799,top+.387,dz*.799,.398,.44,.391,0,angle)
+        piece(0,masonry[2],tx+dx*.799,top+.638,dz*.799,.444,.087,.433,0,angle)
       }
       if(!broken){
-        standard(tx,top+.334,-s)
-        // Gilt cross sewn on a narrow surcoat suspended between the arrow slits.
+        const pole=towerCap(piece,level,tx,top,wind)
+        if(pole!==null)standard(tx,pole,-s)
+        // The tall hanging surcoat matches the shields in the front rank.
         piece(0,hide,tx,3.22,.932,.98,.085,.092)
         piece(0,ink,tx,2.42,.911,.82,1.47,.103)
         piece(0,arms?.coat??coat,tx,2.44,.984,.725,1.434,.057)
@@ -244,7 +314,7 @@ function gatehouse({b,draw,t},u){
       }
     }
     if(broken){
-      for(let j=0;j<8;j++)piece(1,stones[j%6],tx+a*.59*Math.cos(2.4*j),.18+j*.033,.9+Math.sin(j)*.34,.65,.38,.49,j)
+      for(let j=0;j<8;j++)piece(1,masonry[j%6],tx+a*.59*Math.cos(2.4*j),.18+j*.033,.9+Math.sin(j)*.34,.65,.38,.49,j)
     }
   }
   if(hp){
@@ -253,19 +323,19 @@ function gatehouse({b,draw,t},u){
     for(const a of sides)piece(0,brass,a*1.268,beamY,1.076,.084,.263,.083)
     for(let j=0;j<18*(1-hp);j++){
       const ax=Math.sin(j*19)*2.21
-      piece(1,stones[j%6],ax,.12,1+Math.cos(j)*.34,.249,.227,.335,j)
+      piece(1,masonry[j%6],ax,.12,1+Math.cos(j)*.34,.249,.227,.335,j)
     }
   }else{
     for(let j=0;j<36;j++){
       const a=j*2.39
-      piece(1,stones[j%6],Math.sin(a)*(1.77+fall),.31+(1-fall)*(2+j%3)+drop*.19,.48+Math.cos(a),.633,.561,.48,a+fall*2)
+      piece(1,masonry[j%6],Math.sin(a)*(1.77+fall),.31+(1-fall)*(2+j%3)+drop*.19,.48+Math.cos(a),.633,.561,.48,a+fall*2)
     }
   }
 }
 
 function fighter({draw,b,t,selected},u,p){
   const {x,z,phase}=p,k=u.type,s=p.facing
-  const arms=u.side===1&&b.arms?liveries[b.arms]:null
+  const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
   const miner=k===0,blade=k===1,ranger=k===2,guard=k===3,heavy=k===4,armored=!miner&&!ranger
   const f=(u.boss?1.23:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
@@ -368,8 +438,13 @@ function fighter({draw,b,t,selected},u,p){
   part(1,armored?plate:leather,lean+.031,shoulder-.083,0,.475*heft,.491,.55*heft)
   if(!miner){
     part(0,cloth,hipX+torso*.63,shoulder-.232,.25*heft,.291,.487,.062,-torso)
-    part(0,gilt,hipX+torso*.63,shoulder-.232,.292*heft,.053,.425,.021,-torso)
-    part(0,gilt,hipX+torso*.63,shoulder-.169,.293*heft,.23,.053,.019)
+    if(u.side<0&&arms){
+      // A single bright chevron reads better than a tiny coat of arms.
+      for(const dir of sides)part(0,arms.metal,hipX+torso*.63+.06*dir,shoulder-.22,.292*heft,.17,.073,.021,-dir*.71-torso)
+    }else{
+      part(0,gilt,hipX+torso*.63,shoulder-.232,.292*heft,.053,.425,.021,-torso)
+      part(0,gilt,hipX+torso*.63,shoulder-.169,.293*heft,.23,.053,.019)
+    }
   }
   if(heavy||guard){
     // Split tabard, with a central fold and a brass-bound lower seam.
