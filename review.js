@@ -7,7 +7,13 @@ import {daily} from './daily.js'
 const copy=value=>JSON.parse(JSON.stringify(value))
 export function recorder(source){
  let tick=0
- const clips=[]
+ const clips=[],moments=[]
+ let contact=false
+ function note(label,x){
+  const last=moments.at(-1)
+  if(last&&tick-last.tick<60&&!source.result)return
+  moments.push({tick,x,label})
+ }
  function capture(){
   clips.push({tick,snapshot:copy(source.checkpoint()),inputs:[]})
   if(clips.length>121)clips.shift()
@@ -15,6 +21,20 @@ export function recorder(source){
  capture()
  function step(){
   tick++
+  for(const [kind,x,,value] of source.events){
+   if(!contact&&['hit','shaft','heavy'].includes(kind)){
+    contact=true;note('First contact',x)
+   }
+   if(kind==='salvo')note(value.split(' · ')[0],x)
+   if(kind==='parry')note('Parry',x)
+   if(kind==='rally')note(source.stage===15?'The Marshal arrives':'Gate reinforcements',x)
+   if(kind==='stone')note(value?'Gate struck':'Road struck',x)
+   if(kind==='cutoff')note('Patrol cut off',x)
+   if(kind==='breach')note('Gate breached',x)
+   if(kind==='terrain')note(value.split(' · ')[0],x)
+  }
+  if(source.result)note(source.result===1?'Victory':'Defeat',source.bases[1].hp<=0?21:source.bases[0].hp<=0?-21:null)
+  while(moments.length&&moments[0].tick<clips[0].tick)moments.shift()
   if(tick%150===0&&!source.result)capture()
  }
  function command(name,arg){
@@ -37,8 +57,7 @@ export function recorder(source){
    for(;;){
     while(index<clip.inputs.length&&clip.inputs[index][0]===current){
      const [,action,arg]=clip.inputs[index++]
-     if(action==='select'){state.selected=state.units[arg]||null;if(state.selected)state.selected.goal=null}
-     else if(action==='move'){if(state.selected)state.selected.goal=arg}
+     if(['select','move','mark'].includes(action))state.lead(action,arg)
      else if(action==='order')state.command(arg)
      else if(action==='train')state.train(arg)
      else if(action==='strike')state.strike()
@@ -49,7 +68,7 @@ export function recorder(source){
     current++
    }
   }
-  return {seek,first:clips[0].tick,last:tick}
+  return {seek,first:clips[0].tick,last:tick,moments:moments.filter(m=>m.tick>=clips[0].tick)}
  }
  return {step,command,reader}
 }

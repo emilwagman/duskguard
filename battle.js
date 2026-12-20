@@ -5,8 +5,8 @@ export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Ar
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
 export const stages=[
  ['Westford','Build a mining crew and train Swordsmen. Gather a company before storming the red gate.',2,'111',7,.64],
- ['Stonebridge','Enemy archers cover the bridge. Screen your bowmen with Swordsmen.',3,'1112',6,.70],
- ['Windmill Hill','The garrison calls for reserves at half strength. Keep a second line ready.',3,'1211',5.9,.72],
+ ['Stonebridge','Screen Archers with Swordsmen. A mixed line helps keep the garrison in check.',3,'1112',6,.70],
+ ['Windmill Hill','Keep both Swordsmen and Archers in the field. More reserves arrive at half gate health.',3,'1211',5.9,.72],
  ['Pine Ridge','Spearmen block arrows. Get two troops past the flag for 4s before the reserves arrive.',4,'2121',6.2,.73],
  ['Frostwatch','Hold for 95 seconds while the villagers escape, or take the enemy gate first.',4,'21131',4.6,.76],
  ['North Pass','Order a Volley when enemy troops mass together. Your garrison fires every 18 seconds on command.',4,'1132',5.6,.77],
@@ -49,7 +49,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
   state:{terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
-  selected:b.units.indexOf(b.selected)})
+  marked:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
   const saved=data.state
   if(data.version!==2||stage!==data.stage||saved.units.length>44||saved.bases.length!==2||!Number.isFinite(saved.time))throw Error('Invalid battle')
@@ -60,6 +60,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(!saved.nextStone)b.nextStone=Math.max(140,20*(1+Math.floor(b.time/20)))
   b.shots=(saved.shots||[]).map(a=>({...a,to:a.to<0?b.bases[-1-a.to]:b.units[a.to]})).filter(a=>a.to)
   b.selected=b.units[data.selected]||null
+  b.marked=b.selected&&b.units[data.marked]?.side===-1?b.units[data.marked]:null
  }
  function add(side,type,x){
  const [,,hp,damage,range,delay]=roster[type],factor=side===1?1:power
@@ -75,6 +76,20 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.miners=()=>b.units.filter(u=>u.side===1&&!u.type).length+b.queue.filter(q=>!q.i).length
  b.can=i=>!b.result&&i>=0&&i<limit&&b.gold>=roster[i][1]&&!b.banned(i)&&b.count()<b.cap&&(i!==0||b.miners()<b.minerCap)
  b.train=i=>{if(b.can(i)){b.gold-=roster[i][1];b.queue.push({i,t:1.55+i*.48,total:1.55+i*.48});return true}return false}
+ // Commands store indices only in the replay. A live mark follows the
+ // same soldier when other units leave the field.
+ b.lead=(action,arg)=>{
+  const unit=b.units[arg]
+  if(action==='select'){
+   b.selected=unit?.side===1&&unit.type?unit:null
+   b.marked=null
+   if(b.selected)b.selected.goal=null
+  }else if(b.selected&&action==='mark'&&unit?.side===-1&&unit.hp>0){
+   b.marked=unit;b.selected.goal=null
+  }else if(b.selected&&action==='move'){
+   b.marked=null;b.selected.goal=arg
+  }
+ }
  b.cast=()=>{if(!b.result&&stage>=6&&!b.banned(2)&&b.mana>=18){b.mana=0;b.units.forEach(u=>{if(u.side===-1)u.hp-=u.type===3?24:48});return true}return false}
  b.strike=()=>{
  const u=b.selected
@@ -84,6 +99,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // A bow can pick off an opposing archer behind the front rank.
  if(u.type===2)victims.sort((a,c)=>Number(c.type===2)-Number(a.type===2))
  if(u.type===4)victims.sort((a,c)=>Number(c.type===-1)-Number(a.type===-1))
+ if(b.marked)victims.sort((a,c)=>Number(c===b.marked)-Number(a===b.marked))
  const struck=victims.slice(0,u.type===2?1:u.type===4?4:3)
  u.aimX=struck.includes(b.bases[1])?b.bases[1].x:struck[0].x
  for(const v of struck){
@@ -139,6 +155,13 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(stage>=2&&wave%2===0){
  const field=[0,0,0,0,0]
  for(const v of b.units)if(v.side>0)field[v.type]++
+ // At the bridge and hill a mixed patrol sorties against an unsupported
+ // line. Leave Story forgiving and give a wiped-out company time to regroup.
+ if((stage===2||stage===3)&&difficulty>0&&wave%6===0&&
+    Boolean(field[1])!==Boolean(field[2])&&b.units.filter(v=>v.side<0).length<=14){
+  add(-1,2);add(-1,1)
+  b.events.push(['reserve',20,0,'21'])
+ }
  if(field[3]>=3&&field[3]>field[2]+field[1]+field[4]){k=1;if(field[2]===0&&stage>=6&&b.units.filter(v=>v.side<0).length<17)add(-1,1)}
  else if(field[4]>=2&&field[4]>field[2]+field[1])k=3
  else if(field[2]>=3&&field[2]>field[1]+field[3])k=3
@@ -182,6 +205,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // gets extra reach for its projecting stonework.
  if(target.type===-1)d-=1.5
  const manual=b.selected===u
+ if(manual&&b.marked?.hp>0){
+  target=b.marked;d=Math.abs(target.x-u.x)
+  if(d>u.range){move(target.x);continue}
+ }
  if(manual&&u.goal!=null&&Math.abs(u.x-u.goal)>.15){move(u.goal);continue}
  if(manual)u.goal=null
  if(!manual&&s===1&&b.order===0&&u.x>-19)move(-19.1)
@@ -192,6 +219,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  else move(b.order===0?-19.2:(b.line??-12)-(u.type===2?3:0)+u.z*.68)}
  }
  b.units=b.units.filter(u=>{if(u.hp>0)return true;if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side]);if(b.selected===u)b.selected=null;return false})
+ if(!b.selected||b.marked?.hp<=0)b.marked=null
  if(b.bases[0].hp<=0||b.oath&&level===5&&b.losses>18)b.result=-1
  else if(watch&&b.bases[1].hp<=0){
  b.breaches++;b.gold+=125;b.bases[0].hp=Math.min(1000,b.bases[0].hp+200)

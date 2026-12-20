@@ -288,3 +288,9 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  html[data-game-viewport] #hud #banner:has(.portrait-medal){--medal:29px;font-size:12px;padding:2px 9px 2px 3px}
  #hud #banner b{font-size:12px}
 }
+#review #moment{color:#ffdc91;white-space:nowrap;min-width:52px}
+@media(max-width:440px){
+ #review div:last-child{width:100%;gap:3px}
+ #review button{padding:5px;min-width:36px;font:700 13px Georgia,serif}
+ #review input{margin:0}
+}

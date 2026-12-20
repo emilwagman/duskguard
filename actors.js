@@ -214,7 +214,7 @@ function gatehouse({b,draw,t},u){
 
 function fighter({draw,b,t,selected},u,p){
   const {x,z,phase}=p,k=u.type,s=p.facing
-  const {coat,ink,silk,meter}=team(u.side)
+  const {coat,ink,silk}=team(u.side)
   const miner=k===0,blade=k===1,ranger=k===2,guard=k===3,heavy=k===4,armored=!miner&&!ranger
   const f=(u.boss?1.23:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
   const elapsed=b.time-(u.hit??-10),wounded=b.time-(u.flash??-10)
@@ -261,9 +261,9 @@ function fighter({draw,b,t,selected},u,p){
   if(chosen){
     for(let i=0;i<16;i++){
       const angle=i*tau/16
-      part(5,i%2?gilt:brass,.747*Math.sin(angle),.066,.747*Math.cos(angle),.29,.032,.066,0,angle)
+      part(5,i%2?0xffe798:brass,.775*Math.sin(angle),.066,.775*Math.cos(angle),.31,.048,.095,0,angle)
     }
-    part(2,gilt,0,2.77+.045*Math.sin(t*4),.15,.29,.232,.19,Math.PI)
+
   }
   // The supporting boot moves back by the distance travelled. The other rolls
   // onto the toe, swings forward, then sets the heel before taking weight.
@@ -503,18 +503,78 @@ function fighter({draw,b,t,selected},u,p){
     part(1,bronze,sx,sy+.162,sz+.144,.165,.164,.083)
     part(1,gilt,sx,sy+.162,sz+.176,.094,.093,.052)
   }
-  if(chosen||u.boss||u.hp<u.max)bar(draw,x,(u.boss?2.86:heavy?2.592:2.471)*f,z+.22,clamp(u.hp/u.max),meter,u.boss?1.76:1.034*f,u.boss?.105:.071)
+  // The orthographic camera rises one unit per four units of depth.
+  // Reserve helmet space even for healthy units that have no visible bar.
+  p.crown=(u.boss?2.72:heavy?2.57:guard?2.32:2.24)*f-z*.25
+}
+
+function indicators({draw,selected,b},visible){
+  const labels=[]
+  for(const u of visible){
+    const p=formation.get(u),ratio=clamp(u.hp/u.max)
+    if(ratio<(p.life??ratio)){
+      p.was=p.life
+      p.lostAt=b.time
+    }
+    p.life=ratio
+    if(u!==selected&&u!==b.marked&&!u.boss&&ratio>=1)continue
+    // Keep unit order within each priority so moving ranks don't swap rows.
+    p.priority=u===selected?0:u===b.marked||u.boss?1:ratio<.3?2:3
+    labels.push(u)
+  }
+  labels.sort((a,b)=>formation.get(a).priority-formation.get(b).priority)
+  const placed=[]
+  for(const u of labels){
+    const p=formation.get(u),x=p.x,chosen=u===selected||u===b.marked
+    const w=chosen?1.31:u.boss?1.57:.84,h=chosen?.139:u.boss?.13:.105
+    let floor=p.crown
+    for(const v of visible){
+      const other=formation.get(v)
+      if(Math.abs(x-other.x)<w*.5+.35)floor=Math.max(floor,other.crown)
+    }
+    let y=floor+(chosen?.47:.176)
+    // Bottom-up packing in projected space. In extreme piles keep the most
+    // useful bars by the troops rather than stacking a column into the HUD.
+    for(const q of placed){
+      if(Math.abs(x-q.x)<(w+q.width)*.5+.15&&y>q.bottom-.125&&y<q.top+.125)y=q.top+.136
+    }
+    if(y>floor+1.36)continue
+    p.width=w
+    p.bottom=y-(chosen?.41:.107)
+    p.top=y+(chosen?.166:.107)
+    let i=placed.length
+    while(i&&placed[i-1].bottom>p.bottom)i--
+    placed.splice(i,0,p)
+    // Place on one plane in front of raised weapons, outside captured poses.
+    const z=4
+    y+=z*.25
+    if(chosen){
+      draw(5,u===b.marked?0xff653b:0xffdb72,x,y,z-.05,w+.2,h+.155,.041)
+      for(const side of sides){
+        draw(5,black,x+side*.104,y-.266,z,.339,.133,.04,side*.579)
+        draw(5,u===b.marked?0xff653b:0xffdf74,x+side*.104,y-.254,z+.05,.277,.076,.033,side*.579)
+      }
+    }
+    const ratio=p.life
+    const lost=((p.was??ratio)-ratio)*(1-smooth((b.time-(p.lostAt??-1)-.045)/.28))
+    draw(5,black,x,y,z,w+.096,h+.078,.04)
+    if(lost>.005)draw(5,0xffdea6,x+w*(ratio+lost*.5-.5),y,z+.045,w*lost,h,.032)
+    if(ratio>0)draw(5,u.side===1?0x69beff:0xff6952,x-w*(1-ratio)/2,y,z+.045,w*ratio,h,.032)
+  }
 }
 export function actors(context){
   const {b,focus,width,t}=context
   arrange(b,t)
+  const visible=[]
   for(const u of b.bases)if(Math.abs(u.x-focus)<width*.5+4.5)gatehouse(context,u)
   for(const u of b.units){
     const p=actorPosition(u)
     if(Math.abs(p.x-focus)<width*.5+3.45){
+      visible.push(u)
       context.beginFighter?.(u,p)
       fighter(context,u,p)
       context.endFighter?.()
     }
   }
+  indicators(context,visible)
 }

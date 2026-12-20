@@ -115,7 +115,7 @@ export function pick(e,b){
  const innerWidth=canvas.clientWidth,innerHeight=canvas.clientHeight
  let best=Infinity,unit
  for(let u of b.units){
- if(u.side!==1||!u.type)continue
+ if(!u.type)continue
  let at=actorPosition(u),p=new T.Vector3(at.x,u.type===4?1.3:1.05,at.z).project(camera)
  let d=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
  if(d<best&&d<Math.max(26,innerHeight/height*1.25)){best=d;unit=u}

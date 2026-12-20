@@ -262,6 +262,21 @@ export function sound(name, position=0) {
   } else if (x) bus=gain(stereo(effects,pan),level)
   const v=.88+Math.random()*.24
   switch (name) {
+    case 'bell':
+      // Slightly inharmonic partials and a long, low hum of cast bronze.
+      for (const [ratio,amp,decay] of [[.5,.075,3.8],[1,.13,3.1],[1.19,.058,2.4],[1.51,.042,1.9],[2.02,.051,1.4],[2.73,.024,.82]]) {
+        tone(bus,at,294*ratio,decay,amp)
+        tone(bus,at+.66,293*ratio,decay*.86,amp*.72)
+      }
+      metal(bus,at,613,.048)
+      break
+    case 'forge':
+      for(let i=0;i<3;i++){
+        const strike=at+i*.29
+        metal(bus,strike,445+18*i,.078)
+        brush(bus,strike,1710,.63,.17,.08,348)
+      }
+      break
     case 'select':
       brush(bus,at,1400,.05,.15)
       tone(bus,at,525*v,.095,.105,'gut',306*v)
