@@ -346,7 +346,13 @@ function fighter({draw,b,t,selected},u,p){
   const {x,z,phase}=p,k=u.type,s=p.facing
   const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
-  const miner=k===0,blade=k===1,ranger=k===2,guard=k===3,heavy=k===4,armored=!miner&&!ranger
+  const miner=k===0,blade=k===1,ranger=k===2,guard=k===3,heavy=k===4
+  // Dress the levy by campaign chapter. Keep combat motion independent of kit.
+  const stage=b.stage??15,melee=blade||guard||heavy
+  const buckler=blade&&stage>=4,armored=guard||heavy||(blade&&stage>=7)
+  const veteran=blade&&stage>=10
+  const style=Math.round(phase/2.39)%4
+  const hair=[0x3c2119,0x94421e,0x281e1a,0x784121][style]
   const f=(u.boss?1.23:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
   const elapsed=b.time-(u.hit??-10),wounded=b.time-(u.flash??-10)
   const blocked=b.time-(u.blocked??-10)
@@ -380,21 +386,21 @@ function fighter({draw,b,t,selected},u,p){
     smooth(blocked/.27)*(1-smooth((blocked-2.36)/.64)):0
   const bash=guard&&special&&!thrown?hit:0
   const sling=guard&&aimed?1:thrown?1-smooth(driven/.29):0
-  const effort=armored?hit*(1-.45*p.brace):0
-  const skin=phase%3<1?0xc7865b:0xe9aa78,hand=armored?iron:skin
-  const plate=u.boss?brass:heavy?0x919ba7:steel,trim=u.boss?gilt:edge,cloth=coat
+  const effort=melee?hit*(1-.45*p.brace):0
+  const skin=phase%3<1?0xd39161:0xffbc83,hand=armored?iron:skin
+  const plate=u.boss?brass:heavy?0x919ba7:steel,trim=u.boss?gilt:edge,cloth=blade||ranger?silk:coat
   const {pace,gait,brace}=p
   const step=Math.cos(tau*gait)*pace
   const breath=Math.sin(t*3.1+phase)
   const dig=miner&&!u.moving&&!u.load?(1+Math.sin(b.time*6.8+phase))*.5:0
   const distance=clamp((p.reach??u.range??0)/f-(guard?1.8:heavy?2.1:1.3),-.22,.35)
-  const shift=armored?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
+  const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
   const hipX=shift-.045*damage
   const lunge=hit*(guard?.148:heavy?.193:ranger?.012:.133)*(special?1.22:1)
   const torso=.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)-damage*.179-.046*parry+(miner?.079:0)
   const lean=hipX+torso
   const bob=-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
-  const shoulder=1.575+bob,hips=.978+bob*.63,headX=.051+lean-.066*damage,headY=1.917+bob-.042*damage-.068*stagger
+  const shoulder=1.575+bob,hips=.978+bob*.63,headX=.051+lean-.066*damage,headY=1.982+bob-.042*damage-.068*stagger
   const heft=heavy?1.27:guard?1.115:1
   const chosen=u===selected
   function part(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
@@ -432,13 +438,13 @@ function fighter({draw,b,t,selected},u,p){
     link(6,armored?iron:hide,hipX,hips,knee,ky,lane,.183)
     link(6,armored?plate:hide,knee,ky,ankle,ay,lane,.148)
     part(1,armored?trim:hide,knee,ky,lane+.033,.177,.198,.188)
-    part(0,armored?iron:black,ankle+.049,ay-.021,lane,.274,.14,.151,tilt)
-    part(1,armored?plate:hide,ankle+.143,ay-.023+tilt*.138,lane,.147,.117,.146,tilt-.092)
+    part(0,armored?iron:black,ankle+.049,ay-.021,lane,.316,.158,.19,tilt)
+    part(1,armored?plate:hide,ankle+.143,ay-.023+tilt*.138,lane,.183,.143,.172,tilt-.092)
     if(armored)link(6,trim,knee+.027,ky-.09,ankle+.026,ay+.064,.08+lane,.035)
   }
   // Split mantle panels. The lower folds lag behind the upper section when
   // charging, falling back or recoiling from a heavy blow.
-  if(!miner){
+  if(guard||heavy||ranger||veteran){
     const hem=heavy?.383:ranger?.751:.576
     const billow=(bound?.356:.238)*pace+.137*hit+.101*sweep+.051*wind-.088*damage
     for(const a of sides){
@@ -459,10 +465,10 @@ function fighter({draw,b,t,selected},u,p){
   const leather=miner?0x825432:cloth
   part(6,leather,hipX+.007,hips+.026,0,.412*heft,.345,.479*heft,0,.395)
   part(6,armored?iron:leather,hipX+.004,hips-.125,0,.445*heft,.134,.488*heft,0,.395)
-  if(armored)for(let i=0;i<3;i++)part(6,i%2?iron:steel,hipX+.004,hips-.153+i*.05,0,.45*heft,.024,.493*heft,0,.395)
+  if(!armored&&!miner)part(6,coat,hipX+.004,hips-.145,0,.498,.121,.546,0,.395)
   part(6,armored?plate:leather,hipX+torso*.54,1.372+bob,0,.409*heft,.576,.478*heft,-torso*1.5,.394)
   part(1,armored?plate:leather,lean+.031,shoulder-.083,0,.475*heft,.491,.55*heft)
-  if(!miner){
+  if(armored){
     part(0,cloth,hipX+torso*.63,shoulder-.232,.25*heft,.291,.487,.062,-torso)
     if(u.side<0&&arms){
       // A single bright chevron reads better than a tiny coat of arms.
@@ -485,29 +491,17 @@ function fighter({draw,b,t,selected},u,p){
   part(0,brass,hipX+.114,hips+.134,.24*heft,.109,.089,.056)
   part(6,armored?iron:skin,lean,shoulder+.143,0,.202,.24,.218)
   part(6,cloth,lean,shoulder+.125,0,.425*heft,.102,.452*heft,0,.39)
-  if(armored){
-    // Riveted bascinet with a narrow cutout and projecting hinged visor.
-    part(6,iron,headX,headY-.034,0,.357,.33,.365,0,.393)
-    part(1,plate,headX-.01,headY+.084,0,.426,.405,.43)
-    part(6,trim,headX,headY+.066,0,.443,.045,.428,0,.393)
-    part(0,black,headX+.114,headY+.019,.143,.229,.064,.08,.063)
-    part(1,plate,headX+.132,headY-.079,.019,.268,.181,.346,.14)
-    part(0,trim,headX+.163,headY-.025,.153,.143,.029,.035,.092)
-    part(1,brass,headX-.029,headY+.017,.181,.069)
-    for(let n=0;n<3;n++)part(0,iron,headX+.117+n*.041,headY-.075,.178,.018,.045,.017,.155)
-    if(blade){
-      // A low sallet with a flared neck guard.
-      part(1,plate,headX-.128,headY+.043,0,.329,.279,.398,.43)
-      part(6,trim,headX-.088,headY+.068,0,.559,.034,.46,.316,.39)
-    }
+  if(heavy||guard){
+    // A broad shadowed eye slit survives even at phone size.
+    part(6,iron,headX,headY-.034,0,.465,.445,.475,0,.393)
+    part(1,plate,headX-.01,headY+.095,0,.575,.546,.562)
+    part(0,black,headX+.137,headY+.005,.162,.322,.107,.136,.063)
+    part(1,plate,headX+.156,headY-.126,.019,.352,.242,.459,.14)
+    part(6,trim,headX,headY+.102,0,.584,.068,.578,0,.393)
+    part(1,brass,headX-.079,headY+.004,.241,.096)
     if(guard){
-      // Broad brim distinguishes the levy spearman from a closed great helm.
-      part(6,iron,headX-.012,headY+.072,0,.652,.063,.583,-.032,.39)
-      part(6,trim,headX-.012,headY+.102,0,.648,.031,.587,-.032,.39)
-    }
-    if(guard||heavy){
-      part(2,plate,headX-.017,headY+.233,0,.285,.239,.278,.141)
-      part(6,brass,headX,headY+.128,0,.401,.038,.397)
+      part(6,iron,headX-.021,headY+.072,0,.82,.098,.741,-.032,.39)
+      part(6,trim,headX-.021,headY+.115,0,.811,.054,.737,-.032,.39)
     }
     if(heavy){
       // High gorget and the trailing horsehair crest of a household knight.
@@ -532,23 +526,40 @@ function fighter({draw,b,t,selected},u,p){
       }
     }
   }else{
-    // Open faces, linen caps and a hood. The worker's leather pack fills on return.
-    part(1,skin,headX,headY,0,.326,.398,.324,-lean*.43)
-    part(1,skin,headX+.156,headY+.004,.047,.093,.092,.096)
-    part(1,0x543225,headX+.046,headY-.106,.032,.246,.209,.266,.146)
-    part(0,black,headX+.096,headY+.047,.133,.038,.031,.023)
-    part(1,skin,headX-.063,headY-.003,.148,.073,.098,.061)
-    part(1,miner?hide:ink,headX-.111,headY+.045,-.034,.257,.368,.336)
-    part(1,miner?0xc6aa7c:cloth,headX-.04,headY+.158,0,.412,.233,.405)
-    part(6,miner?hide:ink,headX-.019,headY+.119,0,.42,.055,.421)
+    // Exaggerated profiles. The jaw, nose and brow face the opposing line.
+    const nod=.024*step+.016*breath+.055*wind-.032*hit
+    const cx=headX,cy=headY+nod
+    const beard=miner||style===1||style===3
+    part(1,skin,cx,cy,0,.496,.546,.489)
+    part(1,skin,cx+.228,cy-.024,.063,.154,.128,.145)
+    part(1,beard?hair:skin,cx+.05,cy-.159,.018,.391,beard?.306:.215,.414,.16)
+    part(0,black,cx+.138,cy+.025,.194,.06,.085,.043)
+    part(0,hair,cx+.128,cy+.089,.197,.145,.047,.044,-.23-wind*.16)
+    part(1,miner?hide:ranger?ink:hair,cx-.139,cy+.046,-.024,.329,.474,.497)
+    part(1,skin,cx-.086,cy-.027,.234,.119,.149,.092)
     if(miner){
+      part(1,0xe3c691,cx-.055,cy+.211,0,.579,.288,.527,.113)
+      part(6,coat,cx-.023,cy+.16,0,.59,.109,.568)
       part(0,oak,-.227+lean*.53,shoulder-.128,-.036,.315,.478,.4,.166)
       for(const j of sides)part(0,bronze,-.227+lean*.53,shoulder-.141+j*.153,-.036,.35,.049,.427,.166)
       if(u.load)for(const a of sides)part(1,a===1?brass:gilt,-.308+lean*.5+.059*a,shoulder+.169,.078*a,.187,.178,.187)
+    }else if(ranger){
+      part(1,cloth,cx-.068,cy+.189,0,.633,.406,.594)
+      part(2,cloth,cx-.356,cy+.22,0,.399,.531,.455,1.289)
+      part(6,hide,lean-.359,shoulder-.083,-.255,.217,.742,.234,.492)
+      for(let i=0;i<3;i++)part(0,0xffe6ad,lean-.531-i*.085,shoulder+.351+i*.027,-.23,.061,.345,.056,.344+i*.119)
+    }else if(armored){
+      // Iron skullcaps leave the footmen's faces visible among the spears.
+      part(1,plate,cx-.046,cy+.153,0,.591,.454,.586)
+      part(6,stage>=13?gilt:trim,cx-.019,cy+.137,0,.624,.08,.597,0,.39)
+      part(1,plate,cx-.177,cy-.024,.184,.236,.319,.19,.28)
     }else{
-      part(2,cloth,headX-.225,headY+.172,0,.279,.401,.32,1.399)
-      part(6,hide,-.317,1.447,-.255,.204,.687,.204,.432)
-      for(let i=0;i<3;i++)part(0,0xe8dbc0,-.478-i*.051,1.864+i*.031,-.23,.035,.301,.038,.344+i*.084)
+      part(1,hair,cx-.041,cy+.198,0,.558,.293,.534)
+      part(1,hair,cx+.108,cy+.233,0,.339,style===2?.324:.201,.445,.34)
+      if(buckler){
+        part(6,cloth,cx-.031,cy+.143,0,.602,.103,.58,-.058,.39)
+        link(0,coat,cx-.244,cy+.146,cx-.497,cy+.078+.045*step,.06,.091)
+      }
     }
   }
   // Paired grips on long tools, high string hand for a longbow draw.
@@ -573,9 +584,12 @@ function fighter({draw,b,t,selected},u,p){
     const pulling=ranger&&a===1?drawstring:0
     const ex=((hx+lean)*.5+uy*bicep)*(1-pulling)+(lean-.334)*pulling
     const ey=((hy+shoulder)*.5-ux*bicep)*(1-pulling)+(shoulder+.038)*pulling
-    link(6,miner?0xcfb992:iron,lean,shoulder,ex,ey,l,.168)
-    link(6,armored?plate:miner?skin:cloth,ex,ey,hx,hy,l,.139)
-    part(1,hand,hx,hy,l,.165,.173,.166)
+    link(6,armored?iron:leather,lean,shoulder,ex,ey,l,.223)
+    if(miner||blade&&!armored){
+      link(6,0xf5ddb1,ex,ey,ex+.32*(lean-ex),ey+.32*(shoulder-ey),l,.246)
+    }
+    link(6,armored?plate:ranger?hide:skin,ex,ey,hx,hy,l,.171)
+    part(1,hand,hx,hy,l,.203,.214,.203)
     if(armored){
       part(1,iron,ex,ey,l,.182,.199,.193)
       link(6,heavy?brass:trim,hx+.16*(ex-hx),hy+.16*(ey-hy),hx+.29*(ex-hx),hy+.29*(ey-hy),l,.172)
@@ -583,7 +597,6 @@ function fighter({draw,b,t,selected},u,p){
     part(1,armored?plate:leather,lean-.048,shoulder,l,.321*heft,.279,.219)
     if(armored&&a===1){
       part(0,trim,lean-.044,shoulder-.038,l+.102,.29,.042,.034,.1)
-      for(const q of sides)part(1,brass,lean-.044+q*.079,shoulder+.037,l+.096,.038)
     }
   }
   const shieldX=lean+.334+.282*bash-.091*damage+.171*brace+(.22-.115*brace)*parry-.091*sweep
@@ -595,7 +608,8 @@ function fighter({draw,b,t,selected},u,p){
     arm(1,ranger?nock:gx,ranger?bowY:gy)
     if(miner||heavy)arm(-1,gx+.202*dx,gy+.202*dy)
     else if(ranger)arm(-1,bowX,bowY)
-    else arm(-1,shieldX,shieldY)
+    else if(buckler)arm(-1,shieldX,shieldY)
+    else arm(-1,shieldX+.19*step-.29*hit,shieldY+.12*wind-.08*step)
   }
   // Expose the true weapon path for the renderer. These coordinates
   // include facing, formation rank, profile scaling and body motion.
@@ -603,8 +617,8 @@ function fighter({draw,b,t,selected},u,p){
   p.thrust=guard||stab;p.rising=reverse
   if(ranger){
     for(const a of sides){
-      link(0,oak,bowX,bowY,bowX-.046,bowY+a*.546,.266,.065)
-      link(0,oak,bowX-.046,bowY+a*.546,bowX-.276,bowY+a*.981,.266,.048)
+      link(0,oak,bowX,bowY,bowX-.046,bowY+a*.546,.266,.091)
+      link(0,oak,bowX-.046,bowY+a*.546,bowX-.276,bowY+a*.981,.266,.072)
       link(0,0xeee0bf,bowX-.276,bowY+a*.981,nock,bowY,.283,.015)
     }
     if((aimed||winding)&&drawstring>.02){
@@ -633,15 +647,15 @@ function fighter({draw,b,t,selected},u,p){
       p.tipZ=z+.28*f
     }
     link(0,hide,gx-.214*dx,gy-.214*dy,gx,gy,.278,.078)
-    link(0,blade?edge:oak,gx,gy,ax,ay,.28,blade?.109:.079)
+    link(0,blade?edge:oak,gx,gy,ax,ay,.28,blade?.145:.098)
     if(miner){
       part(0,iron,ax,ay,.288,.542,.111,.102,-angle)
       for(const a of sides)part(3,steel,ax+a*dy*.276-dx*.069,ay-a*dx*.276-dy*.069,.29,.107,.296,.113,-angle-.64*a)
     }else if(blade){
       part(1,brass,gx-.214*dx,gy-.214*dy,.28,.126)
-      part(3,silver,ax,ay,.28,.129,.333,.091,-angle)
-      part(0,brass,gx+.128*dx,gy+.128*dy,.287,.396,.064,.125,-angle)
-      link(0,silver,gx+.17*dx,gy+.17*dy,ax,ay,.342,.035)
+      part(3,silver,ax,ay,.28,.157,.333,.107,-angle)
+      part(0,armored?brass:iron,gx+.128*dx,gy+.128*dy,.287,.424,.086,.144,-angle)
+      if(armored)link(0,silver,gx+.17*dx,gy+.17*dy,ax,ay,.342,.035)
     }else{
       part(0,iron,ax,ay,.278,.434,.218,.193,-angle)
       part(0,plate,ax+dy*.223,ay-dx*.223,.279,.114,.281,.244,-angle)
@@ -651,7 +665,7 @@ function fighter({draw,b,t,selected},u,p){
       part(6,iron,ax+.122*dx,ay+.122*dy,.28,.126,.112,.115,-angle)
     }
   }
-  if(blade){
+  if(buckler){
     // Small iron-rimmed buckler seen edge-on behind the sword hand.
     const sx=shieldX+.059+.084*wind,sy=shieldY-.052+.119*brace
     part(1,trim,sx,sy,-.345,.635,.743,.177)
@@ -679,7 +693,7 @@ function fighter({draw,b,t,selected},u,p){
   }
   // The orthographic camera rises one unit per four units of depth.
   // Reserve helmet space even for healthy units that have no visible bar.
-  p.crown=(u.boss?2.72:heavy?2.57:guard?2.32:2.24)*f-z*.25
+  p.crown=(u.boss?2.82:heavy?2.65:2.46)*f-z*.25
 }
 
 function indicators({draw,selected,b},visible){
