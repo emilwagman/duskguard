@@ -165,3 +165,7 @@ html[data-game-viewport=low] #screen-help p{font-size:14px;line-height:1.3;margi
 }
 #hud.danger #orders button:nth-child(2){background:#812919;color:#fff4bb;box-shadow:inset 0 0 0 2px #ffd579,0 0 13px #d7802e}
 #hud.danger #banner{background:#591807ef;color:#fff6d5;border:1px solid #edb16f}
+/* Disable double-tap magnification on the title, maps and modal backdrops too.
+   Dialogs retain one-finger scrolling on short landscape displays. */
+html,body,dialog,dialog::backdrop,dialog *,button,button *{touch-action:manipulation}
+body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,body.fighting #hud *{touch-action:none}

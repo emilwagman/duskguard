@@ -1,3 +1,4 @@
+import {installTouchGuard} from './touch.js'
 import {oaths,captains} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {dress} from './hud.js'
@@ -247,14 +248,10 @@ for(let i=0;i<42;i++){
  spark.style.cssText='left:'+Math.random()*91+'%;top:'+(50+Math.random()*50)+'%;animation-delay:-'+Math.random()*10+'s'
  $('#embers').append(spark)
 }
-for(const type of ['gesturestart','gesturechange','touchmove','wheel']){
- document.addEventListener(type,e=>{
- if(!visible||map.open||panel.open||splash.open)return
- if(type==='wheel'&&!e.ctrlKey&&!e.metaKey)return
- if(type==='touchmove'&&e.touches.length<2)return
- e.preventDefault()
- },{passive:false})
-}
+installTouchGuard()
+document.addEventListener('wheel',e=>{
+ if(visible&&!map.open&&!panel.open&&!splash.open&&(e.ctrlKey||e.metaKey))e.preventDefault()
+},{passive:false})
 dress()
 setupFullscreen()
 $('#error').textContent=''

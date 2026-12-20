@@ -59,8 +59,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false){
  b.count=()=>b.units.filter(u=>u.side===1).length+b.queue.length
  b.miners=()=>b.units.filter(u=>u.side===1&&!u.type).length+b.queue.filter(q=>!q.i).length
  b.can=i=>!b.result&&i>=0&&i<limit&&b.gold>=roster[i][1]&&!b.banned(i)&&b.count()<b.cap&&(i!==0||b.miners()<b.minerCap)
- b.train=i=>{if(b.can(i)){b.gold-=roster[i][1];b.queue.push({i,t:1.55+i*.48,total:1.55+i*.48});return true}}
- b.cast=()=>{if(!b.result&&stage>=6&&!b.banned(2)&&b.mana>=18){b.mana=0;b.units.forEach(u=>{if(u.side===-1)u.hp-=u.type===3?24:48});return true}}
+ b.train=i=>{if(b.can(i)){b.gold-=roster[i][1];b.queue.push({i,t:1.55+i*.48,total:1.55+i*.48});return true}return false}
+ b.cast=()=>{if(!b.result&&stage>=6&&!b.banned(2)&&b.mana>=18){b.mana=0;b.units.forEach(u=>{if(u.side===-1)u.hp-=u.type===3?24:48});return true}return false}
  b.strike=()=>{
  const u=b.selected
  if(b.result||!u||u.special>0)return false

@@ -82,6 +82,29 @@ export function makeRoad(scene){
     oval(i%2?rock:dry,x,y,r*1.12,r*.63)
    }
   }
+  // Scuffed boot prints and shallow puddles collect in the older cart tracks.
+  // Bake these into the regional tile once instead of spawning mesh decals.
+  if(level===2||level===4){
+   for(let j=0;j<7;j++){
+    const x=rand()*W,y=rut(x,j%2?-1:1)+rand()*28-14
+    const radius=22+rand()*39
+    ctx.globalAlpha=.6
+    oval(mud,x,y,radius+4,15)
+    oval(level===2?'#aab9c5':'#687171',x,y,radius,12)
+    ctx.globalAlpha=.49
+    oval('#d9c7aa',x-radius*.2,y+5,radius*.48,1.43)
+    oval('#b3bfc7',x+radius*.4,y-4,radius*.31,1.19)
+   }
+  }
+  for(let n=0;n<3;n++)for(let j=0;j<29;j++){
+   const x=j*W/29+rand()*7,y=rut(x,n-1)+(j%2?7:-7)+13*Math.cos(x*.018)
+   const tilt=(j%2?1:-1)*.172
+   ctx.globalAlpha=level===5?.09:.21
+   oval(mud,x,y,8,4,tilt)
+   oval(mud,x-11,y-10*tilt,3,3.8,tilt)
+   ctx.globalAlpha=.13
+   oval(rock,x,y-3,6,.83,tilt)
+  }
   ctx.globalAlpha=1
   const shade=ctx.createLinearGradient(0,0,0,H)
   shade.addColorStop(0,'#151c2790');shade.addColorStop(.24,'#25211d0a')

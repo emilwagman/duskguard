@@ -32,7 +32,7 @@ sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.bias=-.0002
 sun.shadow.normalBias=.035
 const shape=[new T.BoxGeometry(),new T.DodecahedronGeometry(.55),new T.ConeGeometry(.5,1,7),new T.OctahedronGeometry(.65),new T.SphereGeometry(.5,12,8),new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,8),new T.OctahedronGeometry(.65)]
-const capacities=[4700,2400,1500,1400,600,850,1700,600]
+const capacities=[4700,2400,1500,1400,600,850,2300,600]
 const pools=shape.map((g,i)=>{
  const lit=![4,5,7].includes(i)
  const mesh=new T.InstancedMesh(g,lit?new T.MeshStandardMaterial({flatShading:true,roughness:.72}):new T.MeshBasicMaterial({fog:false}),capacities[i])
@@ -82,7 +82,7 @@ function stamp(batch,c,x,y,z,w,h=w,flat=false){
  obj.updateMatrix()
  batch.setMatrixAt(batch.count,obj.matrix);batch.setColorAt(batch.count++,color.set(c))
 }
-const light=(...args)=>stamp(lights,...args)
+const light=(c,x,y,z,w,h=w)=>stamp(lights,c,x,y,z,w,h)
 const shadow=(x,z,w,d)=>stamp(shadows,0x211c23,x,.018,z,w,d,true)
 let quality=1,frames=0,elapsed=0
 export const canvas=R.domElement
@@ -175,7 +175,11 @@ export function burst(name,x=focus,z=0,side=1){
  if(name==='victory'||name==='defeat'){win=side;shake=.18}
  if(still)return
  if(name==='pulse')pulse=1
- if(name==='incoming')rain(x,z,-1)
+ if(name==='incoming'){
+  // The main wave converges during the countdown. A few late shafts
+  // strike the road beside each unguarded unit after the first impact.
+  rain(x,z,-1)
+ }
  if(Math.abs(focus-x)<width/2)shake=Math.max(shake,name==='heavy'?.115:name==='block'?.044:0)
  const big=name==='victory'||name==='defeat'
  const n={hit:5,block:9,heavy:13,fall:3,gold:5,train:0,victory:64,defeat:48}[name]||0
@@ -219,6 +223,15 @@ function projectiles(b,dt){
   const launch=a.high?4.08:1.47,land=a.to.type===-1?1.69:1.19
   const apex=.11*Math.abs(dx)+(a.high?.05:.39)
   arrow(a.x+dx*p,launch+(land-launch)*p+4*p*(1-p)*apex,a.z+(goal.z-a.z)*p,dx,land-launch+4*apex*(1-2*p))
+ }
+ if(!still&&b.warning>0&&b.warning<.75){
+  // Draw from simulation time so the last shield order works even at 2x.
+  for(let i=0;i<24;i++){
+   const p=1-b.warning/(.49+.24*(i%7)/6)
+   if(p<=0)continue
+   const x=b.targetX+((i*13)%24-11.5)*.422
+   arrow(x+9*(1-p),10.4-5.22*p-3.98*p*p,-1.7+((i*17)%23)*.148,-9,-5.22-7.96*p)
+  }
  }
  if(pulse){
   for(const u of b.units)if(u.side<0){
