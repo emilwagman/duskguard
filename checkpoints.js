@@ -30,6 +30,14 @@ export function checkpoints(cleared,storage){
   }catch{}
  }
  return {
+  reset(profile){
+   // Remove only this game's slots, including battles held in memory.
+   for(const [kind,key] of Object.entries(keys)){
+    storage.removeItem(key)
+    delete saved[kind]
+   }
+   storage.setItem('duskguard-v2',JSON.stringify(profile))
+  },
   get:kind=>saved[kind],
   write(b){
    const kind=slot(b)

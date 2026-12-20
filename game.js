@@ -147,6 +147,22 @@ function letters(stage,back){
  const film=stage===15&&(!visible||b?.result)&&!calm?'<button id="film">Watch First light</button>':''
  buttons('<section class="letters">'+head+body+film+nav+'</section>',{back,film:epilogue,older:()=>letters(stage-1,back),later:()=>letters(stage+1,back)})
 }
+function confirmReset(){
+ const cancel=()=>controlsMenu(forge)
+ buttons('<small>Campaign · '+save.cleared+' / 15</small><h1>Reset progress?</h1><p>Erase all victories, upgrades, banners, records and unfinished battles in this browser? You’ll start at Westford on Standard. Sound and controls stay the same.</p><p>This cannot be undone.</p><div class="row"><button id="cancelReset" class="primary">Cancel</button><button id="erase">Erase progress</button></div>',{
+  cancelReset:cancel,
+  erase:()=>{
+   const fresh={cleared:0,perks:[0,0,0],best:{},difficulty:1,muted:save.muted,settings:save.settings}
+   try{slots.reset(fresh)}catch{
+    buttons('<h1>Reset incomplete</h1><p>Could not update browser storage. Check site permissions and try again.</p><button id="back">Back</button>',{back:cancel})
+    return
+   }
+   save=fresh;current=1;b=null;recording=null;review=null;lastWrite=0
+   title()
+  }
+ })
+ $('#cancelReset').focus()
+}
 function controlsMenu(back){
  const s=save.settings
  const rows=sliders.map(([id,label,min,max])=>'<label>'+label+'<input id="'+id+'-mix" type="range" min="'+min+'" max="'+max+'" step="5" value="'+s[id]+'"><output id="'+id+'-value">'+s[id]+'%</output></label>').join('')
@@ -154,7 +170,8 @@ function controlsMenu(back){
  const haptics=typeof navigator.vibrate==='function'
  const options=toggle('soundSwitch','Sound',!save.muted)+toggle('shakeSwitch','Shake',!calm&&s.shake!==false)+(haptics?toggle('tapSwitch','Haptics',!!s.taps):'')
  function update(){applySettings();persist();controlsMenu(back)}
- buttons('<section class="controls-menu"><h1>Controls</h1>'+rows+'<div class="row">'+options+'</div><div class="row"><button id="defaults">Reset controls</button><button id="done" class="primary">Done</button></div></section>',{
+ buttons('<section class="controls-menu"><h1>Controls</h1>'+rows+'<div class="row">'+options+'</div><div class="row"><button id="defaults">Reset controls</button>'+(splash.open?'<button id="resetProgress">Reset progress</button>':'')+'<button id="done" class="primary">Done</button></div></section>',{
+  resetProgress:confirmReset,
   soundSwitch:()=>{save.muted=!save.muted;update();if(!save.muted){unlock();sound('select')}},
   shakeSwitch:()=>{s.shake=s.shake===false;update()},
   tapSwitch:()=>{s.taps=!s.taps;update();vibrate(14)},
