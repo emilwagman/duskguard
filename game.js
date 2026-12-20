@@ -199,7 +199,7 @@ function guide(back,section=0){
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Your 20 slots include queued troops.'],
    ['Command the line','Hold at the front. Fall back to the gate. Flick to scout, tap to brake. Orders recenter the view.'],
    ['Time a parry','Switch to Hold just before impact. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
-   ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, even during parry cooldown. Then Attack.']
+   ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
   ],[],
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, half gate health ends the extra fire.'],
@@ -585,7 +585,7 @@ function frame(now){
  if(name==='breach'){banner('Gate breached · +125 gold · Keep repaired');sound('upgrade');burst('heavy',21,0)}
  if(name==='rally')banner(b.stage===15?'The Marshal has joined the defense':'Enemy reinforcements at the keep')
  if(name==='horn'){sound('rally');continue}
- if(name==='salvo'){banner(value,2.1);continue}
+ if(name==='salvo'){if(victim)sound('watch');banner(value,2.1);continue}
  if(name==='reserve'&&b.stage<=3&&value==='21'){sound('watch');banner('Patrol incoming · Mix swords and bows',3);continue}
  if(name==='reserve'){sound('watch');banner(captains[b.level-1][0]+' sends '+[...value].map(i=>roster[i][0]).join(' + '));continue}
  sound(name==='incoming'?'bow':name,(x-position().focus)/position().width*2)
@@ -605,7 +605,7 @@ function frame(now){
   const ahead=b.locked===b.nextStone?b.aimed:b.units.filter(u=>u.type&&u.side===1&&u.x>=0).length>=2
   banner((ahead?'Their gate targeted':'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
- if(b.warning>0&&!b.result)banner((b.order===1?'Shields up':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
+ if(b.warning>0&&!b.result)banner((b.order===1?'Shields up':b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  const marshal=b.stage===15&&b.units.find(u=>u.overhead)
  if(marshal&&!b.result){
   const remaining=marshal.impactAt-b.time

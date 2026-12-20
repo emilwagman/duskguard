@@ -56,20 +56,28 @@ export function encounter(b,dt,add){
  if(b.warning>0){
   b.warning=Math.max(0,b.warning-dt)
   if(b.warning>0)return
+  // A garrison can only sortie after a confirmed hit on an exposed line.
+  const sortie=b.duel&&!b.daily
+  const guard=b.order===1,damage=sortie?38+level*9:stage<=3?17:level===5?37:28
   let blocked=0,hits=0
   for(const u of b.units){
    if(u.side!==1||!u.type||Math.abs(u.x-b.targetX)>5)continue
-   const guard=b.order===1,damage=stage<=3?17:level===5?37:28
    if(guard)blocked++
    hits++
-   u.hp-=damage*(guard?.12:u.type===3?.5:1)
+   u.hp-=damage*(guard?.12:!sortie&&u.type===3?.5:1)
    u.flash=b.time
    b.events.push([guard?'block':'incoming',u.x,u.z,1,u])
   }
+  let swords=0
+  if(sortie&&hits&&!blocked){
+   const space=17-b.units.filter(u=>u.side<0).length
+   swords=Math.max(0,Math.min(space,level<3?3:4,hits+1))
+   for(let i=0;i<swords;i++)add(-1,1,20+i*.32)
+  }
   b.blocks+=Number(blocked>0)
   if(blocked)assist(b,'guard',{x:b.targetX,z:0})
-  b.events.push(['salvo',b.targetX,0,blocked?'Shields held · Attack to advance':hits?'Volley hit · Hold to block the next':'Volley evaded'])
-  b.salvo=time+([0,31,34,23,35,23][level])
+  b.events.push(['salvo',b.targetX,0,blocked?'Shields held · Attack to advance':swords?'Gate opens · '+swords+' swords charging':hits?'Volley hit · Hold to block the next':'Volley evaded',swords])
+  b.salvo=time+(sortie?24:[0,31,34,23,35,23][level])
  }else if(time>=b.salvo){
   const front=b.units.filter(u=>u.side===1&&u.type&&u.x>-10).sort((a,c)=>c.x-a.x)
   if(!front.length)return

@@ -7,7 +7,7 @@ export const stages=[
  ['Westford','Build a mining crew and train Swordsmen. Gather a company before storming the red gate.',2,'111',7,.64],
  ['Stonebridge','Screen Archers with Swordsmen. A mixed line helps keep the garrison in check.',3,'1112',6,.70],
  ['Windmill Hill','Keep both Swordsmen and Archers in the field. More reserves arrive at half gate health.',3,'1211',5.9,.72],
- ['Pine Ridge','Spearmen block arrows. Get two troops past the flag for 4s before the reserves arrive.',4,'2121',6.2,.73],
+ ['Pine Ridge','Hold at the horn to stop a counterattack. Push two troops past the flag for 4s.',4,'2121',6.2,.73],
  ['Frostwatch','Hold for 95 seconds while the villagers escape, or take the enemy gate first.',4,'21131',4.6,.76],
  ['North Pass','Order a Volley when enemy troops mass together. Your garrison fires every 18 seconds on command.',4,'1132',5.6,.77],
  ['Salt Road','Break their spear line with Swordsmen. Cross the flag to cut off reinforcements.',4,'3113',5.7,.78],
@@ -15,7 +15,7 @@ export const stages=[
  ['Tidehaven','Capture the port within 155 seconds. Keep your siege force moving.',5,'31212',5.1,.82],
  ['Ash Ridge','A raiding party is headed for your mine. Recruit a guard early.',5,'11132',4.4,.85],
  ['Iron Hill','Counter Knights with Spearmen. Cross the flag to stop a second charge.',5,'4112',5.6,.85],
- ['Black Forge','Hold for 145 seconds or take the forge first. Watch for double waves.',5,'32114',4.8,.87],
+ ['Black Forge','Hold for 145 seconds or take the forge. Screen archers with spears before saving for knights.',5,'32114',4.8,.87],
  ['Kingsford','Archers cover the crossing. Lead with shields and time your Volley.',5,'32214',5.55,.88],
  ['Abbey Road','Cut off the armoured patrol at the flag. The city watch rallies at half gate health.',5,'431212',5.4,.89],
  ['The Last Keep','Train a guard before your fourth miner. Defeat Marshal Aldren and take the royal gate.',5,'431212',5.55,.89]
