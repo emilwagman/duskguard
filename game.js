@@ -678,6 +678,10 @@ function frame(now){
  label.className='deposit';label.textContent='+'+value
  $('#hud').append(label);setTimeout(()=>label.remove(),900)
  }
+ if(name==='firstBow'){
+  banner(b.order===2?'Win Westford to recruit Archers':'Archer firing · Tap Attack to close the gap',2.8)
+  continue
+ }
  if(name==='ally')continue
  if(name==='direct'){
   if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+' · Hit',.85)

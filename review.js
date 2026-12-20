@@ -33,6 +33,7 @@ export function recorder(source){
     if(last?.label==='First contact'&&tick-last.tick<60)moments.pop()
     moments.push({tick,x,label:aimedSkills[value]})
    }
+   if(kind==='firstBow')moments.push({tick,x,label:'First enemy arrow'})
    if(kind==='salvo')note(value.split(' · ')[0],x)
    if(kind==='parry')note(source.events.some(e=>e[0]==='repel')?'Aldren staggered':'Parry',x)
    if(kind==='hammer')note(value?'Hammer blocked':'Hammer strike',x)

@@ -83,8 +83,13 @@ export function attack(b,u,target){
  else if(target.type===3)damage*=[1,1.65,.5,1,.55][u.type]
  else if(target.type===4&&u.type===3)damage*=2.45
  else if(target.type===4&&u.type===1)damage*=1.25
- else if(target.type===1&&u.type===2)damage*=u.side<0&&b.stage<8?1.9:1.16
- if(u.type===2){loose(b,u,target,damage);return}
+ else if(target.type===1&&u.type===2)damage*=u.side<0&&b.stage>1&&b.stage<8?1.9:1.16
+ if(u.type===2){
+  if(b.stage===1&&u.side<0&&u.swing===1&&!b.daily&&!b.watch&&!b.oath)
+   b.events.push(['firstBow',u.x,u.z])
+  loose(b,u,target,damage)
+  return
+ }
  // A timely shield wall catches the whole swing, including a Knight's cleave.
  if(target.side===1&&b.order===1&&b.guardUntil>b.time&&[1,3,4].includes(target.type)){
   hurt(b,target,damage*.12,'parry')

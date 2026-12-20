@@ -199,6 +199,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // Vary arrivals within a known formation. Each deck has the same total strength per cycle.
  if(wave%deck.length===0)rank=Math.floor(roll()*deck.length)
  let k=+deck[(wave++ + rank)%deck.length]
+ if(stage===1&&wave===1&&!b.daily&&!b.oath)k=2
  b.wave=(b.time>180?interval*1.6:b.time>110&&wave%5===0?interval*2.7:interval)*(.9+roll()*.2)*Math.max(.94,1-b.time*.0004)
  // The garrison can see the troops on the field. Reserve one levy per cycle for a counter.
  if(stage>=2&&wave%2===0){
