@@ -401,7 +401,7 @@ canvas.onpointerup=e=>{
   }
  }else if(unit){
   lead('select',b.units.indexOf(unit));begin()
-  banner('Drag '+skills[unit.type]+' onto a foe · Tap for quick strike',2.4)
+  banner('Drag '+skills[unit.type]+' to a foe and lift · Tap for quick strike',2.4)
  }else if(b.selected)lead('move',x)
  hud()
 }

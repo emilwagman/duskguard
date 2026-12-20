@@ -26,7 +26,13 @@ export function recorder(source){
    if(!contact&&['hit','shaft','heavy'].includes(kind)){
     contact=true;note('First contact',x)
    }
-   if(kind==='direct')note(aimedSkills[value],x)
+   if(kind==='direct'){
+    // An arrow's damage event precedes the named skill on the same tick.
+    // Replace a generic opening label, preserving unrelated highlights.
+    const last=moments.at(-1)
+    if(last?.label==='First contact'&&tick-last.tick<60)moments.pop()
+    moments.push({tick,x,label:aimedSkills[value]})
+   }
    if(kind==='salvo')note(value.split(' · ')[0],x)
    if(kind==='parry')note(source.events.some(e=>e[0]==='repel')?'Aldren staggered':'Parry',x)
    if(kind==='hammer')note(value?'Hammer blocked':'Hammer strike',x)
