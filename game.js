@@ -505,7 +505,11 @@ const recruits=roster.map(([name,cost],i)=>{
  el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');if(b.stage===1&&b.queue.length>=3&&!b.queueTip){b.queueTip=true;banner('Tap your gold to manage training',2.4)}hud()}}
  $('#hud nav').append(el);return el})
 let orders=[...$('#orders').children].slice(0,3)
-orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('order',i);track();sound(['retreat','hold','attack'][i]);if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Holding the line',1);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
+orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('order',i);track();sound(['retreat','hold','attack'][i]);if(i===0){
+ if(b.selected)banner('Tap Release to bring your soldier back too',2.4)
+ else if(b.units.some(u=>u.side===1&&u.type&&u.x>-10))banner('Tap Hold to stop the retreat and form a line',2)
+}
+if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Holding the line',1);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
 $('#spell').onclick=()=>{if(b.cast()){recording.command('cast');sound('pulse');burst('pulse');hud()}}
 $('#speed').onclick=e=>{rate=3-rate;e.target.textContent=rate+'×';sound('select')}
 $('#pause').onclick=()=>{if(!b.result)pause()}
