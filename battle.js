@@ -1,5 +1,5 @@
 import {init as initTerrain,step as stepTerrain} from './terrainRules.js'
-import {loose,flight,attack,cancel} from './contact.js'
+import {advanceCharge,loose,flight,attack,cancel} from './contact.js'
 import {encounter,command,siegeStep} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
@@ -34,7 +34,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
  initTerrain(b)
- b.guardUntil=0;b.guardReady=0;b.parries=0
+ b.skillReady=0;b.guardUntil=0;b.guardReady=0;b.parries=0
  b.command=order=>{
   if(order===1&&b.order!==1&&b.time>=b.guardReady&&!b.result){
    b.guardUntil=b.time+.9;b.guardReady=b.time+6
@@ -48,7 +48,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const roll=()=>{const v=seed/2147483647;seed=seed*16807%2147483647;return v}
  let rally=false,serial=0,wave=0,rank=0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
-  state:{terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
+  state:{skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
   marked:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
@@ -60,6 +60,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(b.terrain&&saved.terrain)Object.assign(b.terrain,saved.terrain)
   if(!saved.nextStone)b.nextStone=Math.max(140,20*(1+Math.floor(b.time/20)))
   b.shots=(saved.shots||[]).map(a=>({...a,to:a.to<0?b.bases[-1-a.to]:b.units[a.to]})).filter(a=>a.to)
+  b.skillReady=saved.skillReady??b.time+Math.max(0,...b.units.map(u=>u.special||0))
   b.selected=b.units[data.selected]||null
   b.marked=b.selected&&b.units[data.marked]?.side===-1?b.units[data.marked]:null
  }
@@ -94,7 +95,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.cast=()=>{if(!b.result&&stage>=6&&!b.banned(2)&&b.mana>=18){b.mana=0;b.units.forEach(u=>{if(u.side===-1)u.hp-=u.type===3?24:48});return true}return false}
  b.strike=()=>{
  const u=b.selected
- if(b.result||!u||u.special>0)return false
+ if(b.result||!u||b.time<b.skillReady)return false
  const victims=[...b.units,b.bases[1]].filter(v=>v.hp>0&&v.side<0&&Math.abs(v.x-u.x)<u.range+1.6).sort((a,c)=>Math.abs(a.x-u.x)-Math.abs(c.x-u.x))
  if(!victims.length)return false
  // A bow can pick off an opposing archer behind the front rank.
@@ -116,7 +117,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   }
   b.events.push([u.type===2?'bow':'heavy',v.x,v.z])
  }
- cancel(u);u.hit=b.time;u.special=7;return true
+ cancel(u);u.hit=b.time;u.special=7;b.skillReady=b.time+7;return true
  }
  b.step=dt=>{
  if(b.result)return
@@ -203,6 +204,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  for(let u of b.units){
  if(u.hp<=0)continue
  u.cd-=dt;if(u.special>0)u.special-=dt;u.moving=false
+ if(u.charge!=null){advanceCharge(b,u,dt);continue}
  const move=x=>{cancel(u);let dx=x-u.x;if(Math.abs(dx)>.09){u.moving=true;u.walk+=dt*10;u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*[2.8,3,2.4,1.8,1.45][u.type])}}
  if(!u.type){let goal=u.load?-20:-16+u.z*.32;miners++
  if(Math.abs(goal-u.x)>.1)move(goal)

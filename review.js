@@ -1,3 +1,4 @@
+import {commitAim,aimedSkills} from './contact.js'
 import {battle} from './battle.js'
 import {daily} from './daily.js'
 
@@ -25,6 +26,7 @@ export function recorder(source){
    if(!contact&&['hit','shaft','heavy'].includes(kind)){
     contact=true;note('First contact',x)
    }
+   if(kind==='direct')note(aimedSkills[value],x)
    if(kind==='salvo')note(value.split(' · ')[0],x)
    if(kind==='parry')note(source.events.some(e=>e[0]==='repel')?'Aldren staggered':'Parry',x)
    if(kind==='hammer')note(value?'Hammer blocked':'Hammer strike',x)
@@ -62,6 +64,7 @@ export function recorder(source){
      if(['select','move','mark'].includes(action))state.lead(action,arg)
      else if(action==='order')state.command(arg)
      else if(action==='train')state.train(arg)
+     else if(action==='aim')commitAim(state,arg)
      else if(action==='strike')state.strike()
      else if(action==='cast')state.cast()
     }

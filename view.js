@@ -213,25 +213,75 @@ function debris(b,dt){
  }
  if(fx.length)fx=fx.filter(p=>p.y>0&&p.age<p.life)
 }
-function arrow(x,y,z,dx,dy){
+function arrow(x,y,z,dx,dy,javelin=false){
  const r=Math.atan2(dy,dx),ux=cos(r),uy=sin(r)
+ if(javelin){
+  draw(0,0x966635,x,y,z,1.91,.083,.082,r)
+  draw(3,0xd4e1ed,x+.96*ux,y+.96*uy,z,.49,.185,.135,r)
+  draw(5,0xffd77b,x+.77*ux,y+.77*uy,z,.135,.117,.11,r)
+  draw(0,0x302324,x-.22*ux,y-.22*uy,z,.48,.105,.1,r)
+  draw(5,0xe9c570,x-.88*ux,y-.88*uy,z,.143,.102,.107,r)
+  return
+ }
  draw(0,0x50321d,x,y,z,1.02,.054,.053,r)
  draw(3,0xb7bfca,x+.51*ux,y+.51*uy,z,.265,.123,.093,r)
  draw(5,0xe9dbbc,x-.379*ux,y-.379*uy,z,.203,.102,.069,r)
+}
+// Use the projectile's actual launch height and trajectory. Project the
+// dots onto a plane in front of the ranks so helmets can't hide the aim.
+function aimGuide({selected,aim,result}){
+ if(!selected||!aim||result)return
+ const target=aim.target?.hp>0?aim.target:null
+ const from=actorPosition(selected),to=target?actorPosition(target):aim
+ if(!Number.isFinite(to.x))return
+ const z=to.z??0,shade=target?0xffdb70:0xff8152,ink=0x34221c
+ const ranged=selected.type===2||selected.type===3
+ const start=from.x+(ranged?(Math.sign(to.x-from.x)||selected.side)*.59:0)
+ const dx=to.x-start,dz=z-from.z
+ const apex=.11*Math.abs(dx)+.39,land=target?.type===-1?1.69:1.19
+ const count=clamp(Math.ceil(Math.hypot(dx,dz*.25)/.49),3,26)
+ for(let i=1;i<count;i++){
+  const p=i/count,x=start+dx*p
+  const y=ranged?1.47+(land-1.47)*p+4*p*(1-p)*apex:.09
+  const h=y+(4.5-from.z-dz*p)*.25
+  const w=ranged?.132:.28,r=ranged?0:Math.atan2(-dz*.25,dx)
+  draw(5,ink,x,h,4.5,w+.067,.164,.035,r)
+  draw(5,shade,x,h+.013,4.55,w,.094,.035,r)
+ }
+ if(!target){
+  for(const s of [-1,1]){
+   draw(5,ink,to.x,land+(4.5-z)*.25,4.5,.76,.19,.04,s*PI/4)
+   draw(5,shade,to.x,land+(4.56-z)*.25,4.56,.66,.102,.04,s*PI/4)
+  }
+  return
+ }
+ // The broken circle is on the road, with an outlined pair of brackets
+ // at chest height to identify the precise target in a dense scrum.
+ const radius=target.type===-1?1.24:target.type===4?.93:.74
+ for(let i=0;i<16;i++){
+  const a=i*PI/8
+  draw(5,shade,to.x+radius*sin(a),.067,z+radius*cos(a),radius*.32,.052,.098,0,a)
+ }
+ for(const side of [-1,1])for(const end of [-1,1]){
+  const x=to.x+side*radius,y=land+(4.5-z)*.25+end*.36,r=-side*end*.8
+  draw(5,ink,x,y,4.5,.45,.184,.044,r)
+  draw(5,shade,x,y+.015,4.56,.35,.103,.044,r)
+ }
 }
 const origins=new WeakMap()
 function projectiles(b,dt){
  for(const a of b.shots){
   // Track the current animated target. The derivative gives the arrow pitch.
   if(!origins.has(a)){
-   const shooter=!a.high&&b.units.find(u=>u.type===2&&u.z===a.z&&Math.abs(u.x-a.x)<.24&&u.side!==a.to.side)
+   const shooter=!a.high&&b.units.find(u=>u.type===(a.javelin?3:2)&&u.z===a.z&&Math.abs(u.x-a.x)<.24&&u.side!==a.to.side)
    const start=shooter?actorPosition(shooter):a
-   origins.set(a,{x:start.x+(shooter?.side||0)*.59,z:start.z})
+   const direction=shooter?(Math.sign(a.to.x-start.x)||shooter.side):0
+   origins.set(a,{x:start.x+direction*.59,z:start.z})
   }
   const start=origins.get(a),goal=actorPosition(a.to),p=a.t,dx=goal.x-start.x
   const launch=a.high?4.08:1.47,land=a.to.type===-1?1.69:1.19
   const apex=.11*Math.abs(dx)+(a.high?.05:.39)
-  arrow(start.x+dx*p,launch+(land-launch)*p+4*p*(1-p)*apex,start.z+(goal.z-start.z)*p,dx,land-launch+4*apex*(1-2*p))
+  arrow(start.x+dx*p,launch+(land-launch)*p+4*p*(1-p)*apex,start.z+(goal.z-start.z)*p,dx,land-launch+4*apex*(1-2*p),a.javelin)
  }
  if(!still&&b.warning>0&&b.warning<.75){
   // Draw from simulation time so the last shield order works even at 2x.
@@ -392,6 +442,7 @@ export function render(b,t,dt){
  actors(ctx)
  siege(b,still?0:t)
  overlays(b,t)
+ aimGuide(b)
  if(!still){casualties(b,dt);strikes(b)}
  projectiles(b,dt)
  debris(b,dt)

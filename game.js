@@ -1,4 +1,5 @@
-import {liveRate} from './contact.js'
+import {aimControl} from './aim.js'
+import {liveRate,commitAim,aimedSkills} from './contact.js'
 import {scoutStrip} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -173,13 +174,14 @@ function guide(back,section=0){
  ]
  let html='<section class="fieldbook"><div class="book-head"><small>Field guide</small><button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
-  html+='<p>Tap a blue fighter, then open ground to move or a red soldier to pursue. Specials recover in seven seconds. Release returns your fighter to formation.</p>'
+  html+='<p>Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
   const tips=['Carries gold to the keep. Each extra miner earns less. Limit four.','Cuts through spears. Cleave hits up to three enemies.','Punishes swords. Snipe reaches a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Support every three spears with at least two other fighters.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
  buttons(html+'</section>',{back,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
 }
 function pause(){
+ aiming.cancel()
  pan.cancel()
  saveBattle()
  music(0)
@@ -280,6 +282,7 @@ function begin(){
  if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Miners work automatically. Hold until ready.':b.stage===3?'Switch to Hold just before a blow to parry.':'Tap a fighter to lead it. Flick to scout.',2.8)}
 }
 function finish(){
+ aiming.cancel()
  forgetBattle()
  music(0);track();ending=1.35;$('#hud').inert=true;banner('',0)
  const win=b.result===1
@@ -352,6 +355,13 @@ orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('ord
 $('#spell').onclick=()=>{if(b.cast()){recording.command('cast');sound('pulse');burst('pulse');hud()}}
 $('#speed').onclick=e=>{rate=3-rate;e.target.textContent=rate+'×';sound('select')}
 $('#pause').onclick=()=>{if(!b.result)pause()}
+const aiming=aimControl($('#strike'),()=>b,pick,index=>{
+ if(!commitAim(b,index))return
+ recording.command('aim',index)
+ vibrate(12);sound(b.selected.type===2||b.selected.type===3?'bow':'swing')
+ banner(aimedSkills[b.selected.type],.55)
+ hud()
+},banner)
 $('#strike').onclick=()=>{
  const index=b.events.length
  if(!b.strike()){banner('Move closer to a target',1.5);return}
@@ -391,7 +401,7 @@ canvas.onpointerup=e=>{
   }
  }else if(unit){
   lead('select',b.units.indexOf(unit));begin()
-  banner(skills[unit.type]+' · Tap a red soldier to pursue',2.4)
+  banner('Drag '+skills[unit.type]+' onto a foe · Tap for quick strike',2.4)
  }else if(b.selected)lead('move',x)
  hud()
 }
@@ -445,8 +455,9 @@ function hud(){
  if(b.selected){
  let u=b.selected
  caption($('#manual span'),roster[u.type][0]+' '+Math.ceil(u.hp))
- $('#strike').disabled=u.special>0
- caption($('#strike'),u.special>0?Math.ceil(u.special)+'s':skills[u.type])
+ const wait=b.skillReady-b.time
+ $('#strike').disabled=wait>0
+ caption($('#strike'),wait>0?Math.ceil(wait)+'s':skills[u.type])
  }
  const contest=b.crossing&&!b.sent&&b.time>=b.muster-18
  const firing=b.engine&&b.time>=120&&b.time<b.nextStone
@@ -460,6 +471,7 @@ function frame(now){
  if(review){drawReview(dt);return}
  if(splash.open||map.open||panel.open||!visible)return
  if(playing&&!b.result){
+ aiming.update()
  const pauseTime=Math.min(impactPause,dt)
  impactPause-=pauseTime
  accumulator+=dt-pauseTime
@@ -475,6 +487,11 @@ function frame(now){
  const label=document.createElement('span')
  label.className='deposit';label.textContent='+'+value
  $('#hud').append(label);setTimeout(()=>label.remove(),900)
+ }
+ if(name==='direct'){
+  if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+' · Hit',.85)
+  if(!calm)impactPause=.05
+  vibrate(19);continue
  }
  if(name==='windup'){sound('rally');continue}
  if(name==='repel'){banner('Parried · Aldren is staggered · Attack',2);sound('upgrade');continue}
@@ -524,7 +541,7 @@ function frame(now){
  pan.frame(dt)
  const pace=liveRate(b,rate)
  const speed=$('#speed')
- const speedLabel=pace===rate?rate+'×':'2×↓'
+ const speedLabel=b.aim?'Aim':pace===rate?rate+'×':'2×↓'
  if(speed.textContent!==speedLabel)speed.textContent=speedLabel
  sceneTime+=dt*pace
  render(b,sceneTime,dt)

@@ -256,3 +256,6 @@
 #hud #map .keep{height:92%;top:4%;width:5px;border-top:2px solid #fff4d7}
 #hud #map .miner{height:30%;top:53%;background:#e9bb60}
 #hud #map .leader{height:95%;top:2%;width:5px;box-shadow:0 0 0 1px #ffda84}
+#hud #manual #strike{touch-action:none;min-width:5.25em;user-select:none;-webkit-touch-callout:none}
+#hud #manual #strike[data-aim=locked]{color:#ffebaf;background:linear-gradient(#2c5844,#152f27)}
+#hud #manual #strike[data-aim=free]{color:#ffe7c7;background:linear-gradient(#84402c,#491710)}

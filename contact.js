@@ -18,11 +18,15 @@ export function flight(b,dt){
  b.shots=b.shots.filter(a=>{
   a.t+=dt/(a.duration||.25)
   if(a.t<1)return true
-  if(a.damage&&a.to.hp>0)hurt(b,a.to,a.damage,a.to.type===3?'block':'shaft')
+  if(a.damage&&a.to.hp>0){
+   hurt(b,a.to,a.damage,a.to.type===3?'block':'shaft')
+   if(a.aimed)b.events.push(['direct',a.to.x,a.to.z,a.javelin?3:2])
+  }
   return false
  })
 }
 export function cancel(u){
+ delete u.charge
  if(!u.impactAt)return
  const cancelledAt=u.impactAt
  u.impactAt=null;u.windAt=null
@@ -94,5 +98,49 @@ export function attack(b,u,target){
 // Keep the Marshal's counter window in real seconds, including the first
 // frame after resuming a checkpoint. Reviews retain their chosen speed.
 export function liveRate(b,preferred){
+ if(b.aim)return .35
  return preferred===2&&b.stage===15&&b.units.some(u=>u.overhead)?1:preferred
+}
+
+// A drag commits to one projectile or to a point on the road. Only the
+// latter can miss when the enemy withdraws before the charge reaches it.
+const reach=[0,5,11.5,7.5,5.8]
+export const aimedSkills=['','Lunge','Long shot','Javelin','Charge']
+export function inReach(u,v){
+ return !!u&&u.hp>0&&u.side===1&&u.type>0&&v?.side===-1&&v.hp>0&&Math.abs(v.x-u.x)<=reach[u.type]+(v.type===-1?1.5:0)
+}
+export function commitAim(b,index){
+ const u=b.selected,v=index===-1?b.bases[1]:b.units[index]
+ if(b.result||!Number.isInteger(index)||!inReach(u,v)||b.time<b.skillReady)return false
+ cancel(u)
+ u.special=7;b.skillReady=b.time+7;u.goal=null;b.marked=null
+ u.aimX=v.x
+ if(u.type===2||u.type===3){
+  const spear=u.type===3
+  const factor=v.type===-1?.6:spear?(v.type===4?2.45:1.75):3
+  loose(b,u,v,u.damage*factor)
+  const shot=b.shots.at(-1)
+  shot.javelin=spear;shot.aimed=true
+  u.hit=b.time
+  b.events.push(['bow',u.x,u.z])
+ }else{
+  const gap=v.x-u.x
+  const stop=u.range*.78+(v.type===-1?1.5:0)
+  u.charge=u.x+Math.sign(gap)*Math.max(0,Math.abs(gap)-stop)
+ }
+ return true
+}
+export function advanceCharge(b,u,dt){
+ const dx=u.charge-u.x
+ u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*11)
+ u.moving=true;u.walk+=dt*18
+ if(Math.abs(dx)>dt*11)return
+ delete u.charge
+ u.hit=b.time;u.cd=Math.max(u.cd,.38)
+ const victims=[...b.units,b.bases[1]].filter(v=>v.side===-1&&v.hp>0&&Math.abs(v.x-u.x)<=u.range+.55+(v.type===-1?1.5:0))
+ victims.sort((a,c)=>Math.abs(a.x-u.aimX)-Math.abs(c.x-u.aimX))
+ for(const v of victims.slice(0,u.type===4?4:3)){
+  hurt(b,v,u.damage*(v.type===-1&&u.type===4?2.45:1.55),'heavy')
+ }
+ if(victims.length)b.events.push(['direct',victims[0].x,victims[0].z,u.type])
 }

@@ -14,9 +14,56 @@ const formation=new WeakMap()
 const fractures=new WeakMap()
 export const actorPosition=u=>formation.get(u)||u
 
-// Simulate stance spacing independently of combat range. Units stop in staggered ranks
-// instead of all occupying the same point when they converge on a single target.
-function arrange({units,line,order,time},t){
+// Choose a stance against the other helmets as they appear through the
+// side camera. Reserve the nearest rank for the fighter under control and
+// their quarry. Do not feed cosmetic positions back into weapon reach.
+const lanes=[0,-1.78,1.88]
+const steps=[0,-.52,.52,-1.04,1.04,-1.56,1.56,-2.08,2.08,-2.6]
+function ranks({units,selected,marked}){
+  const front=units.filter(u=>u.type&&(!u.moving||u===selected||u===marked||u.boss))
+  const priority=u=>u===selected?0:u===marked?1:u.boss?2:3
+  front.sort((a,b)=>priority(a)-priority(b))
+  for(let i=0;i<front.length;i++){
+    const u=front[i],p=formation.get(u),chosen=u===selected||u===marked
+    const radius=u.boss?.71:u.type===4?.61:.51
+    const row=chosen?1.88:u.boss?0:u.z*1.12
+    const reach=u.type===2?2.6:u.type===1?1.56:2.08
+    let advance=u.type===2?2.08:u.range-.77
+    for(const v of front){
+      if(u.side===v.side)continue
+      const gap=(v.x-u.x)*u.side
+      if(gap>=0)advance=Math.min(advance,gap-.52)
+    }
+    let best=Infinity
+    for(const offset of steps){
+      if(Math.abs(offset)>reach||chosen&&Math.abs(offset)>1.04)continue
+      // Keep weapons clear of the masonry and face the opposing line.
+      if(offset>0&&offset>advance)continue
+      const x=u.x+u.side*offset
+      if(offset!==0&&Math.abs(x)>20.85)continue
+      for(const z of lanes){
+        if(chosen&&z<1)continue
+        let cost=offset*offset*.17+Math.abs(z-row)*.048
+        if(cost>=best)continue
+        for(let j=0;j<i;j++){
+          const v=front[j],q=formation.get(v)
+          const dx=Math.abs(x-q.slotX),span=radius+q.radius
+          if(dx>=span)continue
+          const dz=(z-q.slotZ)*.25
+          const overlap=Math.max(0,span-Math.sqrt(dx*dx+dz*dz))
+          // Leave an open silhouette around a controlled fighter or boss.
+          cost+=(overlap*overlap+(dx<span*.25?.05:0))*(priority(v)<3?12:5)
+          if(cost>=best)break
+        }
+        if(cost<best){best=cost;p.slotX=x;p.slotZ=z}
+      }
+    }
+    p.radius=radius
+    p.ranked=true
+  }
+}
+function arrange(b,t){
+  const {units,line,order,time}=b
   for(let i=0;i<units.length;i++){
     const u=units[i]
     let p=formation.get(u)
@@ -24,6 +71,11 @@ function arrange({units,line,order,time},t){
       p={x:u.x,z:u.z,dx:0,dz:0,time:t,phase:i*2.39,lastX:u.x,facing:u.side,gait:i*.617,pace:0,ready:0,brace:0}
       formation.set(u,p)
     }
+    p.ranked=false
+  }
+  ranks(b)
+  for(let i=0;i<units.length;i++){
+    const u=units[i],p=formation.get(u)
     const dt=clamp(t-p.time,0,.1)
     if(u.impactAt>time&&Number.isFinite(u.aimX)){
       p.facing=Math.sign(u.aimX-u.x)||u.side
@@ -31,7 +83,6 @@ function arrange({units,line,order,time},t){
     }else if(u.moving&&Math.abs(u.x-p.lastX)>.0001)p.facing=Math.sign(u.x-p.lastX)
     // Keep facing the target through recovery, even if it fell on contact.
     else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.side
-    p.pace+=((u.moving?1:0)-p.pace)*(1-Math.exp(-dt*17))
     const hold=order===1&&line!=null&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
     p.brace+=((hold?1:0)-p.brace)*(1-Math.exp(-dt*12))
     p.time=t;p.lastX=u.x
@@ -43,7 +94,7 @@ function arrange({units,line,order,time},t){
         if(Math.abs(u.x-v.x)<=u.range+.17)engaged=true
         continue
       }
-      if(Math.abs(u.x-v.x)>2.7)continue
+      if(p.ranked||Math.abs(u.x-v.x)>2.7)continue
       const a=actorPosition(v)
       const dx=u.x+p.dx-a.x,dz=u.z+p.dz-a.z
       const proximity=(dx*dx+dz*dz*.33)
@@ -55,27 +106,17 @@ function arrange({units,line,order,time},t){
     }
     const atGate=u.side*u.x>=19.5-u.range-.17
     p.ready+=((!u.moving&&(engaged||atGate)?1:0)-p.ready)*(1-Math.exp(-dt*18))
-    const speed=1-Math.exp(-dt*11)
-    // Give stationary bowmen a staggered firing line when they converge
-    // on a gate. Leave mobile archers free to pass through the formation.
-    const firing=u.type===2&&!u.moving&&atGate
-    if(firing){
-      let rank=0,count=0
-      for(const v of units){
-        if(v.side!==u.side||v.type!==2||v.moving||v.side*v.x<19.5-v.range-.17)continue
-        if(v===u)rank=count
-        count++
-      }
-      if(count>1){
-        rx=u.side*(Math.min(1.34,(count-1)*.59)-rank%4*1.21+Math.floor(rank/4)%2*.52)
-        rz=(Math.floor(rank/4)%3-1)*1.37+(rank%2)*.52-u.z*1.12
-      }
-    }
-    p.dx+=(clamp(rx,firing?-2.48:-1.45,firing?1.52:1.45)-p.dx)*speed
-    p.dz+=((firing?rz:clamp(rz,-.8,.8))-p.dz)*speed
+    const speed=p.placed?1-Math.exp(-dt*9):1
+    const dx=p.ranked?p.slotX-u.x:clamp(rx,-1.45,1.45)
+    const dz=p.ranked?p.slotZ-u.z*1.12:clamp(rz,-.8,.8)
+    const shuffle=p.placed&&p.ranked?clamp(Math.abs(dx-p.dx)+Math.abs(dz-p.dz)*.27,0,.62):0
+    p.pace+=((u.moving?1:shuffle)-p.pace)*(1-Math.exp(-dt*17))
+    p.dx+=(dx-p.dx)*speed
+    p.dz+=(dz-p.dz)*speed
     // Include rank separation in the stride to keep the support foot planted.
     const delta=Math.abs(u.x+p.dx-p.x)
-    if(u.moving)p.gait=(p.gait+delta/(u.type===4?1.26:1.55))%1
+    if(p.placed&&(u.moving||shuffle))p.gait=(p.gait+delta/(u.type===4?1.26:1.55))%1
+    p.placed=true
     p.x=u.x+p.dx
     p.z=clamp(u.z*1.12+p.dz,-1.85,2.1)
   }
@@ -533,7 +574,7 @@ function indicators({draw,selected,b},visible){
     p.life=ratio
     if(u!==selected&&u!==b.marked&&!u.boss&&ratio>=1)continue
     // Keep unit order within each priority so moving ranks don't swap rows.
-    p.priority=u===selected?0:u===b.marked||u.boss?1:ratio<.3?2:3
+    p.priority=u===selected?0:u===b.marked?1:u.boss?2:ratio<.3?3:4
     labels.push(u)
   }
   labels.sort((a,b)=>formation.get(a).priority-formation.get(b).priority)
@@ -552,7 +593,7 @@ function indicators({draw,selected,b},visible){
     for(const q of placed){
       if(Math.abs(x-q.x)<(w+q.width)*.5+.15&&y>q.bottom-.125&&y<q.top+.125)y=q.top+.136
     }
-    if(y>floor+1.36)continue
+    if(!chosen&&!u.boss&&y>floor+(p.priority===3?1.22:.86))continue
     p.width=w
     p.bottom=y-(chosen?.41:.107)
     p.top=y+(chosen?.166:.107)

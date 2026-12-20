@@ -1,0 +1,60 @@
+import {inReach,aimedSkills} from './contact.js'
+
+// Capture the skill button so lifting over an order never triggers it.
+// A plain tap remains a native click for keyboard and assistive input.
+export function aimControl(button,read,pick,fire,banner){
+ let drag=null,ignore=false
+ function cancel(){
+  if(!drag)return
+  const {b,id}=drag
+  drag=null
+  delete b.aim
+  delete button.dataset.aim
+  if(button.hasPointerCapture(id))button.releasePointerCapture(id)
+ }
+ function update(){
+  if(!drag)return
+  const {b,u,e,start}=drag
+  if(b!==read()||u!==b.selected||b.result||u.hp<=0||b.time<b.skillReady){cancel();return}
+  if(!e)return
+  if(performance.now()-start>4500){cancel();banner('Aim cancelled',.8);return}
+  const {x,unit}=pick(e,{units:b.units.filter(v=>v.side===-1&&v.hp>0)})
+  const gate=b.bases[1]
+  const v=unit||(gate.hp>0&&pick(e,{units:[gate]}).unit)
+  const target=inReach(u,v)?v:null
+  b.aim={x:v?.x??x,z:v?.z??0,target}
+  button.dataset.aim=target?'locked':'free'
+  const label=target?aimedSkills[u.type]+' · Release to '+(u.type===2?'fire':u.type===3?'throw':'strike'):v?'Out of reach':'Drag onto an enemy'
+  if(!(b.warning>0||b.units.some(v=>v.overhead)))banner(label,.2)
+ }
+ button.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return
+  cancel();ignore=false
+  const b=read()
+  if(!b?.selected||b.result||button.disabled)return
+  drag={b,u:b.selected,id:e.pointerId,x:e.clientX,y:e.clientY}
+  button.setPointerCapture(e.pointerId)
+ }
+ button.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  if(!drag.e&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<12)return
+  drag.start??=performance.now()
+  drag.e=e;ignore=true
+  update()
+ }
+ button.onpointerup=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  if(!drag.e){cancel();return}
+  drag.e=e;update()
+  if(!drag)return
+  const {b}=drag,target=b.aim?.target
+  cancel()
+  if(target)fire(target===b.bases[1]?-1:b.units.indexOf(target))
+  else banner('Aim cancelled',.75)
+ }
+ button.addEventListener('click',e=>{
+  if(ignore&&e.detail>0){e.stopImmediatePropagation();e.preventDefault()}
+ },true)
+ button.onlostpointercapture=button.onpointercancel=cancel
+ return {cancel,update}
+}
