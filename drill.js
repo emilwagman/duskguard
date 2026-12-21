@@ -22,8 +22,8 @@ export function earnedDrills(cleared){
  return list
 }
 const exercises={
- 2:['Shoot over the guard. Tap the red archer.','In battle, select your Archer and drag Long shot past the guard.'],
- 3:['Throw a javelin at the knight.','A javelin hits knights especially hard. Keep spears in front.'],
+ 2:['Shoot over the guard. Tap the red archer.','Over the guard, straight to the bowman.'],
+ 3:['Tap the Knight to throw a javelin.','Charge stopped! He’s staggered for two seconds.'],
  4:['Tap the last soldier to hit all four.','Four down! Charge the rear of a packed line.']
 }
 export function drill(type,arms=0){
@@ -48,6 +48,7 @@ export function drill(type,arms=0){
   place(-1,1,1.66,-1.3)
   target=place(-1,1,2.8,.8)
  }
+ state.practiceTarget=target
  let fired=false,done=false,success=false,hitCount=0
  // A tap on a stationary foe shows the same guide as a dragged shot.
  // Aimed releases and the moving rescue need no additional wind-up.
@@ -61,6 +62,8 @@ export function drill(type,arms=0){
  }
  function fire(index=state.units.indexOf(target)){
   if(fired||drawing||!commitAim(state,index))return false
+  delete state.practiceTarget
+  if(type===3)target.rushing=true
   if(type===2&&state.units[index]===target){
    const guard=state.units[1],shot=state.shots.at(-1)
    guard.duckAt=state.time+shot.duration*(guard.x-hero.x)/(target.x-hero.x)
@@ -82,16 +85,33 @@ export function drill(type,arms=0){
    fire(index)
    return
   }
+  if(done&&success&&type===2){
+   // The guard recovers from his duck, looks back, then bolts for his gate.
+   const guard=state.units[1],age=state.time-state.honourAt
+   if(age>.28&&guard.x<26){
+    guard.moving=true
+    guard.x=Math.min(26,guard.x+dt*Math.min(4.4,14*(age-.28)))
+    guard.walk+=dt*14
+   }else guard.moving=false
+   return
+  }
   if(!fired||done)return
   hero.moving=false
   if(hero.charge!=null)advanceCharge(state,hero,dt)
+  if(type===3&&target.rushing){
+   target.moving=true
+   target.x-=2.85*dt
+   target.walk+=10*dt
+  }
   flight(state,dt)
+  if(type===3&&!target.rushing)target.moving=false
   if(hero.charge!=null||state.shots.length)return
   hero.moving=false
   done=true
   const hits=state.units.filter(u=>u.hp<u.max)
   hitCount=hits.length
   success=type===4?hitCount===4:hits.includes(target)
+  if(success)state.honourAt=state.time
   for(const u of hits)if(u.hp<=0)state.events.push(['fall',u.x,u.z,u.side,u])
   state.units=state.units.filter(u=>u.hp>0)
  }

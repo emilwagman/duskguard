@@ -706,3 +706,9 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
  #panel .gear-details nav,#panel .gear-details p{margin:5px 0}
  .gear-details .sample{padding:4px 0}
 }
+#yard[data-earned] #new-troop{background:linear-gradient(110deg,#704420,#292334 52%,#15243c);border-color:#ffe8a8}
+#yard[data-earned] #new-troop small{color:#ffdc81}
+@media(prefers-reduced-motion:no-preference){
+ #yard[data-earned] #new-troop{animation:raise-colours .65s ease-out}
+ @keyframes raise-colours{0%{filter:brightness(1)}32%{filter:brightness(1.65);transform:translateY(3px)}100%{filter:brightness(1)}}
+}

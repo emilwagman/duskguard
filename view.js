@@ -142,6 +142,10 @@ export function pick(e,b,padding=0,nearby=null){
  if(!u.type&&u!==marked&&u!==seam)continue
  const at=actorPosition(u),p=new T.Vector3()
  let d=fighterDistance(u,p,camera,e,innerWidth,innerHeight,innerHeight/height)
+ if(u===b.practiceTarget&&Number.isFinite(at.crown)){
+  p.set(at.x,at.crown+1.55,4.52).project(camera)
+  d=Math.min(d,Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY))
+ }
  if(u.ram){
   for(const [x,y] of [[at.x,2.53],[at.x+1.97,1.24],[at.x-1.6,1.4]]){
    p.set(x,y,at.z).project(camera)

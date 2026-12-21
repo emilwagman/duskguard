@@ -461,6 +461,12 @@ export function sound(name, position=0) {
       wind(bus,at,50,2.65,.18,'viol')
       for (const [i,n] of [65,62,57,50].entries()) lute(bus,at+i*.36,n,.191,1.87)
       break
+    case 'colours':
+      for(const [i,n] of [62,66,69,74].entries())lute(bus,at+.08+i*.1,n,.118)
+      wind(bus,at+.28,57,.29,.108)
+      wind(bus,at+.55,62,.85,.132)
+      drum(bus,at+.55,.16)
+      break
     case 'upgrade':
       for (const [i,n] of [50,57,62,66,69].entries()) lute(bus,at+i*.072,n,.148)
       break

@@ -626,6 +626,7 @@ function openLesson(second=false){
  const type=study?.type??practiceAfter(b)
  if(!type)return
  practiceAim.cancel()
+ yard.removeAttribute('data-earned')
  lesson=type===1?steelDrill(armsIndex()):second===true&&type===2?rescue(armsIndex()):drill(type,armsIndex())
  lesson.state.perks=study?save.perks:b.perks
  $('#lesson-back').textContent=study?'Practice ›':'Results ›'
@@ -638,7 +639,7 @@ function openLesson(second=false){
  hint.textContent=lesson.message
  practice.textContent=lesson.skill
  practice.disabled=false
- $('#lesson-help').textContent=lesson.steel?'Tap Hold just before his sword lands.':lesson.rescue?'Tap the Woodsman or use Long shot.':type===2?'Or drag Long shot onto your target.':type===4?'Drag Charge to preview the hit count.':'Tap to try it or drag onto a foe.'
+ $('#lesson-help').textContent=lesson.steel?'Tap Hold just before his sword lands.':lesson.rescue?'Tap the Woodsman or use Long shot.':type===2?'Or drag Long shot onto your target.':type===4?'Drag Charge to preview the hit count.':'In battle, drag Bash onto the Knight.'
  prepare(lesson.state.level);scout(0)
  sound('upgrade')
  practice.focus({preventScroll:true})
@@ -673,10 +674,10 @@ function drawBow(index){
  vibrate(7)
 }
 yard.onclick=e=>{
- if(!lesson||lesson.done||lesson.fired||lesson.state.aim||![2,4].includes(lesson.state.selected?.type)||e.target!==yard)return
+ if(!lesson||lesson.done||lesson.fired||lesson.state.aim||![2,3,4].includes(lesson.state.selected?.type)||e.target!==yard)return
  const state=lesson.state
- const {unit}=pick(e,{units:state.units.filter(v=>v.side===-1)})
- if(unit)(lesson.rescue||state.selected.type===4?trySkill:drawBow)(state.units.indexOf(unit))
+ const {unit}=pick(e,{units:state.units.filter(v=>v.side===-1),practiceTarget:state.practiceTarget})
+ if(unit)(lesson.rescue||state.selected.type!==2?trySkill:drawBow)(state.units.indexOf(unit))
 }
 practice.onclick=()=>{
  if(lesson.done)openLesson(!!lesson.rescue||lesson.success&&lesson.state.selected.type===2)
@@ -691,6 +692,7 @@ function lessonFrame(dt){
  lesson.step(Math.min(dt,.04)*(!lesson.steel&&lesson.fired&&!lesson.done&&!calm ? .45 : pace))
  for(const [name,x,z,side,victim] of state.events){
   if(name==='bow'){sound('bow');vibrate(10);continue}
+  if(name==='ridge'){sound('parry');continue}
   if(name==='direct'||name==='riposte')continue
   burst(name,x,z,side,victim)
   sound(name)
@@ -700,9 +702,13 @@ function lessonFrame(dt){
   const next=lesson.success&&!lesson.rescue&&state.selected.type===2
   vibrate(20);practice.disabled=false
   practice.textContent=next?'Save Nell':lesson.success?'Play again':'Try again'
-  $('#lesson-help').textContent=lesson.steel?'From Windmill Hill onward · One counter per sword per parry.':next?'Save Rowan’s sister to light her lamp in camp.':lesson.rescue?lesson.success?'One Long shot stops a Woodsman.':'Shoot before the axe falls.':state.selected.type===4?'In battle, drag Crush to charge.':'In battle, select your troop and drag its skill.'
+  $('#lesson-help').textContent=lesson.steel?'From Windmill Hill onward · One counter per sword per parry.':next?'Save Rowan’s sister to light her lamp in camp.':lesson.rescue?lesson.success?'One Long shot stops a Woodsman.':'Shoot before the axe falls.':state.selected.type===4?'In battle, drag Crush to charge.':state.selected.type===3?'Drag Bash to throw. Tap it to fight up close.':'In battle, select your Archer and drag Long shot.'
   if(lesson.rescue&&lesson.success&&!save.lamp){save.lamp=true;persist()}
-  if((lesson.steel||lesson.rescue)&&lesson.success)sound('upgrade')
+  if(state.honourAt!=null){
+   yard.dataset.earned='yes'
+   $('#new-troop small').textContent=study?'Practice complete':'Joined your company'
+   sound('colours')
+  }else if(lesson.success)sound('upgrade')
  }
  if(!state.aim)caption(hint,lesson.message)
  render(state,state.time,dt)

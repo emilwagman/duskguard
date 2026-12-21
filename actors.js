@@ -545,7 +545,8 @@ function fighter({draw,b,t,selected,still,after=0,shot},u,p){
   const settle=smooth(end/.33)
   const beat=end-.15-.18*(.5+.5*Math.sin(phase*1.7))
   const won=b.result===u.side
-  const cheer=won?smooth(beat/.3):0
+  const awarded=b.honourAt!=null&&u===b.selected?b.time-b.honourAt:0
+  const cheer=won?smooth(beat/.3):awarded&&!still?smooth((awarded-.18)/.32)*(1-smooth((awarded-1.42)/.49)):0
   const slump=won?0:smooth(beat/.52)
   const pump=cheer*(.81+.19*Math.cos((beat-.3)*10+phase*.18))
   const elapsed=b.time+end-(u.hit??-10),wounded=b.time+end-(u.flash??-10)
@@ -1128,10 +1129,36 @@ export function richMiner(b){
   if(!b.veins||b.result||b.units.some(u=>u.rich))return
   return b.units.find(u=>u.side===1&&u.type===0&&u.hp>0&&u.load)
 }
+// The recruit earns the player's colours on the practice field. The
+// painted cross, chevron or crown follows the selected campaign livery.
+function honours({b,draw,still}){
+ const age=b.time-b.honourAt
+ const arms=liveries[b.arms]||liveries[0]
+ const lift=still?1:smooth((age-.12)/.58)
+ if(!lift)return
+ const x=b.selected.type===4?-1.4:.82,z=-2.64
+ const top=3.65*lift
+ draw(6,oak,x,top/2,z,.088,top,.088)
+ draw(3,arms.metal,x,top+.11,z,.21,.37,.21)
+ const spread=still?1:smooth((age-.4)/.55)
+ if(!spread)return
+ const phase=still?0:age*3.4
+ for(let j=0;j<30;j++){
+  const p=j/29,wave=Math.sin(phase-p*7)
+  const xx=x-.055-p*1.98*spread,yy=top-.82-.11*p+.097*p*wave
+  const zz=z+p*.12*Math.cos(phase-p*7)
+  const h=1.27-.57*Math.max(0,(p-.7)/.3)
+  draw(0,wave<0?arms.coat:arms.silk,xx,yy,zz,.078*spread,h,.052)
+  for(const s of sides)draw(0,arms.metal,xx,yy+s*h*.454,zz+.039,.078*spread,.047,.03)
+ }
+ if(spread>.8)embroider(draw,arms,x-.79,top-.87,z+.134,.63*smooth((spread-.8)*5))
+}
+
 export function actors(context){
   const {b,focus,width,t}=context
   arrange(b,t)
   const visible=[]
+  if(b.honourAt!=null)honours(context)
   for(const u of b.bases)if(Math.abs(u.x-focus)<width*.5+4.5)gatehouse(context,u)
   for(const u of b.units){
     const p=actorPosition(u)
@@ -1158,5 +1185,13 @@ export function actors(context){
       context.draw(5,0xfff8b8,x-.06,y+.117,p.z+.15,.17,.17,.045,Math.PI/4)
     }
   }
-  if(!context.portrait&&!b.result)indicators(context,visible)
+  if(!context.portrait&&!b.result&&b.honourAt==null)indicators(context,visible)
+  if(b.practiceTarget&&!b.aim){
+    const p=actorPosition(b.practiceTarget)
+    const y=p.crown+1.55+(context.still?0:.092*Math.sin(t*5))
+    for(const s of sides){
+      context.draw(5,0x502416,p.x+s*.15,y,4.52,.51,.22,.04,s*.6)
+      context.draw(5,0xffdb71,p.x+s*.15,y+.047,4.58,.44,.121,.043,s*.6)
+    }
+  }
 }
