@@ -571,7 +571,7 @@ function drawPractice(r,dt){
     if(name==='axle'){sound('breach');vibrate(24)}
     if(name==='shatter'){sound('shatter');vibrate(22)}
     if(['hit','parry','heavy','block','fall','shaft','bow'].includes(name)){
-     sound(name);burst(name,x,z,side,victim)
+     sound(name,0,victim);burst(name,x,z,side,victim)
     }
    }
   }
@@ -988,7 +988,7 @@ function lessonFrame(dt){
   if(name==='second'){sound('upgrade');vibrate(14);continue}
   if(name==='direct'||name==='riposte')continue
   burst(name,x,z,side,victim)
-  sound(name)
+  sound(name,0,victim)
  }
  if(!wasDone&&lesson.done){
   practiceAim.cancel()
@@ -1018,7 +1018,7 @@ function lessonFrame(dt){
   if(transfer)(ready?extraArrow:practice).focus({preventScroll:true})
  }
  if(!state.aim)caption(hint,lesson.message)
- render(state,state.time,dt)
+ render(state,state.time,dt,0,null,dt*pace)
 }
 
 // Keep the next action separate from the optional battle record.
@@ -1212,7 +1212,7 @@ $('#strike').onclick=()=>{
   banner(count>1?'Cleave · '+count+' hit':'Cleave · Hit',.45)
  }
  recording.command('strike')
- for(const [name,x,z,side,victim] of b.events.slice(index)){if(name==="shatter"){shieldBreak();continue}sound(name);burst(name,x,z,side,victim)}
+ for(const [name,x,z,side,victim] of b.events.slice(index)){if(name==="shatter"){shieldBreak();continue}sound(name,0,victim);burst(name,x,z,side,victim)}
  hud()
 }
 function releaseSword(){
@@ -1641,8 +1641,10 @@ function frame(now){
  if(shift){shiftFrame(dt);return}
  drawCards()
  if(!b.result)aiming.update()
+ let motionTime=dt
  if(playing&&!b.result){
  const pauseTime=Math.min(impactPause,dt)
+ motionTime-=pauseTime
  impactPause-=pauseTime
  accumulator+=dt-pauseTime
  while(!b.result&&!impactPause){
@@ -1803,7 +1805,7 @@ function frame(now){
  if(name==='reserve'&&b.stage<=3&&value==='21'){sound('watch');banner('Extra patrol · Swordsman and Archer',3);continue}
  if(name==='reserve'&&b.events.some(e=>e[0]==='ram'||e[0]==='ridgeStart'&&b.stage===14))continue
  if(name==='reserve'){sound('watch');banner(captains[b.level-1][0]+' sends '+[...value].map(i=>roster[i][0]).join(' + '));continue}
- sound(name==='incoming'?'shaft':name,(x-position().focus)/position().width*2)
+ sound(name==='incoming'?'shaft':name,(x-position().focus)/position().width*2,victim)
  burst(name,x,z,value,victim)
  }
  }
@@ -1940,8 +1942,9 @@ function frame(now){
  const speed=$('#speed')
  const speedLabel=b.aim?'Aim':pace===.25?'¼×':pace===.5?'½×':pace+'×'
  if(speed.textContent!==speedLabel)speed.textContent=speedLabel
- sceneTime+=dt*pace
- render(b,sceneTime,dt,b.result?1.35-ending:0,shot)
+ const elapsed=b.result?dt:motionTime*pace
+ sceneTime+=elapsed
+ render(b,sceneTime,dt,b.result?1.35-ending:0,shot,elapsed)
  if(now>=next){hud();next=now+95}
 }
 let camp,campSize=-1,campTime=0,campLast=0

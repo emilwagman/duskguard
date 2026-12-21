@@ -5,6 +5,10 @@ let combat, bed, musicLevel=1, effectsLevel=1
 let muted = false, biome = 0, heat = 0, lastHeat = 0, charge = 0
 let density = 0, lastContact = 0
 const recent = new Map()
+// Two brief openings for contact detail and a third for the decisive
+// blow. A heavy hit or a parry can still land after a volley of arrows.
+let clusterAt=-1, clusterSize=0
+const distant = new Set()
 const hz = n => 440 * 2 ** ((n - 69) / 12)
 const hidden = () => typeof document !== 'undefined' && document.hidden
 const gain = (target, value) => {
@@ -252,6 +256,36 @@ function metal(bus,at,pitch,volume) {
   tone(bus,at,pitch*2.72,.24,volume*.41)
   brush(bus,at,pitch*2,.09,volume*1.8)
 }
+// A dry transient identifies the frame of contact. The material speaks
+// immediately afterwards. Leave the higher, longer ring to a timed parry.
+function impactSound(bus,at,v,victim,heavy,spare){
+  const timber=victim?.type===-1||victim?.ram
+  const soft=victim?.type===0||victim?.type===2
+  const weight=heavy?1.26:1
+  const pitch=v*(heavy?.73:1)
+  if(timber){
+    // Hollow oak and a second, smaller knock from the crossbar.
+    brush(bus,at,1460*pitch,.082,.236*weight,.0015,402)
+    tone(bus,at,193*pitch,.215,.205*weight,'gut',99*pitch,.002)
+    tone(bus,at+.019,364*pitch,.139,.079,'pipe',324*pitch,.002)
+    if(!spare)brush(bus,at+.046,874*pitch,.142,.135,.004,307,2.1)
+    return
+  }
+  brush(bus,at,(soft?1250:2730)*pitch,.088,.215*weight,.0016,soft?359:810)
+  tone(bus,at,268*pitch,.188,.169*weight,'gut',91*pitch,.002)
+  if(heavy)tone(bus,at+.002,113*v,.327,.164,'sine',52,.003)
+  if(soft){
+    // A cut against cloth has a short rasp, with no metal tail.
+    if(!spare)brush(bus,at+.011,882*v,.13,.132,.007,268,.61)
+    return
+  }
+  const f=(victim?.type===4?565:711)*pitch
+  tone(bus,at+.002,f,.284,.085,'sine',f*.985,.0015)
+  if(!spare){
+    tone(bus,at+.003,f*2.13,.168,.049,'sine',f*2.09,.0014)
+    tone(bus,at+.008,f*1.54,.333,.042)
+  }
+}
 const contacts={hit:.104, heavy:.19, bow:.146, fall:.37, shaft:.105, block:.126, swing:.21, parry:.235}
 // Both the music and combat pass through the bed. The command bus
 // bypasses it, as do player orders, so an immediate response is audible.
@@ -265,14 +299,26 @@ function makeRoom(at,length){
   bed.gain.setTargetAtTime(1,clearAt,.127)
 }
 const intervals={...contacts, pick:.25, pouch:.18, gateHorn:.9, hammerLift:.6, braceNow:.36, chargeHorn:.5, watch:.42, rally:.42, gold:.32, train:.18, attack:.86, retreat:.86, hold:.56}
-export function sound(name, position=0) {
+export function sound(name, position=0, victim=null) {
   if (!ctx || !effects || muted || hidden() || ctx.state==='closed') return
   if(!effectsLevel)return
   const at=ctx.currentTime+.005
-  if (at-(recent.get(name)??-1)<(intervals[name]||.045)) return
+  const x=Number.isFinite(position)?position:0
+  const contact=contacts[name]&&name!=='parry'
+  const far=contact&&Math.abs(x)>1
+  // A distant strike must never use up the next nearby strike's slot.
+  if (at-(recent.get(name)??-1)<(intervals[name]||.045)&&
+      !(contact&&!far&&distant.has(name))) return
+  if(contact){
+    if(at-clusterAt>=.091){clusterAt=at;clusterSize=0}
+    const limit=far?1:name==='heavy'?4:name==='hit'||name==='block'?3:2
+    if(clusterSize>=limit)return
+    clusterSize++
+    if(far)distant.add(name)
+    else distant.delete(name)
+  }
   recent.set(name,at)
   if(priority[name])makeRoom(at,priority[name])
-  const x=Number.isFinite(position)?position:0
   const pan=Math.max(-.8,Math.min(.8,x*.72))
   const level=Math.max(.32,1-Math.max(0,Math.abs(x)-.53)*.47)
   let bus=effects
@@ -292,6 +338,7 @@ export function sound(name, position=0) {
       density+=level
     }
   } else if (x) bus=gain(stereo(effects,pan),level)
+  const spare=contact&&(far||clusterSize>=3||density>4.5)
   const v=.88+Math.random()*.24
   switch (name) {
     case 'bell':
@@ -351,7 +398,9 @@ export function sound(name, position=0) {
     case 'block':
       brush(bus,at,3270*v,.085,.24,.002,1070)
       tone(bus,at,375*v,.176,.175,'gut',257,.002)
+      // Shield boss, then the short sympathetic rattle of the rim.
       tone(bus,at+.006,721*v,.224,.069,'wire',689)
+      if(!spare)brush(bus,at+.032,2480*v,.098,.124,.002,1110,2.35)
       break
     case 'swing':
       // Low haft creak into a rising air cut, before the hammer lands.
@@ -360,26 +409,23 @@ export function sound(name, position=0) {
       tone(bus,at,123*v,.26,.073,'gut',61,.036)
       break
     case 'parry':
-      drum(bus,at,.182,true)
-      brush(bus,at,4170*v,.152,.274,.002,1520)
-      metal(bus,at+.004,948*v,.149)
-      tone(bus,at+.012,1522*v,.78,.073,'sine',1518*v,.002,.081)
-      tone(bus,at+.016,1530*v,.61,.039)
+      // The caught edge rings in two closely spaced modes. Keep its
+      // pitch stable so players can recognise a successful Hold by ear.
+      brush(bus,at,3940*v,.113,.268,.0015,1310)
+      tone(bus,at,352*v,.15,.164,'gut',145,.002)
+      tone(bus,at+.003,968,.429,.106,'sine',963,.002,.026)
+      tone(bus,at+.005,2593,.213,.049)
+      tone(bus,at+.009,1522,.72,.082,'sine',1519,.002,.071)
+      tone(bus,at+.014,1530,.58,.046)
       break
     case 'hit':
-      brush(bus,at,1540*v,.108,.216,.003,635)
-      tone(bus,at,250*v,.16,.19,'sine',83)
-      metal(bus,at+.004,(v>1?784:549)*v,.074)
-      break
     case 'heavy':
-      drum(bus,at,.31)
-      brush(bus,at,650*v,.37,.31,.003,201)
-      metal(bus,at+.013,323*v,.11)
+      impactSound(bus,at,v,victim,name==='heavy',spare)
       break
     case 'fall':
       brush(bus,at,770,.4,.18,.07,311)
       tone(bus,at+.041,147*v,.28,.128,'gut',72)
-      metal(bus,at+.098,440*v,.04)
+      if(!spare&&victim?.type!==0&&victim?.type!==2)metal(bus,at+.098,440*v,.04)
       break
     case 'pulse':
       pressure(at,.38)

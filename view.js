@@ -1,3 +1,4 @@
+import {joint as markJoint,collapse} from './fall.js'
 import {figureLight,inkPass,partMatrix} from './ink.js'
 import {campFrame,campProps} from './camp.js'
 import {volleyRadius,fireTarget} from './battle.js'
@@ -197,6 +198,7 @@ export function pick(e,b,padding=0,nearby=null){
 // visible poses finishes the fall independently of targeting and selection.
 const poses=new Map()
 let fallen=[],salvo=[],footfalls=new WeakMap(),frameId=0
+function joint(key,x,y,a,b){if(pose)markJoint(pose,key,x,y,a,b)}
 function beginFighter(u,p,b){
  figure=u.ram?98:255
  ink.begin(u,b,p.door)
@@ -219,7 +221,7 @@ function endFighter(){figure=0;ink.end();pose=null}
 function casualties(b,dt){
  for(const [u,p] of poses)if(p.frame!==frameId){
   poses.delete(u)
-  if(!b.units.includes(u)&&fallen.length<6){
+  if(u.hp<=0&&!b.units.includes(u)&&fallen.length<6){
    if(u.contactAt===u.flash&&u.contactSide)p.side=u.contactSide
    // A Knight sweeps the two ranks apart. Vary landing time by depth
    // so the line does not hit the road as one rigid piece.
@@ -230,7 +232,7 @@ function casualties(b,dt){
   }
  }
  for(const p of fallen){
-  const age=p.age+=dt,duration=.41+.28*p.launch,drop=clamp(age/duration)
+  const age=p.age+=dt,duration=p.rig?.gear ? .49+.24*p.launch : .41+.28*p.launch,drop=clamp(age/duration)
   const angle=p.side*(drop*drop*(2-drop)*PI*.5-.115*Math.sin(drop*PI))
   const sn=sin(angle),cs=cos(angle)
   const landing=.12+.08*Math.abs(sin(16*(age-duration)))*clamp(1-(age-duration)*4)
@@ -239,6 +241,7 @@ function casualties(b,dt){
   if(age>=duration&&age-dt<duration)dust(x-p.side,p.z,.13,1.54+p.launch)
   if(age<1.17)shadow(x-p.side*drop,p.z,2+1.01*drop,1.09)
   figure=Math.round((p.ram?98:255)*(1-drop))
+  if(p.rig?.gear){collapse(p,draw);continue}
   for(let k=0;k<p.count*10;k+=10){
    const a=p.parts,xx=a[k+2],yy=a[k+3]
    if(p.ram){
@@ -292,6 +295,21 @@ export function burst(name,x=focus,z=0,side=1,victim){
   }
   return
  }
+ // A clean cut reads as a short directional glint. Reserve the
+ // larger gold fan for an actual parry and throw chips from timber.
+ if(name==='hit'&&victim){
+  const timber=victim.type===-1||victim.ram
+  const soft=victim.type===0||victim.type===2
+  const y=1.28+lift+(victim.type===4?.15:0)
+  for(let i=0;i<(timber?5:soft?2:3)&&fx.length<235;i++){
+   const a=timber?-.26+i*.37:-.76+i*.83
+   const speed=timber?2+i%3:2.86+i*.51
+   fx.push({x,y,z:z+.66,vx:(timber?side:-side)*cos(a)*speed,vy:sin(a)*speed+1.23,
+    age:0,life:timber?.27:soft?.105:.147,ember:true,chip:timber,cut:true,
+    c:timber?(i%2?0x9c663a:0xdfa85d):soft?0xffdda2:i===1?0xffeda2:0xfff9df})
+  }
+  return
+ }
  const big=name==='victory'||name==='defeat'
  const n={hit:4,shaft:3,parry:11,block:6,heavy:13,fall:3,ore:14,gold:5,train:0,victory:64,defeat:48}[name]||0
  if(big||name==='heavy'||name==='train')dust(x,z,.17,big?4:1.04)
@@ -313,7 +331,10 @@ function debris(b,dt){
    stamp(mist,b.level===2?0xd9e1e6:0xb29672,p.x,p.y,p.z,w,w*(1-a)*.64)
   }else{
    p.vy-=16*dt
-   if(p.ember){
+   if(p.cut){
+    const len=(1-a)*(p.chip?.28:.39)
+    draw(p.chip?1:7,p.c,p.x,p.y,p.z,len,p.chip?.098:.058,.06,Math.atan2(p.vy,p.vx))
+   }else if(p.ember){
     draw(p.guard?7:5,p.c,p.x,p.y,p.z,(1-a)*(p.guard?.72:.24),p.guard?.099:.037,.045,Math.atan2(p.vy,p.vx))
     light(0xff9a32,p.x,p.y,p.z,.28*(1-a))
    }else draw(1,p.c,p.x,p.y,p.z,.142,.118,.15,p.age*9)
@@ -548,7 +569,8 @@ function strikes(b){
   const p=actorPosition(u)
   if(Math.abs(p.x-focus)>width*.5+3)continue
   const f=u.boss?1.23:u.type===4?1.117:u.type===3?1.045:1
-  if(b.time-u.flash<.09)light(0xffdf8f,p.x,1.26*f+(p.lift||0),p.z+.8,1.03*f)
+  const since=b.time-u.flash
+  if(since>=0&&since<.09)light(0xffdf8f,p.x+(u.contactSide||u.side)*.31,1.26*f+(p.lift||0),p.z+.8,(1-since/.09)*.8*f)
   trails.sample(b,u,p)
   const age=b.time-u.hit
   if(Number.isFinite(p.tipX)&&age>=0&&age<.095){
@@ -630,7 +652,7 @@ function siege(b,t){
  }
 }
 const blueHour=new T.Color(0x9eafff),firstSun=new T.Color(0xffcc88)
-export function render(b,t,dt,after=0,shot=null){
+export function render(b,t,dt,after=0,shot=null,effectTime=dt){
  setRoad(b.level,b.stage)
  if(b.level===5){
   const dawn=sunrise(b)
@@ -676,7 +698,7 @@ export function render(b,t,dt,after=0,shot=null){
   }
   frames=elapsed=0
  }
- const ctx={draw,b,t,focus,width,height,after,shot,selected:b.result?null:b.selected,beginFighter,endFighter,light,haze,still,quality}
+ const ctx={draw,b,t,focus,width,height,after,shot,selected:b.result?null:b.selected,beginFighter,endFighter,joint,light,haze,still,quality}
  landscape(ctx)
  terrain({...ctx,t:still?0:t})
  weather(ctx)
@@ -697,9 +719,9 @@ export function render(b,t,dt,after=0,shot=null){
    draw(5,0xffda62,p.x+s*.145,y+.039,4.58,.416,.129,.049,s*.59)
   }
  }else aimGuide(shot?{selected:shot.bow,aim:shot}:b)
- if(!still){casualties(b,dt);strikes(b)}
- projectiles(b,dt)
- debris(b,dt)
+ if(!still){casualties(b,effectTime);strikes(b)}
+ projectiles(b,effectTime)
+ debris(b,effectTime)
  submit(camera)
  ink.render(camera)
 }

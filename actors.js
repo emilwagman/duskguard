@@ -212,7 +212,19 @@ function ranks(b){
     if(b.stage===1&&b.bases?.[1]?.mineX&&u.side<0&&b.time<.6&&!chosen){
       p.slotX+=(u.x<17?-.98:.46)*(1-smooth(b.time/.6))
     }
-    if(u===blue||u===red)p.slotZ=1.88
+    p.duelist=u===blue||u===red
+    if(p.duelist)p.slotZ=1.88
+    // Keep the reserve behind the duelist in profile. The back file
+    // steps through its swing instead of hiding behind the first head.
+    p.reserve=p.reserve&&b.time-u.hit<.36
+    if(wing&&front.length<=5){
+      const leader=formation.get(u.side===1?blue:red)
+      const gap=(leader.slotX-u.x)*u.side
+      if(gap>=-.15&&gap<1.86){
+        p.slotX=leader.slotX-u.side*Math.max(1.23,gap)
+        p.reserve=true
+      }
+    }
     // Two guards share the same fallback destination. Keep the older
     // guard one pace ahead, without crossing an enemy or breaking a duel.
     if(file.length===2&&file.includes(u)&&!chosen&&!selected){
@@ -908,7 +920,7 @@ function batteringRam({draw,b,still},u,p){
  p.crown=2.98-z*.25
 }
 
-function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
+function fighter({draw,joint,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const {x,z,phase}=p,k=u.type
   const working=k===0&&p.turn!=null&&!portrait&&!b.camp&&!b.pageant
   const yaw=working?-Math.PI*p.turn-(p.bend||0)*(1-2*p.turn)-u.side*(p.door||0)*1.45:0
@@ -943,12 +955,24 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const elapsed=b.time+end-(u.hit??-10),wounded=b.time+end-(u.flash??-10)
   const blocked=b.time+end-(u.blocked??-10)
   const parry=(1-smooth((blocked-.055)/.244))*(.82+.18*smooth(blocked/.055))
-  const recoil=(1-smooth((wounded-.046)/.244))*(.44+.56*smooth(wounded/.046))
-  const incoming=u.contactAt===u.flash&&u.contactSide||u.side
-  const damage=recoil*(.55+.72*clamp(u.force??.55))*(1-.61*parry)
-  // Catch weight on the far foot after the shoulder snaps back.
-  const shove=damage*s*incoming
-  const catchStep=still||heavy||guard?0:clamp(u.force??0)*(1-p.pace)*smooth(wounded/.115)*(1-smooth((wounded-.16)/.23))*(1-parry)
+  // The blade arrives before the shoulder gives. The pelvis follows
+  // later and the knee takes the load as the head comes back up.
+  // Drive each beat from the recorded hit, including replay seeks.
+  const struck=wounded>=0&&wounded<.44&&!still&&!portrait
+  const directed=u.contactAt===u.flash&&u.contactSide
+  const incoming=directed||u.side
+  const force=directed?clamp(u.force??.55):.55
+  const impactWeight=struck?(.49+.78*force)*(heavy?.64:guard?.76:1)*(1-.74*parry):0
+  const recoil=struck?(.08+.92*smooth(wounded/.067))*(1-smooth((wounded-.073)/.235)):0
+  const damage=recoil*impactWeight
+  // Workers turn in depth. Project the direction onto their current
+  // profile so a returning miner recoils away from the shooter too.
+  const localHit=s*ca*incoming,shove=damage*localHit
+  const absorb=struck?smooth((wounded-.043)/.112)*(1-smooth((wounded-.165)/.24))*impactWeight:0
+  const wince=struck?smooth(wounded/.047)*(1-smooth((wounded-.122)/.11))*impactWeight:0
+  const catching=struck&&!heavy&&!guard&&!miner&&u.blocked!==u.flash
+  const catchStep=catching?smooth((wounded-.012)/.106)*(1-smooth((wounded-.208)/.18)):0
+  const catchSize=catchStep?(.25+.75*force)*(1-p.pace):0
   // Raise and set the weapon, accelerate into the contact tick, then
   // follow through before returning to guard. A heavy head trails the hands.
   const winding=u.impactAt>b.time&&u.windAt<=b.time
@@ -1056,11 +1080,12 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const distance=clamp((p.reach??u.range??0)/f-(guard?1.8:heavy?2.1:1.3),-.22,.35)
   const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
   const cleave=blade&&u.cutAt!=null&&u.hit===u.cutAt&&!winding&&!aimed&&b.stage===1
-  const strideOut=cleave?clamp(((p.reach??1.7)-1.65)/1.3)*hit:Math.max(0,extension)
+  const passStep=p.reserve&&blade?clamp(((p.reach??1.3)-1.51)/.68)*hit:0
+  const strideOut=passStep|| (cleave?clamp(((p.reach??1.7)-1.65)/1.3)*hit:Math.max(0,extension))
   // Short weapons catch close to the body. A spearman also slides the
   // shaft back through his grip, keeping the point on the guard.
   const rock=stop*(heavy?0:guard?.31:axe?.26:.29)+rebound*.12
-  const hipX=shift-rock*.51-.084*shove+(cleave?.36:.18)*strideOut
+  const hipX=shift-rock*.51-.101*absorb*localHit+(cleave?.36:.18)*strideOut
   const lunge=hit*(guard?.148:heavy?.193:ranger?.012:.133)*(special?1.22:1)
   // An arrow whistles over the practice guard and he ducks too late.
   const pass=still||u.duckAt==null?-2:b.time-u.duckAt
@@ -1077,7 +1102,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const posture=.09*weightShift+.22*tipPack+.083*catchLoad+.084*stringCheck+.07*survey+atEase*(miner?.066:levy?.048:ranger?-.057:0)
   const torso=posture-rock*.49-.191*rebound-.112*stop+.079*inspect-.064*ease-.11*rally+.26*slump-.084*pump+.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
   const lean=hipX+torso
-  const bob=-.095*catchLoad-.065*tipPack-.036*weightShift+(miner?-.107:ranger?.047:levy?-.038:0)*atEase+.075*pump-.21*slump-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
+  const bob=-.095*catchLoad-.065*tipPack-.036*weightShift+(miner?-.107:ranger?.047:levy?-.038:0)*atEase+.075*pump-.21*slump-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.119*absorb-(heavy?.117:.046)*wind-.064*parry
   const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=-(ranger?.125*wind:0)+.107*slump+.051+lean-.084*shove,headY=1.982-.116*slump+bob-.042*damage-.068*stagger
   const heft=miner?1.26:ranger?.93:axe?1.24:heavy?1.27:guard?1.115:1
   const chosen=!b.result&&u===selected
@@ -1106,6 +1131,10 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     }
 
   }
+  // Mark the rigid parts in the pose retained by the field renderer.
+  // Local joint coordinates include the current profile and facing.
+  joint?.('pelvis',ca*s*hipX*f,hips*f+jump,f,p.facing)
+  joint?.('neck',p.headX-x,p.headY)
   // The supporting boot moves back by the distance travelled. The other rolls
   // onto the toe, swings forward, then sets the heel before taking weight.
   for(const a of sides){
@@ -1115,9 +1144,11 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     const travel=cycle<.5?1-4*cycle:2*smooth(swing)-1
     // Plant the leading foot on contact and roll the rear boot onto its toe.
     const weight=(1-pace)*(a===1?.147*effort:(ranger?0:.075*wind)+.093*stagger)
-    const catchFoot=a===-s*incoming?catchStep:0
-    const ankle=a*.17*catchFoot+(a===1?.26*strideOut:0)+a*.22*crouch+length*travel*pace+(1-pace)*a*(.176+(1-p.ready)*(miner?.085:ranger?.107:levy?.124:0)+.104*p.ready+.06*brace)+a*weight
-    const lift=.071*Math.sin(Math.PI*catchFoot)+(heavy?.158:.219)*Math.sin(Math.PI*swing)*pace+
+    // Scale the distance, not the step phase. Even a light cut has
+    // to leave the catching boot flat from heel strike to toe off.
+    const catchFoot=a===-s*incoming?catchSize:0
+    const ankle=a*.184*catchFoot*catchStep+(a===1?.26*strideOut:0)+a*.22*crouch+length*travel*pace+(1-pace)*a*(.176+(1-p.ready)*(miner?.085:ranger?.107:levy?.124:0)+.104*p.ready+.06*brace)+a*weight
+    const lift=.074*catchFoot*Math.sin(Math.PI*catchStep)+(heavy?.158:.219)*Math.sin(Math.PI*swing)*pace+
       (1-pace)*(a===1?.062*Math.sin(effort*Math.PI):.042*effort)
     const ay=.105+lift
     const tilt=-.45*Math.sin(tau*swing)*pace-(a===-1?.255*effort:0)
@@ -1126,15 +1157,20 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     const bend=Math.sqrt(Math.max(.001,.476*.476-span*span*.25))/span
     const knee=.5*(ankle+hipX)+dy*bend,ky=(hips+ay)*.5+(ankle-hipX)*bend
     const lane=a*.109
+    joint?.(a<0?'rear':'front',(ca*s*knee+sa*lane)*f,ky*f+jump)
     link(6,armored?iron:hide,hipX,hips,knee,ky,lane,.183)
+    joint?.(a<0?'shin0':'shin1',(ca*s*ankle+sa*lane)*f,ay*f+jump)
     link(6,armored?plate:hide,knee,ky,ankle,ay,lane,.148)
     part(1,armored?trim:hide,knee,ky,lane+.033,.177,.198,.188)
+    joint?.(a<0?'boot0':'boot1',tilt*s)
     part(0,black,ankle+.066,ay-.061,lane,.357,.076,.209,tilt)
     part(1,armored?iron:hide,ankle+.082,ay+.009,lane,.382,.185,.217,tilt-.105)
     part(1,armored?plate:0x78462a,ankle+.177,ay-.003+tilt*.138,lane,.189,.137,.226,tilt-.092)
+    joint?.(a<0?'trim0':'trim1')
     if(!armored)link(6,0x744126,ankle,ay,ankle+.38*(knee-ankle),ay+.38*(ky-ay),lane,.182)
     if(armored)link(6,trim,knee+.027,ky-.09,ankle+.026,ay+.064,.08+lane,.035)
   }
+  joint?.('body')
   // Split mantle panels. The lower folds lag behind the upper section when
   // charging, falling back or recoiling from a heavy blow.
   if(guard||heavy||ranger||veteran){
@@ -1234,7 +1270,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     // Exaggerated profiles. The jaw, nose and brow face the opposing line.
     // Pivot head, cap and expression together around the neck. The
     // eyes lead the hand down, then follow it up the bowstring.
-    const pitch=-.16*inspect-.33*glance+.22*stringCheck-.29*survey
+    const pitch=-.16*inspect-.33*glance+.22*stringCheck-.29*survey+.195*wince*localHit-.108*absorb
     const cosine=Math.cos(pitch),sine=Math.sin(pitch)
     const nod=-.071*inspect-.048*glance-.053*survey+.042*rally+.024*step+.016*breath+.055*wind-.032*hit
     const cx=headX,cy=headY+nod
@@ -1258,7 +1294,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     face(1,miner?0xe19060:skin,cx+.228,cy-.024,.09,miner?.198:.154,miner?.157:.128,.145)
     face(1,beard?hair:skin,cx+.05,cy-.159,.018,.391,beard?.306:.215,.414,.16)
     // Equipment previews hold their pose indefinitely, including at t=0.
-    const blink=!still&&!b.fitting&&(damage>.58||((t+1.2+phase*1.7)%4.13<.106&&wind<.12))
+    const blink=!still&&!b.fitting&&(wince>.36||((t+1.2+phase*1.7)%4.13<.106&&wind<.12))
     // A light crescent stays behind the pupil as the brow tilts on the draw.
     const gaze=wind*.018-.021*slump-.029*glance+.016*stringCheck-.024*survey-.012*inspect
     face(1,0xfff0cc,cx+.136,cy+.003+gaze,.227,.153,blink?.018:.135,.057)
@@ -1269,10 +1305,10 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       face(1,hair,cx+.167,cy-.117,.19,.218,.088,.096,.29+.35*salute)
       face(1,hair,cx+.263,cy-.102,.103,.119,.079,.102,-.46)
     }else if(!beard){
-      face(0,0x52291f,cx+.194,cy-.106,.156,.109,cheer>.2?.064:.031,.12,.12+cheer*.22-(ranger?.47*atEase:0))
+      face(0,0x52291f,cx+.194,cy-.106-.014*wince,.156,.109+.035*wince,cheer>.2?.064:.031+.071*wince,.12,.12+cheer*.22-.34*wince-(ranger?.47*atEase:0))
     }
     const arch=atEase*(miner?.46:ranger?.39:0)
-    face(0,0x381e19,cx+.139,cy+.093+gaze+.045*cheer+.051*arch,.254,.178,.057,.058,arch-.26-wind*.25+.28*cheer)
+    face(0,0x381e19,cx+.139,cy+.093+gaze+.045*cheer+.051*arch-.03*wince,.254,.178,.057,.058,arch-.26-wind*.25+.28*cheer-.38*wince)
     face(1,miner?hide:ranger?ink:hair,cx-.139,cy+.046,-.024,.329,.474,.497)
     face(1,skin,cx-.086,cy-.027,.234,.119,.149,.092)
     if(miner){
@@ -1374,14 +1410,41 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const call=smooth(age/.24)*(1-smooth((age-1.23)/.33))
   const lift=call*(1-wind)*(1-hit)+.5*duck
   const extend=guard?.16:heavy?.062:stab?.216:.115
-  const reach=extend+.21*distance+(cleave?.23*strideOut:0)
+  const reach=extend+.21*distance+(cleave?.23*strideOut:.25*passStep)
   const overhead=heavy&&(u.overhead||u.rushing)?wind:0
-  const gx=-.74*readyCut+.263*raisedPick-(heavy?.09:.255)*stop-.114*rebound+.187*rally+.183*inspect-.118*ease+(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
-  const gy=.22*readyCut+.726*raisedPick+.415*rebound+.646*rally+.32*inspect-.175*ease+.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
-  const grip=miner?.56+.12*atEase-.44*raisedPick+1.42*dig:
+  let gx=-.74*readyCut+.263*raisedPick-(heavy?.09:.255)*stop-.114*rebound+.187*rally+.183*inspect-.118*ease+(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
+  let gy=.22*readyCut+.726*raisedPick+.415*rebound+.646*rally+.32*inspect-.175*ease+.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
+  let grip=miner?.56+.12*atEase-.44*raisedPick+1.42*dig:
     counter?.69+.87*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.18*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.18*p.ready)+.04*step-.821*bash+sling*wind*(.965-.18*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
+
+  // The simulation resolves the .17 s sword windup on its sixth tick.
+  // Lead with the elbow, keeping the wrist cocked until contact instead
+  // of burying the point one frame before the hit. Long steel needs a
+  // shorter reach in close quarters. Keep both sword lengths rigid.
+  if(blade&&!still&&!poised&&!aimed&&!bound&&!caught&&!counter&&!cleave&&!special&&
+      u.swing&&(winding||elapsed<recover&&u.directAt!==u.hit)){
+    const gap=(p.reach??1.35)/f
+    const extended=stab?.91:.81
+    const fold=clamp((oldIron?.925:1.146)+extended-gap-.21,0,stab?.49:.38)
+    if(winding){
+      const progress=clamp((b.time-u.windAt)/.2)
+      const lift=smooth(progress/.39)
+      const strike=Math.pow(clamp((progress-.39)/.61),reverse||stab?2.45:1.78)
+      const x0=reverse?-.25:stab?-.27:.10
+      const y0=reverse?1.02:stab?1.25:1.77
+      const held=reverse?2.16:stab?1.24:-.43
+      gx+=(x0+(extended-fold-x0)*strike-gx)*lift
+      gy+=(y0+(1.24-y0)*strike-gy)*lift
+      grip+=(held+(1.497-held)*strike-grip)*lift
+    }else{
+      // Bring the hilt home before lifting the point back to guard.
+      // Otherwise the recovering blade appears to land a second blow.
+      const drawBack=smooth((elapsed-.03)/.129)*(1-smooth((elapsed-.182)/.19))
+      gx-=fold*hit+(reverse?.16:.285)*drawBack
+    }
+  }
   const angle=grip-(guard?.36:blade?.28:.49)*rebound+.71*ease-.19*inspect-.226*rally-.45*reply+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
   const dx=Math.sin(angle),dy=Math.cos(angle)
   const drawstring=(1-settle)*(aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045))
@@ -1396,6 +1459,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     const pulling=ranger&&a===1?drawstring:0
     const ex=((hx+lean)*.5+uy*bicep)*(1-pulling)+(lean-.334)*pulling
     const ey=((hy+shoulder)*.5-ux*bicep)*(1-pulling)+(shoulder+.038)*pulling
+    joint?.(a<0?'arm0':'arm1',(ca*s*lean+sa*l)*f,shoulder*f+jump,(ca*s*hx+sa*l)*f,hy*f+jump)
     link(6,armored?iron:leather,lean,shoulder,ex,ey,l,.223)
     if(miner||blade&&!armored){
       link(6,0xf5ddb1,ex,ey,ex+.32*(lean-ex),ey+.32*(shoulder-ey),l,.246)
@@ -1416,6 +1480,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       part(0,trim,lean-.044,shoulder-.038,l+.102,.29,.042,.034,.1)
     }
   }
+  joint?.('arms')
   const shieldX=lean+.334+.282*bash-.091*damage+.171*brace+(.22-.115*brace)*parry-.091*sweep
   const shieldY=shoulder+.29*pump-.16*slump-.233+.118*damage+.353*brace+(.345-.28*brace)*parry
   if(guard){
@@ -1447,6 +1512,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   }
   // Expose the true weapon path for the renderer. These coordinates
   // include facing, formation rank, profile scaling and body motion.
+  joint?.('gear',(ca*s*(ranger?bowX:gx)+sa*.27)*f,(ranger?bowY:gy)*f+jump,ranger?0:-angle*s,u.type)
   p.tipX=p.tipY=p.tipZ=undefined
   p.thrust=guard||stab;p.rising=reverse
   p.primed=readyCut>.54
@@ -1547,6 +1613,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     }
   }
   if(buckler){
+    joint?.('shield')
     // Small iron-rimmed buckler seen edge-on behind the sword hand.
     const sx=shieldX+.059+.084*wind,sy=shieldY-.052+.119*brace
     part(1,trim,sx,sy,-.345,.635,.743,.177)
@@ -1555,6 +1622,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     part(1,brass,sx,sy,-.159,.162,.169,.089)
   }
   if(guard){
+    joint?.('shield')
     // The levy raises a long heater shield on impact.
     const sx=shieldX+.013+.066*wind,sy=shieldY-.162+.121*brace,sz=.387,scale=1.047
     // A tall, iron-bound shield covers the ordinary heater until broken.
@@ -1635,8 +1703,8 @@ function indicators({draw,selected,b},visible){
   labels.sort((a,b)=>formation.get(a).priority-formation.get(b).priority)
   const placed=[]
   for(const u of labels){
-    const p=formation.get(u),x=p.x,chosen=u===selected||u===b.marked
-    const w=chosen?1.31:u.ram?2:u.boss?1.57:p.compact?.60:.84
+    const p=formation.get(u),x=p.x+(p.duelist?.14*u.side:0),chosen=u===selected||u===b.marked
+    const w=chosen?1.31:u.ram?2:u.boss?1.57:p.compact?.60:p.duelist?.72:.84
     const h=chosen?.139:u.boss?.13:p.compact?.087:.105
     let floor=p.crown
     for(const v of visible){
