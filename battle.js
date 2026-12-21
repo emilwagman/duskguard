@@ -1,7 +1,7 @@
 import {init as initTerrain,step as stepTerrain,rollLog,forgeTarget} from './terrainRules.js'
 import {breakShield,impact,secondTarget,openThrust,thrustTarget,advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
 export {equipWoodsman} from './orders.js'
-import {hitBeacon,missionBrief,encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
+import {mineOrder,hitBeacon,missionBrief,encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
 export const minerLoad=(index,rank)=>[0,34,28,17,9][index]+rank*1.5
 export const outfitted=(base,rank)=>base*(1+rank*.04)
@@ -675,6 +675,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    if(count>0)b.bases[1].escortSent=true
    if(count>0)b.events.push(['escort',20,0,count,null,wall])
   }
+ }
+ if(stage===10&&b.terrain&&b.time<22){
+  const cue=mineOrder(b)
+  if(cue===0)b.terrain.alarmAt??=b.time
+  if(cue===1)b.terrain.blueAt??=b.time
  }
  if(!b.selected||b.marked?.hp<=0)b.marked=null
  if(b.bases[0].hp<=0||b.oath&&level===5&&b.losses>18)b.result=-1

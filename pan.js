@@ -1,3 +1,4 @@
+import {mineOrder} from './orders.js'
 import {bridgeShot} from './contact.js'
 // Velocity is measured in CSS pixels per millisecond. Use event timestamps
 // so touch sampling and frame rate can vary independently on slower phones.
@@ -60,6 +61,7 @@ export function panCamera(read,write,reduced=false){
 // Keep the return cue and the tracking camera pointed at the same group.
 export function followPoint(b,width){
  const home=companyFocus(b,width)
+ if(b.stage===10&&!b.selected&&width<20&&mineOrder(b)!=null)return -15.6
  // Give the first enemy archer room to draw on narrow screens. Keep
  // the foremost defender visible, then return to the ordinary framing.
  if(b.stage!==1||width>=23||b.order===0||b.selected||b.line!=null||

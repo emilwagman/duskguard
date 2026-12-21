@@ -17,6 +17,7 @@ export const captains=[
 ]
 // The briefing must describe the patrols that actually appear in Story.
 export function missionBrief(stage,brief,story){
+ if(!story&&stage===10)return 'Guard the mine with an Archer first. If raiders break through, ring the gold bell, then the blue bell.'
  if(!story&&stage===5)return 'Guard the wagon for 95s. Advance past the mine or use Long shot to silence the lookout.'
  if(!story&&stage===12)return 'Defend for 145s. Break the two rams with Knights or roll a log under their wheels.'
  if(!story&&stage===9)return 'Take the port in 155s. Hit the dock beacon with Volley to stop the landing.'
@@ -49,7 +50,7 @@ export function mineOrder(b){
  return b.time<13&&!b.terrain.guarded&&enemies>guards&&enemies>=2&&guards<3&&b.time>=7.5?0:null
 }
 export function minePrompt(order){
- return order===0?'Raid · Fall back to shelter miners':order===1?'Tap Hold · Cover the miners with arrows':order===-1?'Wait for raiders to reach the mine':''
+ return order===0?'Tap bell or Fall back · Shelter miners':order===1?'Tap blue bell or Hold · Covering fire':order===-1?'Wait for the blue bell':''
 }
 export function command(b,order){
  if(b.result)return

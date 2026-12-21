@@ -1,7 +1,7 @@
 import {figureLight,inkPass} from './ink.js'
 import {campFrame,campProps} from './camp.js'
 import {volleyRadius,fireTarget} from './battle.js'
-import {beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
+import {mineOrder,beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
 import {firstClash,bridgeShot,hornGuide,axeShot,secondTarget,lookoutShot,shieldShot,reach,ridgeGuard,shotRise} from './contact.js'
 import {convoy} from './convoy.js'
@@ -129,6 +129,12 @@ export function scout(x){follow=false;focus=x}
 export function position(){return {focus,width,follow}}
 export function pick(e,b,padding=0,nearby=null){
  const innerWidth=canvas.clientWidth,innerHeight=canvas.clientHeight
+ const bell=mineOrder(b)
+ if(bell===0||bell===1){
+  const at=new T.Vector3(-16.35,3.75,-2.65).project(camera)
+  const dx=(at.x+1)*innerWidth/2-e.clientX,dy=(1-at.y)*innerHeight/2-e.clientY
+  if(Math.hypot(dx,dy)<=Math.max(23,.95*innerHeight/height))return {bell}
+ }
  const seam=b.seam?.(),marked=richMiner(b)
  // The raised arrow above a helmet is also a target. Give the marker
  // a small touch area so it still works with a rear rank behind it.

@@ -281,7 +281,7 @@ function guide(back,section=0){
    ['Enemy scouts','On North Pass and Salt Road, three or more unsupported swords can draw two Woodsmen. Unsupported bows can bring an extra shield. Start training the highlighted recruit or a Spearman before the countdown ends to turn them back. Only the first training slot counts.'],
    ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. Train one Swordsman for each shield. The count above the map includes recruits in training. A sword hit breaks one. Tap a marked Spearman, then a tower shield in reach. Throw again after seven seconds.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
-   ['Ash Ridge','Train an Archer before expanding. If the mine is outnumbered, Fall back. With a miner behind the gate and raiders at the mine, tap Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
+   ['Ash Ridge','Train an Archer before expanding. Tap the gold bell or Fall back to shelter miners. Tap the blue bell or Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
    ['Black Forge','On Standard and Veteran, tap Break ram to shatter a ram’s axle. For a longer roll, save Volley. Tap Burn ram near the mine, then Fire log while it burns. You can also drag Volley onto the ram. Releasing a burning log restores Volley. The first is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
    ['Stop the ram','On Iron Hill in Standard and Veteran, tap a Knight and then the ram. It rolls past soldiers and hits the gate for 190. Capture the flag to stop a second ram.'],
    ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
@@ -408,7 +408,14 @@ function practiceThrow(){
 }
 shieldButton.onclick=practiceThrow
 deck.onclick=e=>{
- if(e.target!==deck||!review?.raid?.shield)return
+ if(e.target!==deck)return
+ const trial=review?.drill
+ if(trial&&!trial.done&&trial.state.stage===10){
+  const {bell}=pick(e,trial.state)
+  if(bell!=null)practiceOrders[bell].click()
+  return
+ }
+ if(!review?.raid?.shield)return
  const d=review.drill,guide=shieldShot(d.state)
  if(!guide)return
  const target=d.state.selected?guide.target:guide.bow
@@ -442,7 +449,7 @@ function trialSummary(d){
 function drawPractice(r,dt){
  const d=r.drill,s=d.state
  if(d.started&&!d.done&&!document.hidden){
-  r.fraction+=dt*30
+  r.fraction+=dt*30*(s.stage===10?liveRate(s,1):1)
   while(r.fraction>=1&&!d.done){
    const before=s.time
    d.advance();r.fraction--
@@ -921,7 +928,11 @@ canvas.onpointerup=e=>{
  if(!pan.up(e)||b.result)return
  commitTap(landing)
 }
-function commitTap({unit,x}){
+function commitTap({unit,x,bell}){
+ if(bell!=null){
+  if(mineOrder(b)===bell)orders[bell].click()
+  return
+ }
  if(unit===b.bases[1]){
   if(b.selected&&unit.hp>0){lead('mark',-2);banner(unit.signal&&b.selected.type===2?'Fire Long shot to cut the banner':'Attacking the gate',1.6);hud()}
   return

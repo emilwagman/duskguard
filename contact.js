@@ -226,6 +226,11 @@ export function firstClash(b){
 }
 export function liveRate(b,preferred){
  if(b.aim)return .35
+ if(b.stage===10){
+  const cue=mineOrder(b)
+  const age=b.time-(cue===1?b.terrain.blueAt:cue===0?b.terrain.alarmAt:undefined)
+  if(age>=1-1e-8&&age<2)return .5
+ }
  if(b.selected&&axeShot(b))return .5
  if(b.stage===5&&b.time>=60&&b.time<62&&b.selected&&lookoutShot(b)?.target.ambusher)return .5
  if(b.guidedSword&&b.selected===b.guidedSword&&firstClash(b))return .5
