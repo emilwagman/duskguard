@@ -236,7 +236,7 @@ function guide(back,section=0){
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
    ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Auto-return brings you back to combat after a quiet pause. Toggle it in Controls. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
    ['Cape Guard','A line of three or more Archers without melee support can draw a charge. Queue any melee fighter before the countdown ends. If the Knight rides out, brace a Spearman on Hold.'],
-   ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls two guards. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
+   ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls guards. The first brings a tower shield. Break it with a sword or javelin. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. The centre hits harder.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. At Westford this stops the counterattack and silences the tower for 9 seconds. From Windmill Hill, exposed hits can trigger a counterattack. At the mill, a second hit in a row can bring an extra sword. Hold to stop the raid or drag Long shot onto the Woodsman.']
@@ -369,7 +369,7 @@ function tryOrders(){
 const retryRaid=$('#raid-retry')
 retryRaid.onclick=()=>{
  if(!review?.raid||!review.drill?.done)return
- review.back=()=>start(10)
+ review.back=()=>start(b.stage)
  closeReview()
 }
 $('#try-orders').onclick=$('#redo-orders').onclick=tryOrders
@@ -405,7 +405,7 @@ function drawPractice(r,dt){
  }
  const front=Math.max(-17,...s.units.filter(u=>u.type&&u.side===1).map(u=>u.x))
  const foe=Math.min(18,...s.units.filter(u=>u.side<0).map(u=>u.x))
- const target=r.raid?-16:(front+Math.min(front+7,foe))*.5
+ const target=r.raid?.hammer?(s.units.find(u=>u.marshal)?.x??front)-1:r.raid?-16:(front+Math.min(front+7,foe))*.5
  scout(r.camera==null?target:r.camera+(target-r.camera)*(1-Math.exp(-dt*5)))
  r.camera=position().focus
  const status=d.done?(s.result<0?'Keep lost':s.result>0?'Victory':'Practice complete'):d.started?'Practice · '+d.left+'s':'Practice · Choose an order'
@@ -420,20 +420,26 @@ function drawPractice(r,dt){
   if(rally===0||rally===1){sound('bell');vibrate(16)}
   r.lastRally=rally
  }
- if(r.raid){
+ const duel=r.raid?.hammer
+ const remaining=duel?(s.units.find(u=>u.overhead)?.impactAt??s.time)-s.time:0
+ const parry=duel&&!d.outcome&&remaining<.87&&s.time>=s.guardReady&&s.order!==1
+ if(duel){
+  caption($('#log-info'),d.outcome||(d.done?'Practice complete':d.started?'Hammer · '+Math.max(.1,remaining).toFixed(1)+'s':'Practice · Aldren'))
+  caption($('#log-previous'),'')
+ }else if(r.raid){
   const n=d.workersLost,delta=r.raid.lost-n
   const headline=d.done?(n===0?'All miners survived':delta>0?delta+' more saved':n+' lost'):d.started?'Save the miners · '+d.left+'s':'Practice · Save the miners'
   caption($('#log-info'),headline)
   caption($('#log-previous'),d.done?'Miners lost · Battle '+r.raid.lost+' · Practice '+n:'')
  }
- const recap=r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null
+ const recap=duel?(d.outcome?({Hit:'Reset and Hold before impact',Blocked:'Shields held · No guards called',Parried:s.bases[1].hp>0?'Tower silenced · Aldren staggered':'Aldren staggered',Avoided:'Hammer avoided'})[d.outcome]:!d.started?'Tap Attack to start, then Hold':s.order===1?'Stay on Hold':parry?'Hold now to parry':'Hold to block the hammer'):r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null
  caption($('#log-line'),recap??(!d.done&&rally!=null?minePrompt(rally):!d.done&&s.time-s.terrain?.cover<1.6?'Covering fire · Miners returning':!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts))
  retryRaid.hidden=!r.raid||!d.done
  for(const [i,v] of practiceOrders.entries()){
   v.hidden=!retryRaid.hidden
-  v.disabled=d.done
+  v.disabled=d.done||!!d.outcome
   v.classList.toggle('chosen',d.started&&s.order===i)
-  v.classList.toggle('ready',rally!=null?i===rally:i===1&&!!guardCue(s))
+  v.classList.toggle('ready',duel?(!d.started?i===2:i===1&&parry):rally!=null?i===rally:i===1&&!!guardCue(s))
  }
  render(s,s.time,dt)
 }
@@ -691,8 +697,8 @@ function results(){
  if(b.fresh&&win&&b.stage%3===0&&!final)msg+='<br><strong>'+allies[b.level-1].name+' joins your council</strong>'
  if(b.awards?.length)msg+=(b.fresh&&!final&&b.stage%3===0?' · ':'<br>')+'<strong>'+(b.awards.length>1?'Banners':'Banner')+' · '+b.awards.join(' & ')+'</strong>'
  const reward=practiceAfter(b)
- const raid=recording.raidLesson()
- const note=raid?'<button id="raid-lesson">Practice raid</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
+ const raid=recording.raidLesson()||recording.hammerLesson()
+ const note=raid?'<button id="raid-lesson">Practice ' + (raid.hammer?'hammer':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
  buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0)council(march,b.level-1);else march()},epilogue,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Long shot','Bash','Crush']
@@ -966,7 +972,7 @@ function hud(){
  caption($('#gold'),(shelter?'Ⅱ ':'◆ ')+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  const commander=b.stage===15&&b.units.find(u=>u.marshal)
  caption($('#level'),commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
- const wall=b.stage===7&&b.units.some(u=>u.pavise)
+ const wall=(b.stage===7||b.stage===15)&&b.units.some(u=>u.pavise)
  const musterKnight=b.stage===8&&b.duel&&!b.daily&&b.time<16&&b.can(4)&&
   !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)
  const spearNeeded=b.stage===8&&(b.units.some(u=>u.rushing)&&!b.queue.some(q=>q.i===3)&&!b.units.some(u=>u.type===3&&u.side===1))
@@ -1103,7 +1109,7 @@ function frame(now){
   continue
  }
  if(name==='windup'){sound('rally');continue}
- if(name==='escort'){banner('Hammer hit · Guards join the fight',1.8);sound('watch');continue}
+ if(name==='escort'){banner(hits?'Tower shield · Use a sword or javelin':'Hammer hit · Guards join the fight',2.4);sound('watch');continue}
  if(name==='fall'&&victim?.marshal&&!b.result){banner('Aldren fell · Break the gate',2.2);sound('bell')}
  if(name==='repel'){banner(b.bases[1].silentUntil>b.time&&b.bases[1].hp>0?'Parried · Tower bows silent for 6s':'Parried · Aldren is staggered · Attack',2);sound('upgrade');continue}
  if(name==='hammer'){

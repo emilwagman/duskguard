@@ -559,8 +559,15 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(!rally&&b.bases[1].hp<=0)sendMarshal()
   if(b.duel&&!b.daily&&b.bases[1].hp>0&&b.events.some(e=>e[0]==='hammer'&&!e[3])){
    const count=Math.min(2,17-b.units.filter(u=>u.side<0).length)
-   for(let j=0;j<count;j++)add(-1,1,20+j*.5)
-   if(count>0)b.events.push(['escort',20,0,count])
+   // One shield bearer per battle. Later blows call ordinary guards,
+   // so a broken shield stays broken even across a retreat and regroup.
+   const wall=!b.bases[1].escortSent
+   for(let j=0;j<count;j++){
+    if(wall&&j===0)add(-1,3,20).pavise=true
+    else add(-1,1,20+j*.5)
+   }
+   if(count>0)b.bases[1].escortSent=true
+   if(count>0)b.events.push(['escort',20,0,count,null,wall])
   }
  }
  if(!b.selected||b.marked?.hp<=0)b.marked=null

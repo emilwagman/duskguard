@@ -12,7 +12,11 @@ export function recorder(source){
  const clips=[],moments=[]
  // Capture the first alarm before the next player command, including an
  // order issued on that same tick. The usual review still shows the loss.
- let raid=null
+ let raid=null,windup=null,missed=null
+ function hammerLesson(){
+  if(source.result!==-1||!missed||missed.tick<clips[0].tick)return null
+  return {hammer:true,tick:missed.tick,practice:()=>fromSnapshot(copy(missed.snapshot),source.arms,true)}
+ }
  function alarm(){
   if(!raid&&source.stage===10&&mineOrder(source)===0)
    raid={tick,snapshot:copy(source.checkpoint()),lost:0}
@@ -45,6 +49,10 @@ export function recorder(source){
  function step(){
   tick++;alarm()
   for(const [kind,x,,value,victim] of source.events){
+   if(!missed&&source.stage===15&&source.duel&&!source.daily){
+    if(kind==='windup')windup={tick,snapshot:copy(source.checkpoint())}
+    if(kind==='hammer'&&!value&&windup)missed=windup
+   }
    if(raid&&tick>raid.tick&&tick<=raid.tick+360&&kind==='fall'&&value===1&&victim?.type===0)raid.lost++
    if(!minerLost&&kind==='fall'&&value===1&&victim?.type===0){
     minerLost=true
@@ -101,7 +109,7 @@ export function recorder(source){
    if(kind==='silenced')note('Tower banner cut',x)
    if(kind==='countershot')remember(4,x,'Trebuchet hit','Your keep took a siege hit. Get two fighters across the centre before the shot.')
    if(kind==='fall'&&victim?.marshal)note('Aldren fell',x)
-   if(kind==='escort')note('Guards join the fight',x)
+   if(kind==='escort')note(source.bases[1].escortSent&&source.units.some(u=>u.pavise)?'Tower shield arrives':'Guards join the fight',x)
    if(kind==='hammer'&&!value)remember(4,x,'Hammer strike','The hammer landed. Tap Hold just before impact with infantry in front.')
    if(kind==='salvo'){
     const hits=source.events.filter(e=>e[0]==='incoming').length
@@ -167,7 +175,7 @@ export function recorder(source){
   }
   return {seek,first:clips[0].tick,last:tick,moments:moments.filter(m=>m.tick>=clips[0].tick)}
  }
- return {step,command,reader,setback,raidLesson}
+ return {step,command,reader,setback,raidLesson,hammerLesson}
 }
 
 // A short, isolated rehearsal. The original reader retains its own live
@@ -176,14 +184,15 @@ export function rehearse(source){
  if(source.result||source.daily||source.oath||source.watch)return null
  return fromSnapshot(copy(source.checkpoint()),source.arms)
 }
-function fromSnapshot(c,arms){
+function fromSnapshot(c,arms,hammer=false){
  const state=battle(c.stage,c.perks,c.difficulty,false,false,c.seed)
  state.restore(c)
  state.arms=arms
  state.lead('select',-1)
  const initial=state.losses
  let ticks=0,started=false,workersLost=0
- const done=()=>!!state.result||ticks>=360
+ let outcome='',settledAt=Infinity
+ const done=()=>ticks>=settledAt||!!state.result||ticks>=360
  return {
   state,
   rollLog(){
@@ -192,7 +201,7 @@ function fromSnapshot(c,arms){
    return true
   },
   order(i){
-   if(done()||![0,1,2].includes(i))return
+   if(done()||outcome||![0,1,2].includes(i))return
    started=true
    state.command(i)
   },
@@ -200,8 +209,16 @@ function fromSnapshot(c,arms){
    if(!started||done())return
    state.step(1/30)
    for(const [kind,,,side,victim] of state.events)if(kind==='fall'&&side===1&&victim?.type===0)workersLost++
+   if(hammer&&!outcome){
+    const blow=state.events.find(e=>e[0]==='hammer'||e[0]==='repel')
+    if(blow)outcome=blow[0]==='repel'?'Parried':blow[3]?'Blocked':'Hit'
+    else if(!state.units.some(u=>u.overhead))outcome='Avoided'
+    // Let the recoil and the Marshal’s stagger read before freezing.
+    if(outcome)settledAt=ticks+13
+   }
    ticks++
   },
+  get outcome(){return outcome},
   get done(){return done()},
   get started(){return started},
   get left(){return Math.ceil((360-ticks)/30)},
