@@ -1,4 +1,4 @@
-import {ridgeGuard} from './contact.js'
+import {ridgeGuard,thrustTarget} from './contact.js'
 import {nell} from './convoy.js'
 import {logPosition} from './terrainRules.js'
 import {liveries,embroider} from './heraldry.js'
@@ -538,7 +538,7 @@ function fighter({draw,b,t,selected,still},u,p){
   const hit=bound?finish:aimed?0:winding?cut:1-smooth((elapsed-follow)/(recover-follow))
   const sweep=winding||bound||aimed?0:hit*smooth(elapsed/follow)
   // Catch the sword high, then extend the wrist into the counter.
-  const counter=blade&&u.counterUntil!=null&&u.directAt===u.blocked&&driven<.32
+  const counter=blade&&driven<.32&&(u.directAt===u.thrustAt||u.counterUntil!=null&&u.directAt===u.blocked)
   const thrust=counter?smooth((driven-.028)/.096)*(1-smooth((driven-.15)/.17)):0
   const reverse=blade&&u.swing%3===2&&!special&&!aimed&&!counter
   const stab=blade&&(u.swing%3===0&&!special||aimed||bound||driven<.4)
@@ -937,7 +937,7 @@ function fighter({draw,b,t,selected,still},u,p){
 }
 
 function indicators({draw,selected,b},visible){
-  const labels=[]
+  const labels=[],opening=thrustTarget(b)
   for(const u of visible){
     const p=formation.get(u),ratio=clamp(u.hp/u.max)
     if(ratio<(p.life??ratio)){
@@ -945,7 +945,7 @@ function indicators({draw,selected,b},visible){
       p.lostAt=b.time
     }
     p.life=ratio
-    const key=u===selected||u===b.marked||u===b.aim?.target||u.boss||u.ram
+    const key=u===opening||u===selected||u===b.marked||u===b.aim?.target||u.boss||u.ram
     if(!key&&ratio>=1)continue
     // Use compact meters in dense ranks. Keep critical health and fresh
     // damage legible and restore the usual bar when a fighter breaks away.
@@ -957,7 +957,7 @@ function indicators({draw,selected,b},visible){
     p.compact=neighbors>=5
     if(p.compact&&ratio>=.3&&b.time-Math.max(u.flash??-10,p.lostAt??-10)>.78)continue
     // Keep unit order within each priority so moving ranks don't swap rows.
-    p.priority=u===selected?0:u===b.marked?1:u.boss?2:ratio<.3?3:4
+    p.priority=u===selected?0:u===b.marked||u===opening?1:u.boss?2:ratio<.3?3:4
     labels.push(u)
   }
   labels.sort((a,b)=>formation.get(a).priority-formation.get(b).priority)
@@ -983,13 +983,16 @@ function indicators({draw,selected,b},visible){
     if(!chosen&&!u.boss&&y>floor+(p.priority===3?1.22:.86))continue
     p.width=w
     p.bottom=y-(chosen?.41:.107)
-    p.top=y+(chosen?.166:.107)
+    p.top=y+(u===opening?.41:chosen?.166:.107)
     let i=placed.length
     while(i&&placed[i-1].bottom>p.bottom)i--
     placed.splice(i,0,p)
     // Place on one plane in front of raised weapons, outside captured poses.
     const z=4
     y+=z*.25
+    if(u===opening&&!chosen){
+      for(const side of sides)draw(5,0xffcf59,x+side*.104,y+.27,z+.05,.277,.082,.033,side*.579)
+    }
     if(chosen){
       draw(5,u===b.marked?0xff653b:0xffdb72,x,y,z-.05,w+.2,h+.155,.041)
       for(const side of sides){

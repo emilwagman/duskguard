@@ -289,3 +289,12 @@
 #hud #map .wagon{z-index:3;top:50%;width:13px;height:9px;transform:translate(-50%,-55%);background:#ffe5a0;border:1px solid #402915;border-radius:4px 4px 1px 1px}
 #hud #map .wagon.stalled{background:#ff743b;box-shadow:0 0 4px #ff712c}
 #hud #map .wagon::after{content:'';position:absolute;left:0;bottom:-4px;width:5px;height:5px;background:#312419;box-shadow:7px 0 #312419;border-radius:50%}
+#hud #manual #strike.thrust{
+ color:#301a09;background:linear-gradient(#fff4b8,#f5be56 65%,#c48632);
+ border-color:#ffe9ac;box-shadow:0 0 11px #ffbc5099,inset 0 0 0 1px #885129
+}
+#hud #manual #strike.thrust{position:relative}
+#hud #manual #strike.thrust::after{
+ content:'';position:absolute;bottom:3px;left:8%;width:84%;height:3px;
+ background:#623405;transform-origin:left;transform:scaleX(var(--remaining));pointer-events:none
+}

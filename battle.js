@@ -1,5 +1,5 @@
 import {init as initTerrain,step as stepTerrain,rollLog} from './terrainRules.js'
-import {advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
+import {openThrust,thrustTarget,advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
 export {equipWoodsman} from './orders.js'
 import {encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
@@ -226,7 +226,18 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  b.strike=()=>{
  const u=b.selected
- if(b.result||!u||b.time<b.skillReady)return false
+ if(b.result||!u)return false
+ if(b.time<b.skillReady){
+  const v=thrustTarget(b)
+  if(!v)return false
+  delete u.cutAt
+  cancel(u)
+  u.hit=u.directAt=u.thrustAt=b.time;u.aimX=v.x
+  u.cd=Math.max(.22,u.cd)
+  v.hp-=u.damage*1.65;v.force=1;v.flash=b.time
+  b.events.push(['heavy',v.x,v.z,v.side,v])
+  return true
+ }
  if(u.type===2&&b.marked?.signal)return commitAim(b,-1)
  const victims=[...b.units,b.bases[1]].filter(v=>v.hp>0&&v.side<0&&Math.abs(v.x-u.x)<u.range+1.6).sort((a,c)=>Math.abs(a.x-u.x)-Math.abs(c.x-u.x))
  if(!victims.length||b.marked?.hp>0&&!victims.includes(b.marked))return false
@@ -245,6 +256,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   }
   const factor=u.type===2?(gate?.6:v.woodsman?4:2.6):u.type===4&&gate?2.45:1.35
   v.force=1;v.hp-=u.damage*factor
+  openThrust(b,u,v)
   v.flash=b.time
   if(u.type===2)b.shots.push({x:u.x,z:u.z,to:v,t:0})
   if(u.type===3&&!gate&&!v.boss&&!v.ram){

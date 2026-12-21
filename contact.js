@@ -180,6 +180,7 @@ export function attack(b,u,target){
 // frame after resuming a checkpoint. Reviews retain their chosen speed.
 export function liveRate(b,preferred){
  if(b.aim)return .35
+ if(preferred===2&&thrustTarget(b))return 1
  if((b.stage===1||b.stage===3&&b.duel&&!b.daily)&&b.warning>0||b.stage===10&&(mineOrder(b)!=null||b.time-b.terrain?.cover<.85))return 1
  return preferred===2&&(b.stage===15||b.stage===4||b.stage===5)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
 }
@@ -214,6 +215,31 @@ export function commitAim(b,index){
  }
  return true
 }
+// Both sides keep a timestamp so a checkpoint needs no live target reference.
+// Only a survivor of this sword's last cut can take the second hit.
+export function openThrust(b,u,v){
+ if(u.type!==1||v.type<=0||v.ram||v.hp<=0)return
+ u.cutAt=v.exposedAt=b.time
+}
+export function thrustLeft(b){
+ const age=b.time-b.selected.cutAt
+ return Math.max(0,Math.min(1,(1.35-age)/1.12))
+}
+export function thrustTarget(b){
+ const u=b.selected
+ if(b.result||!u||u.type!==1||u.hp<=0||u.cutAt==null||u.goal!=null||b.time>=b.skillReady)return null
+ const age=b.time-u.cutAt
+ if(age<.23||!thrustLeft(b))return null
+ let target=null,range=u.range+.65
+ for(const v of b.units){
+  if(v.side!==-1||v.hp<=0||v.exposedAt!==u.cutAt)continue
+  const gap=Math.abs(v.x-u.x)
+  if(gap>range)continue
+  if(v===b.marked)return v
+  if(!target||gap<range){target=v;range=gap}
+ }
+ return target
+}
 export function advanceCharge(b,u,dt){
  const dx=u.charge-u.x
  u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*11)
@@ -225,6 +251,7 @@ export function advanceCharge(b,u,dt){
  victims.sort((a,c)=>Math.abs(a.x-u.aimX)-Math.abs(c.x-u.aimX))
  for(const v of victims.slice(0,u.type===4?4:3)){
   hurt(b,v,u.damage*(v.type===-1&&u.type===4?2.45:1.55),'heavy')
+  openThrust(b,u,v)
   if(u.type===4&&v.type===-1&&u.chargeGate)assist(b,'charge',v)
  }
  if(victims.length)b.events.push(['direct',victims[0].x,victims[0].z,u.type])

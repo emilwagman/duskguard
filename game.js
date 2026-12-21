@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -251,7 +251,7 @@ function guide(back,section=0){
  let html='<section class="fieldbook"><div class="book-head">'+(splash.open&&save.cleared?'<button id="drills">Practice</button>':'<small>Field guide</small>')+'<button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
   html+='<p>Press and hold a crowd to choose a fighter. Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap the wall above defenders to focus the gate. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
-  const tips=['Tap ◆◆ at the mine to swing for +18 gold or ◆ on the walk back for +12. Paid at the gate. Three bonuses per battle. Up to four Miners.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes.','Punishes swords. Drag Long shot to bring down a Woodsman or reach a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
+  const tips=['Tap ◆◆ at the mine to swing for +18 gold or ◆ on the walk back for +12. Paid at the gate. Three bonuses per battle. Up to four Miners.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes. After Cleave or Lunge, tap the gold Thrust button to hit one wounded foe again.','Punishes swords. Drag Long shot to bring down a Woodsman or reach a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
  buttons(html+'</section>',{back,drills:practiceMenu,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
@@ -734,10 +734,11 @@ $('#strike').onclick=()=>{
   const target=b.marked||b.units.find(u=>u.outrider)
   if(target){aimStrike(b.units.indexOf(target));return}
  }
- const index=b.events.length
+ const index=b.events.length,follow=thrustTarget(b)
  if(!b.strike()){banner(b.marked?'Target out of reach · Keep pursuing':b.selected?.type===2?'Drag Long shot for more range':'Move closer to a target',1.5);return}
  if(!calm&&b.selected.type!==2)impactPause=.044
  vibrate(12)
+ if(follow&&!b.warning)banner(follow.hp<=0?'Thrust · Finishing blow':'Thrust · Second hit',.9)
  recording.command('strike')
  for(const [name,x,z,side,victim] of b.events.slice(index)){sound(name);burst(name,x,z,side,victim)}
  hud()
@@ -824,7 +825,7 @@ function commitTap({unit,x}){
   if(unit.type===3&&b.units.some(v=>v.rushing))banner('Drag Bash to the Knight to throw a javelin',2.4)
   else if(unit.type===2&&b.bases[1].signal&&unit.x>=8)banner('Drag Long shot to the red banner · Fewer arrows for 9s',2.8)
   else if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
-  else if(unit.type===1)banner('Tap past a nearby foe to flank · Drag Cleave to lunge',2.4)
+  else if(unit.type===1)banner(b.stage===1?'Cleave up close · Tap again when it turns gold':'Tap past a nearby foe to flank · Drag Cleave to lunge',2.4)
   else banner('Tap to '+skills[unit.type]+' · Drag for '+aimedSkills[unit.type],2.4)
  }else if(b.selected){begin();lead('move',x)}
  hud()
@@ -979,8 +980,11 @@ function hud(){
  let u=b.selected
  caption($('#manual span'),roster[u.type][0]+' '+Math.ceil(u.hp))
  const wait=b.skillReady-b.time
- $('#strike').disabled=wait>0
- caption($('#strike'),wait>0?Math.ceil(wait)+'s':b.aim?aimedSkills[u.type]:skills[u.type])
+ const thrust=thrustTarget(b)
+ $('#strike').classList.toggle('thrust',!!thrust)
+ if(thrust)$('#strike').style.setProperty('--remaining',thrustLeft(b))
+ $('#strike').disabled=wait>0&&!thrust
+ caption($('#strike'),thrust?'Thrust':wait>0?Math.ceil(wait)+'s':b.aim?aimedSkills[u.type]:skills[u.type])
  }
  const contest=b.crossing&&!b.sent&&b.time>=b.muster-18
  const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
