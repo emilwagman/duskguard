@@ -61,7 +61,7 @@ export function followPoint(b,width){
  if(b.stage===12&&b.terrain?.rolled!=null&&!b.selected&&b.order===1&&b.line==null&&width<20){
   const age=b.time-b.terrain.rolled
   if(age<3){
-   const home=width<17?-17:-15
+   const home=guardPoint(b,width)
    const t=Math.max(0,Math.min(1,age/.9,(3-age)/1.2))
    return home+(-11-home)*t*t*(3-2*t)
   }
@@ -70,7 +70,7 @@ export function followPoint(b,width){
  // Ease back to the mine only after the swords have met.
  if(b.stage===2&&b.time<7&&!b.oath&&!b.watch&&!b.daily&&b.order===1&&b.line==null&&
     (!b.selected||b.time===0&&b.selected.type===2)){
-  const end=width<17?-17:-15
+  const end=guardPoint(b,width)
   const t=Math.max(0,(b.time-1.45)/5.55)
   return -10.85+(end+10.85)*t*t*(3-2*t)
  }
@@ -79,7 +79,7 @@ export function followPoint(b,width){
  if(b.stage===4&&width<24&&b.order===1&&b.line==null&&(!b.selected||b.selected.type===3)){
   const knight=b.units.find(u=>u.vanguard&&u.hp>0)
   if(knight){
-   const home=b.selected?b.selected.x+1:width<17?-17:-15
+   const home=b.selected?b.selected.x+1:guardPoint(b,width)
    const front=b.selected?.x??Math.max(-18,...b.units.filter(v=>v.side===1&&v.type&&v.hp>0).map(v=>v.x))
    const t=Math.max(0,Math.min(1,(front+14-knight.x)/6))
    const mid=front+Math.max(0,Math.min(width*.24,(knight.x-front)*.5))
@@ -100,8 +100,37 @@ export function followPoint(b,width){
   if(b.order===0)return Math.max(home,front-Math.min(2,width*.16))
   // On a sortie the banner may be a whole phone screen ahead of the
   // defenders. Keep them in view until they actually reach the line.
-  if(b.order===1)return Number.isFinite(front)?Math.min(front,b.line)+2:home
-  if(front>-20)return front+2
+  if(b.order===1?Number.isFinite(front):front>-20){
+   const lead=b.order===1?Math.min(front,b.line):front
+   // Leave the back rank in frame when the army reaches the gate.
+   // An archer can begin shooting well before the infantry gets there.
+   if(width<20&&lead>=12&&b.bases?.[1]?.hp>0){
+    const gate=b.bases[1].x
+    return Math.min(gate-3.5,lead+2+Math.min(1.7,(lead-12)*3))
+   }
+   return lead+2
+  }
+ }
+ return b.order===1?guardPoint(b,width):home
+}
+
+function guardPoint(b,width){
+ const home=width<17?-17:-15
+ if(width<25){
+  // Let the player see the mine during setup. As the first attack
+  // approaches, frame the defenders with room for incoming arrows.
+  let nearest=Infinity,front=-Infinity
+  for(const u of b.units){
+   if(u.hp<=0||!u.type)continue
+   if(u.side===1)front=Math.max(front,u.x)
+   else nearest=Math.min(nearest,u.x)
+  }
+  if(front>-18&&nearest!==Infinity){
+   const f=Math.min(1,Math.max(0,(6-nearest)/11,((b.time??0)-5)/9))
+   const line=Math.min(-10.8,front+2,nearest+1.65)
+   const shift=Math.max(0,Math.min(line-home,(25-width)*.55))
+   return home+shift*f*f*(3-2*f)
+  }
  }
  return home
 }
