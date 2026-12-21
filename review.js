@@ -37,6 +37,8 @@ export function recorder(source){
     minerLost=true
     if(source.stage===12&&source.terrain?.logs&&source.time>=source.terrain.ready)
      remember(4,x,'Mine overrun','Roll a log as raiders reach the mine. Try the timing in Review before restarting.')
+    else if(source.stage===10&&source.difficulty&&source.time<22&&source.terrain?.cover==null)
+     remember(3,x,'First miner lost','Train an Archer first. At the mine alarm, Fall back. Tap Hold when the bell turns blue for covering fire.')
     else if(source.time<=30)remember(3,x,'First miner lost',source.stage===1?
      'A miner fell early. Train a Swordsman before expanding.':
      'Train an Archer first. Fall back during raids to bring miners home.')
@@ -62,6 +64,7 @@ export function recorder(source){
     remember(4,x,'Ram at the gate','Lead a Knight and tap the ram. It rolls past your line even while under fire.')
    }
    if(kind==='fall'&&victim?.ram)note('Ram destroyed',x)
+   if(kind==='cover')note('Covering fire',x)
    if(kind==='timber')note('Rolling log · '+value+' hit',-12)
    if(kind==='volley')note('Volley · '+value+' hit',x)
    if(kind==='firstBow')moments.push({tick,x,label:'First enemy arrow'})

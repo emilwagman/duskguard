@@ -259,7 +259,12 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  encounter(b,dt,add)
  stepTerrain(b,dt)
  siegeStep(b,dt)
- if(b.queue.length&&(b.queue[0].t-=dt)<=0){add(1,b.queue.shift().i);b.events.push(['train',-20,0])}
+ if(b.queue.length&&(b.queue[0].t-=dt)<=0){
+  const type=b.queue.shift().i
+  add(1,type)
+  if(stage===10&&b.terrain&&type&&b.time<7.5)b.terrain.guarded=true
+  b.events.push(['train',-20,0])
+ }
  function sendMarshal(){
   const leader=add(-1,4,19.5)
   leader.boss=true;leader.marshal=!b.daily

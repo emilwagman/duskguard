@@ -15,8 +15,31 @@ export const captains=[
  ['Oswin the Smith','Armoured reserves guard the road. Bring spears.'],
  ['Marshal Aldren','He has both archers and a reserve guard. Watch for the horn.']
 ]
+// Ash Ridge: shelter the workers, then call a covering shot on Hold.
+// The position check lets the player see the last step into the keep.
+export function mineOrder(b){
+ if(b.stage!==10||!b.terrain||b.terrain.cover!=null||b.result||b.daily||b.oath||b.watch||!b.difficulty||b.time>=22)return null
+ let workers=0,safe=false,enemies=0,guards=0,close=false
+ for(const u of b.units){
+  if(u.hp<=0)continue
+  if(u.side===1){
+   if(!u.type){workers++;if(u.x<=-21.1)safe=true}
+   else if(u.x<=-3)guards++
+  }else if(u.x<=-3){
+   enemies++
+   if(u.x<=-14)close=true
+  }
+ }
+ if(!workers)return null
+ if(b.order===0)return safe&&close?1:enemies?-1:null
+ return b.time<13&&!b.terrain.guarded&&enemies>guards&&enemies>=2&&guards<3&&b.time>=7.5?0:null
+}
+export function minePrompt(order){
+ return order===0?'Raid · Fall back to shelter miners':order===1?'Tap Hold · Cover the miners with arrows':order===-1?'Wait for raiders to reach the mine':''
+}
 export function command(b,order){
  if(b.result)return
+ if(order===1&&mineOrder(b)===1)b.terrain.cover=b.time
  // Freeze the front on Hold. Infantry gathers on the banner and bows
  // dress the rear rank. A second Hold recentres the camera without moving it.
  if(order===1&&b.order!==1){

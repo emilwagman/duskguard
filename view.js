@@ -336,7 +336,7 @@ function projectiles(b,dt){
   }
   const start=origins.get(a),goal=actorPosition(a.to),p=a.t,dx=goal.x-start.x
   const launch=a.high?4.08:1.47,land=a.signal?3.45:a.to.type===-1?1.69:1.19
-  const apex=.11*Math.abs(dx)+(a.high?.05:.39)
+  const apex=a.cover?1.32:.11*Math.abs(dx)+(a.high?.05:.39)
   arrow(start.x+dx*p,launch+(land-launch)*p+4*p*(1-p)*apex,start.z+((a.signal?-1.29:goal.z)-start.z)*p,dx,land-launch+4*apex*(1-2*p),a.javelin)
  }
  if(!still&&b.warning>0&&b.warning<.75){

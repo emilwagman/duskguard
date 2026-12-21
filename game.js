@@ -11,7 +11,7 @@ import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
 import {followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
-import {oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
+import {mineOrder,minePrompt,oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
@@ -239,6 +239,7 @@ function guide(back,section=0){
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
+   ['Ash Ridge','Train an Archer before expanding. If the mine is outnumbered, Fall back. With a miner behind the gate and raiders at the mine, tap Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
    ['Black Forge','Roll a log when raiders reach the mine. The first log is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
    ['Stop the ram','On Iron Hill in Standard and Veteran, tap a Knight and then the ram. It rolls past soldiers and hits the gate for 190. Capture the flag to stop a second ram.'],
    ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
@@ -400,11 +401,12 @@ function drawPractice(r,dt){
  if(!practiceLog.hidden)logButton(practiceLog,s)
  const counts=trialSummary(d)
  caption($('#log-previous'),d.done&&r.previous?'Prior run · '+r.previous:'')
- caption($('#log-line'),!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts)
+ const rally=mineOrder(s)
+ caption($('#log-line'),!d.done&&rally!=null?minePrompt(rally):!d.done&&s.time-s.terrain?.cover<1.6?'Covering fire · Miners returning':!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts)
  for(const [i,v] of practiceOrders.entries()){
   v.disabled=d.done
   v.classList.toggle('chosen',d.started&&s.order===i)
-  v.classList.toggle('ready',i===1&&!!guardCue(s))
+  v.classList.toggle('ready',rally!=null?i===rally:i===1&&!!guardCue(s))
  }
  render(s,s.time,dt)
 }
@@ -451,7 +453,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  b.arms=armsIndex()
  recording=recorder(b)
  dress(b.stage)
- alarmAt=mineAlertAt=-Infinity;keepAlert.hidden=true;prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
+ alarmAt=mineAlertAt=-Infinity;lastMineOrder=null;keepAlert.hidden=true;prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
  $('#spell').hidden=n<6||b.banned(2)
  if(openingShot()){scout(followPoint(b,position().width));track()}
@@ -821,7 +823,7 @@ function caption(node,value){
 }
 const returnLine=$('#return-line')
 const keepAlert=$('#keep-alert')
-let alarmAt=-Infinity,mineAlertAt=-Infinity
+let alarmAt=-Infinity,mineAlertAt=-Infinity,lastMineOrder=null
 keepAlert.onclick=()=>{
  pan.cancel()
  scout(b.bases[0].x+5)
@@ -871,7 +873,12 @@ function hud(){
    mineAlertAt=b.time
   }
  }
- if(!shelter&&playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)&&!b.units.some(u=>u.rushing&&u.impactAt)){
+ const rally=mineOrder(b)
+ if(rally!==lastMineOrder){
+  if(rally===0||rally===1){sound('bell');vibrate(16);mineAlertAt=b.time}
+  lastMineOrder=rally
+ }
+ if(!(b.stage===10&&b.time<13&&b.terrain&&b.difficulty&&!b.oath&&!b.daily)&&!shelter&&playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)&&!b.units.some(u=>u.rushing&&u.impactAt)){
   banner(!timber.hidden&&!timber.disabled?'Mine under threat · Roll a log':'Mine under threat · Fall back to save miners',2.2)
   mineAlertAt=b.time
  }
@@ -910,12 +917,13 @@ function hud(){
  hold.style.setProperty('--guard',Math.round(100*(1-cooldown/6))+'%')
  hold.classList.toggle('braced',b.order===1&&b.time<b.guardUntil)
  const volley=playing&&b.warning>0&&b.order!==1
- const imminent=volley||playing&&guardCue(b)
+ orders[0].classList.toggle('incoming',rally===0)
+ const imminent=rally===1||volley||rally==null&&playing&&guardCue(b)
  const reload=b.bases[1].reloadUntil-b.time
  orders[2].classList.toggle('incoming',reload>0&&b.order===1)
  hold.classList.toggle('incoming',!!imminent)
- hold.setAttribute('aria-label',volley?'Hold to block arrows':imminent?'Hold now to parry':'Hold')
- hold.title=volley?'Hold to block arrows':imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
+ hold.setAttribute('aria-label',rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':'Hold')
+ hold.title=rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
  $('#spell').disabled=b.mana<18;caption($('#spell'),b.mana<18?'Volley '+Math.ceil(18-b.mana):'Volley!')
  $('#manual').hidden=!b.selected
  if(b.selected){
@@ -1024,6 +1032,7 @@ function frame(now){
  if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
  if(name==='timber'){if(!b.warning)banner(value?'Log hit '+value+' raider'+(value===1?'':'s'):'Log missed',1.45);continue}
+ if(name==='cover'){sound('rally');vibrate(21);continue}
  if(name==='terrain'){banner(value,2.4);sound(b.stage===6?'select':b.stage===14?'bell':'forge');continue}
  if(name==='volley'){
   if(!b.warning)banner(value?'Volley · '+value+' hit':'Volley missed',1.25)
@@ -1069,6 +1078,11 @@ function frame(now){
  if(!b.result&&b.duel&&!b.daily&&b.bases[1].hp>0&&(b.nextStone>=180||fordSiege(b))&&b.nextStone-b.time<=6){
   const ahead=holdsFord(b)
   banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
+ }
+ if(b.stage===10&&playing&&!b.aim&&!b.result){
+  const cue=mineOrder(b)
+  if(cue!=null)banner(minePrompt(cue)+(b.time>=18?' · '+Math.ceil(22-b.time)+'s':''),.2)
+  else if(b.time-b.terrain?.cover<1.6)banner(b.order===0?'Covering fire':'Covering fire · Miners returning',.2)
  }
  if(b.warning>0&&!b.result)banner((b.order===1?'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  const rush=b.stage===4&&b.units.find(u=>u.rushing&&u.impactAt)

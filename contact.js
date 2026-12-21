@@ -1,3 +1,4 @@
+import {mineOrder} from './orders.js'
 import {assist} from './allies.js'
 // Durations are in simulation seconds. Recovery and wind-up together take
 // the weapon's normal attack interval. Moving out of reach can spoil a swing.
@@ -179,7 +180,7 @@ export function attack(b,u,target){
 // frame after resuming a checkpoint. Reviews retain their chosen speed.
 export function liveRate(b,preferred){
  if(b.aim)return .35
- if(b.stage===1&&b.warning>0)return 1
+ if(b.stage===1&&b.warning>0||b.stage===10&&(mineOrder(b)!=null||b.time-b.terrain?.cover<.85))return 1
  return preferred===2&&(b.stage===15||b.stage===4)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
 }
 

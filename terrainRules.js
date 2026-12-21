@@ -1,4 +1,5 @@
-import {cancel} from './contact.js'
+import {mineOrder} from './orders.js'
+import {cancel,loose} from './contact.js'
 // The battle clock drives cues and scenery together, including after a resume.
 const dressings=360
 const hints={
@@ -36,6 +37,17 @@ function infirmary(b,dt){
 // Four seconds of glowing embers precede each three-second discharge.
 const phase=t=>(t+8)%30
 function forge(b,dt){
+ if(b.terrain.cover!=null&&!b.terrain.fired){
+  b.terrain.fired=true
+  const targets=b.units.filter(u=>u.side<0&&u.hp>0&&u.x<=-11).sort((a,c)=>a.x-c.x).slice(0,4)
+  for(const u of targets){
+   loose(b,b.bases[0],u,55,true)
+   const shot=b.shots.at(-1)
+   shot.cover=true
+   shot.duration=.44+.02*Math.abs(u.x+16)
+  }
+  b.events.push(['cover',-16,0,targets.length])
+ }
  const p=phase(b.time)
  if(p>=26&&phase(b.time-dt)<26)cue(b,1,'Coals ignite in 4s')
  if(p>=3)return
@@ -143,7 +155,13 @@ function coals({b,draw,t,still,light}){
  light?.(0xff7926,1,.3,0,4,hot?2.3:1)
 }
 function belfry({b,draw,still,light}){
- const x=16.5,z=-3.3,open=bell(b.time)
+ const mine=b.stage===10
+ const x=mine?-16.35:16.5,z=mine?-2.65:-3.3
+ const order=mine?mineOrder(b):null
+ const open=mine?order===0||order===1:bell(b.time)
+ const rise=mine?1.72:0
+ const baseDraw=draw
+ if(mine)draw=(k,c,a,y,l,...args)=>baseDraw(k,c,a,y+rise,l,...args)
  for(const side of [-1,1]){
   draw(0,wood,x+side*.69,1.38,z,.15,2.76,.18)
   draw(0,wood,x+side*.48,2.39,z,.11,.73,.11,-side*.73)
@@ -154,11 +172,11 @@ function belfry({b,draw,still,light}){
  const swing=open&&!still?.34*Math.sin(b.time*7):0
  const part=(i,c,d,w,h)=>draw(i,c,x+d*Math.sin(swing),2.62-d*Math.cos(swing),z,w,h,w,swing)
  part(6,iron,.15,.13,.3)
- part(1,brass,.55,.72,.84)
+ part(1,order===1?0x468acd:brass,.55,.72,.84)
  part(6,brass,.78,.78,.36)
- part(6,open?0xffda73:brass,.98,.95,.1)
+ part(6,order===1?0x56b9ff:open?0xffda73:brass,.98,.95,.1)
  part(1,iron,1.08,.22,.28)
- if(open)light?.(0xfdb449,x,1.78,z,1.9,1.9)
+ if(open)light?.(order===1?0x9deaff:0xfdb449,x,1.78+rise,z+.4,1.9,1.9)
 }
 // An octagonal trunk with two riveted bands. Each facet travels one
 // circumference per turn. The blue ranks step over it on the signal.
@@ -196,6 +214,7 @@ export function paint(ctx){
  const visible=x=>Math.abs(focus-x)<width/2+4
  if(b.stage===6&&visible(-18))shelter(ctx)
  if(b.stage===12)timber(ctx)
+ if(b.stage===10&&b.difficulty&&!b.oath&&visible(-16.35))belfry(ctx)
  if(b.stage===10&&visible(1))coals(ctx)
  if(b.stage===14&&visible(16.5))belfry(ctx)
 }
