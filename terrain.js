@@ -1,3 +1,4 @@
+export const usesMasonry=(level,stage)=>level===5||stage===2
 const palettes=[
  [0x39362b,0x514b3c,0x69634d,0x827760,0x9f9074,0x77813d,0x454e2b],
  [0x2d3539,0x40474c,0x626e74,0x858b8e,0xd4e1e9,0xc0ccd0,0x435345],
@@ -71,36 +72,38 @@ export function terrain({draw,b,t,focus,width,height,light}){
  const left=Math.floor(focus-width*.5)-3,right=Math.ceil(focus+width*.5)+3
  const snow=b.level===2,ruin=b.level===4,coast=b.level===3,city=b.level===5
  draw(0,dark,0,-10,0,120,19.5,8)
- draw(0,mid,0,-.17,0,120,.31,8.35)
- // A rough stone retaining wall separates the packed road from the ravine.
- for(let j=Math.floor(left/1.53);j<=Math.ceil(right/1.53);j++){
-  const x=j*1.53,v=rand(j+1)
-  draw(0,v>.62?brick:mid,x,-.16,4.145,1.509,.301,.538)
-  draw(0,cap,x,-.038,4.163,1.519,.071,.559)
-  for(let row=0;row<5;row++){
-   const c=rand(j*4+row),wobble=.07*c
-   draw(0,row>=3?dark:c>.75?mid:c>.25?ink:dark,x+(row%2)*.717,-.592-row*.58,4.036+wobble,1.506,.564,.322,.008-c*.016)
-  }
-  if(j%4===0){
-   draw(0,ink,x,-3.04,4.35,1.146,5.793,.752)
-   draw(0,brick,x,-.311,4.492,1.35,.203,.91)
-   draw(0,mid,x,-.53,4.414,1.24,.214,.873)
-   if(city){
-    for(let i=0;i<5;i++)draw(0,i%2?ink:mid,x,-.89-.63*i,4.421,1.165,.599,.76)
-    draw(0,cap,x,-.743,4.445,1.282,.124,.794)
-   }else for(let a of sides){
-    draw(0,bark,x+a*.84,-1.167,4.347,.243,2.144,.247,-a*.708)
-    draw(0,wood,x+a*.69,-2.61,4.546,.194,4.279,.231)
-    draw(1,iron,x+a*.68,-1.235,4.671,.151)
+ if(usesMasonry(b.level,b.stage)){
+  draw(0,mid,0,-.17,0,120,.31,8.35)
+  // A rough stone retaining wall separates the packed road from the ravine.
+  for(let j=Math.floor(left/1.53);j<=Math.ceil(right/1.53);j++){
+   const x=j*1.53,v=rand(j+1)
+   draw(0,v>.62?brick:mid,x,-.16,4.145,1.509,.301,.538)
+   draw(0,cap,x,-.038,4.163,1.519,.071,.559)
+   for(let row=0;row<5;row++){
+    const c=rand(j*4+row),wobble=.07*c
+    draw(0,row>=3?dark:c>.75?mid:c>.25?ink:dark,x+(row%2)*.717,-.592-row*.58,4.036+wobble,1.506,.564,.322,.008-c*.016)
    }
-  }
-  if(snow){
-   for(let k=0;k<5;k++){
-    const u=rand(k+j)
-    draw(2,k%2?cap:leaf,x+u-.5,-.05-u*.278,4.44,.062+.087*u,.69*u,.137,Math.PI)
+   if(j%4===0){
+    draw(0,ink,x,-3.04,4.35,1.146,5.793,.752)
+    draw(0,brick,x,-.311,4.492,1.35,.203,.91)
+    draw(0,mid,x,-.53,4.414,1.24,.214,.873)
+    if(city){
+     for(let i=0;i<5;i++)draw(0,i%2?ink:mid,x,-.89-.63*i,4.421,1.165,.599,.76)
+     draw(0,cap,x,-.743,4.445,1.282,.124,.794)
+    }else for(let a of sides){
+     draw(0,bark,x+a*.84,-1.167,4.347,.243,2.144,.247,-a*.708)
+     draw(0,wood,x+a*.69,-2.61,4.546,.194,4.279,.231)
+     draw(1,iron,x+a*.68,-1.235,4.671,.151)
+    }
    }
-  }else if(v>.44)for(let k=0;k<4;k++){
-   draw(1,k%2?moss:leaf,x+.214*Math.cos(k*3.91),-.176-k*.199,4.417,.42-k*.05,.273,.231,k)
+   if(snow){
+    for(let k=0;k<5;k++){
+     const u=rand(k+j)
+     draw(2,k%2?cap:leaf,x+u-.5,-.05-u*.278,4.44,.062+.087*u,.69*u,.137,Math.PI)
+    }
+   }else if(v>.44)for(let k=0;k<4;k++){
+    draw(1,k%2?moss:leaf,x+.214*Math.cos(k*3.91),-.176-k*.199,4.417,.42-k*.05,.273,.231,k)
+   }
   }
  }
  for(let j=left;j<right;j++){

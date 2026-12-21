@@ -600,7 +600,7 @@ function siege(b,t){
 }
 const blueHour=new T.Color(0x9eafff),firstSun=new T.Color(0xffcc88)
 export function render(b,t,dt,after=0,shot=null){
- setRoad(b.level)
+ setRoad(b.level,b.stage)
  if(b.level===5){
   const dawn=sunrise(b)
   if(dawn==null){sun.color.set(daylight[4][2]);sun.intensity=daylight[4][3]}
@@ -673,7 +673,7 @@ export function render(b,t,dt,after=0,shot=null){
 }
 const portraitCamera=new T.OrthographicCamera(-1,1,1,-1,.1,180)
 export function renderCamp(b,t){
- setRoad(b.level)
+ setRoad(b.level,b.stage)
  const {width:w,height:h,x,y}=campFrame(b,width/height)
  const lens=portraitCamera
  Object.assign(lens,{left:-w/2,right:w/2,top:h/2,bottom:-h/2})
@@ -714,7 +714,7 @@ export function renderDispatch(target,b){
  const sw=Math.floor(w*scale),sh=Math.floor(h*scale)
  if(sw<1||sh<1)return
  if(target.width!==sw||target.height!==sh){target.width=sw;target.height=sh}
- setRoad(b.level)
+ setRoad(b.level,b.stage)
  const hero=b.units[0],ratio=w/h
  const H=b.fitting?Math.max(hero.type===4?3.5:hero.type===3?3.14:2.86,(hero.type===3?3.6:2.62)/ratio):Math.max(hero.marshal?4.6:hero.type===4?3.8:3.15,(hero.ram?15:hero.type===3?10:7.7)/ratio)
  const W=H*ratio

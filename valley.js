@@ -421,7 +421,7 @@ export function valley(scene){
      const p=point(x,v,h-.08),size=(.34+rand()*.69)*(layer===1?.61:.82)
      const fir=k<0||level===2||level===4||k%3===0
      const tint=pine.clone().lerp(grass,rand()*.32)
-     const f=layer===1?.32:.21
+     const f=layer===1?.43:.36
      const offset=(x,y,z)=>p.clone().add(new T.Vector3(x*size,y*size,z*size))
      // Trunk, skirt and second whorl on firs. Oaks have a broader lit crown.
      const trunk=tint.clone().multiplyScalar(.53)
