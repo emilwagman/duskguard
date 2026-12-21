@@ -149,6 +149,48 @@ function ranks(b){
     p.ranked=true
   }
 }
+// Workers converge on the same seam. Give each pick a clear swing and
+// let loaded miners pass behind the digging row on their way to the gate.
+const pitSteps=[0,-.4,.4,-.8,.8,1.2,-1.2]
+const pitFiles=[1.95,.38,-1.68]
+function workFiles(b){
+  const crew=b.units.filter(u=>u.type===0&&u.side===1&&u.x<-14&&!u.nell)
+  if(crew.length<2)return
+  const lead=b.seam?.()||crew.find(u=>u.rich)
+  crew.sort((a,v)=>Number(v===lead)-Number(a===lead)||Number(!!a.moving)-Number(!!v.moving))
+  const nearby=b.units.filter(u=>u.type&&u.x<-12&&formation.get(u).ranked)
+  for(const u of crew){
+    const p=formation.get(u)
+    const pit=smooth((u.x+19.7)/3)
+    const row=u.load&&u!==lead?-1.68:1.95
+    let best=Infinity
+    for(const offset of pitSteps){
+      const dx=offset-.58*pit
+      if(Math.abs(dx)>1.45)continue
+      for(const z of pitFiles){
+        const x=u.x+dx
+        let cost=.31*offset*offset+.17*dx*dx+(u===lead?.52:.085)*Math.abs(z-row)
+        if(p.placed)cost+=.34*Math.abs(dx-p.dx)+.18*Math.abs(z-p.z)
+        if(cost>=best)continue
+        for(const v of nearby){
+          const q=formation.get(v)
+          const gap=Math.abs(q.slotX-x)
+          if(v===lead&&gap<.81)cost+=1.2
+          if(gap>1.5)continue
+          const height=.25*(z-q.slotZ)+(v.type?.12:0)-(q.low?.32:0)
+          const overlap=Math.max(0,1.06-Math.hypot(gap,height))
+          cost+=overlap*overlap*6
+          if(gap<.78&&Math.abs(height)<.69)cost+=2
+          if(v.type&&z>=q.slotZ&&gap<1.17)cost+=1.55*(1.17-gap)
+          if(cost>=best)break
+        }
+        if(cost<best){best=cost;p.slotX=x;p.slotZ=z}
+      }
+    }
+    p.ranked=true
+    nearby.push(u)
+  }
+}
 function arrange(b,t){
   const {units,line,order,time}=b
   for(let i=0;i<units.length;i++){
@@ -159,8 +201,10 @@ function arrange(b,t){
       formation.set(u,p)
     }
     p.ranked=false
+    if(!u.type)p.oreY=2.98
   }
   ranks(b)
+  workFiles(b)
   for(let i=0;i<units.length;i++){
     const u=units[i],p=formation.get(u)
     const dt=clamp(t-p.time,0,.1)
@@ -203,7 +247,7 @@ function arrange(b,t){
     p.ready+=((!u.moving&&(engaged||atGate)?1:0)-p.ready)*(1-Math.exp(-dt*18))
     const speed=p.placed?1-Math.exp(-dt*9):1
     // Keep miners on the camera side of the wheelbarrow and iron rail.
-    const pit=u.type===0&&u.side===1&&u.x<-14?smooth((u.x+19.7)/3):0
+    const pit=!p.ranked&&u.type===0&&u.side===1&&u.x<-14?smooth((u.x+19.7)/3):0
     const dx=p.ranked?p.slotX-u.x:clamp(rx,-1.45,1.45)-.68*pit
     const dz=p.ranked?p.slotZ-u.z*1.12:clamp(rz,-.8,.8)
     const shuffle=p.placed&&p.ranked?clamp(Math.abs(dx-p.dx)+Math.abs(dz-p.dz)*.27,0,.62):0
@@ -1241,7 +1285,10 @@ export function actors(context){
   for(const marked of [seam,carrier]){
     if(!marked||!visible.includes(marked))continue
     if(marked===carrier&&seam&&Math.abs(actorPosition(seam).x-actorPosition(marked).x)<1.9)continue
-    const p=actorPosition(marked),y=2.98+(context.still?0:.075*Math.sin(t*5))
+    const p=actorPosition(marked)
+    // Lift the diamonds above the back row and use the same point for taps.
+    p.oreY=2.98+(p.ranked?.25*(p.z+1.68):0)+(context.still?0:.075*Math.sin(t*5))
+    const y=p.oreY
     const count=marked.load?1:2
     const offset=.39+(context.still?0:.046*Math.cos(t*7))
     for(let i=0;i<count;i++){
