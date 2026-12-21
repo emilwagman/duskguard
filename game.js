@@ -1054,11 +1054,11 @@ function frame(now){
   if(!b.warning)banner('Flanked · Guard staggered',1)
   sound('block');vibrate(14);burst('block',x,z,value,victim);continue
  }
- if(name==='ridgeStart'){sound('watch');banner(b.units.some(u=>u.type===3&&u.side===1)?'Knight coming · Hold or throw a javelin':'Knight coming · Train a Spearman',2.6);continue}
+ if(name==='ridgeStart'){sound('watch');if(b.stage===4)banner(b.units.some(u=>u.type===3&&u.side===1)?'Knight coming · Hold or throw a javelin':'Knight coming · Train a Spearman',2.6);continue}
  if(name==='ridgeRaise'){sound('rally');continue}
  if(name==='ridge'){
   const stopped=value!=='hit'
-  banner(value==='brace'?'Spears held · Attack now':stopped?'Javelin stopped the charge':'Knight broke through',1.8)
+  banner(value==='brace'?(b.stage===5?'Charge stopped · Guard the wagon':'Spears held · Attack now'):stopped?'Javelin stopped the charge':'Knight broke through',1.8)
   sound(stopped?'upgrade':'breach');vibrate(stopped?19:30)
   if(!calm)impactPause=.067
   continue
@@ -1133,6 +1133,12 @@ function frame(now){
   banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
  if(b.stage===5&&playing&&!b.aim){
+  const knight=b.units.find(u=>u.rushing)
+  if(knight&&!knight.impactAt&&!b.result&&!b.selected){
+   const ready=b.units.some(u=>u.side===1&&u.type===3)
+   const tip=ready?(b.order===1?'Stay on Hold':'Tap Hold to brace'):b.queue.some(q=>q.i===3)?'Spearman training':b.gold<roster[3][1]?'Save ◆ '+roster[3][1]+' for a Spearman':'Train a Spearman now'
+   banner('Knight coming · '+tip,.2)
+  }
   const cue=escortPrompt(b)
   if(cue)banner(cue,.2)
  }
@@ -1142,7 +1148,7 @@ function frame(now){
   else if(b.time-b.terrain?.cover<1.6)banner(b.order===0?'Covering fire':'Covering fire · Miners returning',.2)
  }
  if(b.warning>0&&!b.result)banner((b.order===1?'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
- const rush=b.stage===4&&b.units.find(u=>u.rushing&&u.impactAt)
+ const rush=(b.stage===4||b.stage===5)&&b.units.find(u=>u.rushing&&u.impactAt)
  if(rush&&!b.result&&!b.aim){
   const guard=ridgeGuard(b,rush)
   const prompt=guard?(b.order===1?'Spear braced':'Tap Hold to brace'):'No spear in front'

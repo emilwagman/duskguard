@@ -326,6 +326,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(stage===1&&wave===1&&!b.daily&&!b.oath)k=2
  b.wave=(b.time>180?interval*1.6:b.time>110&&wave%5===0?interval*2.7:interval)*(.9+roll()*.2)*Math.max(.94,1-b.time*.0004)
  // The garrison can see the troops on the field. Reserve one levy per cycle for a counter.
+ let charge=false
  if(stage>=2&&wave%2===0){
  const field=[0,0,0,0,0]
  for(const v of b.units)if(v.side>0)field[v.type]++
@@ -346,7 +347,12 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   }else if(!field[2]&&stage>=6&&enemyCount<17)add(-1,1)
  }
  else if(field[4]>=2&&field[4]>field[2]+field[1])k=3
- else if(field[2]>=3&&field[2]>field[1]+field[3])k=3
+ else if(field[2]>=3&&field[2]>field[1]+field[3]){
+  // One exposed bow line can draw a charge. Replace the usual shield
+  // with the Pine Ridge Knight, leaving time to train a spear at the horn.
+  charge=wave===10&&winterEscort(b)&&!field[3]
+  k=charge?4:3
+ }
  else if(field[1]>=3&&field[1]>2*field[2]+field[3])k=stage>=8?4:2
  }
  if(b.units.filter(u=>u.side<0).length<17){
@@ -356,7 +362,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   const u=equipWoodsman(add(-1,1),power)
   if(wave===2)b.events.push(['woodsman',u.x,u.z])
  }
- add(-1,k)
+ const recruit=add(-1,k)
+ if(charge){
+  recruit.rushing=true
+  b.events.push(['ridgeStart',recruit.x,recruit.z])
+ }
  if(stage===12&&wave%4===0)add(-1,1)
  }}}
  // Gate archers punish an unsupported rush. Shields absorb bolts and knights withstand them.

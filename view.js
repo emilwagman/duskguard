@@ -430,7 +430,7 @@ function overlays(b,t){
   for(let j=-4;j<=4;j++)draw(5,0xb3daff,line,.06,j*.68,.096,.037,.41)
   for(const v of [-1,1])draw(5,0xe4eeff,line+v*.176,.083,3.124,.45,.055,.116,0,v*.65)
  }
- const marshal=(b.stage===15||b.stage===4)&&b.units.find(u=>u.overhead||u.rushing&&u.impactAt)
+ const marshal=(b.stage===15||b.stage===4||b.stage===5)&&b.units.find(u=>u.overhead||u.rushing&&u.impactAt)
  if(marshal){
   const progress=clamp(1-(marshal.impactAt-b.time)/(marshal.impactAt-marshal.windAt))
   const tint=b.order===1&&(!marshal.rushing||ridgeGuard(b,marshal))?0x86caff:progress>.56?0xff6549:0xffbd63

@@ -181,7 +181,7 @@ export function attack(b,u,target){
 export function liveRate(b,preferred){
  if(b.aim)return .35
  if(b.stage===1&&b.warning>0||b.stage===10&&(mineOrder(b)!=null||b.time-b.terrain?.cover<.85))return 1
- return preferred===2&&(b.stage===15||b.stage===4)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
+ return preferred===2&&(b.stage===15||b.stage===4||b.stage===5)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
 }
 
 // A drag commits to one projectile or to a point on the road. Only the
