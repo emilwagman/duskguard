@@ -296,12 +296,13 @@ function aimGuide({selected,aim,result}){
  const z=signal?-1.29:to.z??0,shade=target?0xffdb70:0xff8152,ink=0x34221c
  const ranged=selected.type===2||selected.type===3
  const start=from.x+(ranged?(Math.sign(to.x-from.x)||selected.side)*.59:0)
+ const launch=from.bowHeight??1.47
  const dx=to.x-start,dz=z-from.z
  const apex=shotRise(dx,selected.type===2),land=signal?3.45:target?.type===-1?1.69:1.19
  const count=clamp(Math.ceil(Math.hypot(dx,dz*.25)/.49),3,26)
  for(let i=1;i<count;i++){
   const p=i/count,x=start+dx*p
-  const y=ranged?1.47+(land-1.47)*p+4*p*(1-p)*apex:.09
+  const y=ranged?launch+(land-launch)*p+4*p*(1-p)*apex:.09
   const h=y+(4.5-from.z-dz*p)*.25
   const w=ranged?.132:.28,r=ranged?0:Math.atan2(-dz*.25,dx)
   draw(5,ink,x,h,4.5,w+.067,.164,.035,r)
@@ -335,10 +336,10 @@ function projectiles(b,dt){
    const shooter=!a.high&&b.units.find(u=>u.type===(a.javelin?3:2)&&u.z===a.z&&Math.abs(u.x-a.x)<.24&&u.side!==a.to.side)
    const start=shooter?actorPosition(shooter):a
    const direction=shooter?(Math.sign(a.to.x-start.x)||shooter.side):0
-   origins.set(a,{x:start.x+direction*.59,z:start.z})
+   origins.set(a,{x:start.x+direction*.59,z:start.z,y:start.bowHeight??1.47})
   }
   const start=origins.get(a),goal=actorPosition(a.to),p=a.t,dx=goal.x-start.x
-  const launch=a.high?4.08:1.47,land=a.signal?3.45:a.to.type===-1?1.69:1.19
+  const launch=a.high?4.08:start.y,land=a.signal?3.45:a.to.type===-1?1.69:1.19
   const longbow=a.aimed&&!a.javelin
   const apex=a.cover?1.32:a.high?.11*Math.abs(dx)+.05:shotRise(dx,longbow)
   if(longbow&&!still){

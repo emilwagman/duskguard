@@ -1,3 +1,4 @@
+import {ridgeGuard} from './contact.js'
 import {nell} from './convoy.js'
 import {logPosition} from './terrainRules.js'
 import {liveries,embroider} from './heraldry.js'
@@ -28,12 +29,17 @@ export const actorPosition=u=>formation.get(u)||u
 // their quarry. Do not feed cosmetic positions back into weapon reach.
 const lanes=[0,-1.78,1.88]
 const steps=[0,-.52,.52,-1.04,1.04,-1.56,1.56,-2.08,2.08,-2.6]
-function ranks({units,selected,marked}){
+function ranks({units,selected,marked,order}){
   const front=units.filter(u=>u.type&&!u.ram)
-  const priority=u=>u===selected?0:u===marked?1:u.boss?2:u.moving?4:3
-  front.sort((a,b)=>priority(a)-priority(b))
+  // Reserve the near file for the incoming hammer and the spear covering it.
+  const knight=front.find(u=>u.rushing)
+  const spear=knight&&order===1&&ridgeGuard({units},knight)
+  const duel=u=>u===knight||u===spear
+  const priority=u=>u===selected?0:u===marked?1:u.boss||duel(u)?2:u.moving?5:u.type===2?4:3
+  // File the foremost stationary bows first so late arrivals fill the rear.
+  front.sort((a,b)=>priority(a)-priority(b)||(priority(a)===4?b.x*b.side-a.x*a.side:0))
   for(let i=0;i<front.length;i++){
-    const u=front[i],p=formation.get(u),chosen=u===selected||u===marked
+    const u=front[i],p=formation.get(u),chosen=u===selected||u===marked||duel(u)
     const moving=u.moving&&!chosen&&!u.boss
     const radius=u.marshal?.98:u.boss?.71:u.type===4?.61:.51
     const row=chosen||u.marshal?1.88:u.boss?0:u.z*1.12
@@ -44,6 +50,15 @@ function ranks({units,selected,marked}){
       const gap=(v.x-u.x)*u.side
       if(gap>=0)advance=Math.min(advance,gap-.52)
     }
+    // Give massed bowmen two staggered files. The near row crouches so
+    // both strings and both faces can be seen through the side camera.
+    let bows=0
+    if(u.type===2&&!moving&&!chosen){
+      for(const v of front){
+        if(v.type===2&&v.side===u.side&&!v.moving&&Math.abs(v.x-u.x)<3&&++bows===4)break
+      }
+    }
+    const volley=bows>=4
     let best=Infinity
     for(const offset of steps){
       if(Math.abs(offset)>reach||chosen&&Math.abs(offset)>1.04)continue
@@ -52,8 +67,14 @@ function ranks({units,selected,marked}){
       const x=u.x+u.side*offset
       if(offset!==0&&Math.abs(x)>20.85)continue
       for(const z of lanes){
+        if(volley&&z===0)continue
         if((chosen||u.marshal)&&z<1)continue
         let cost=offset*offset*.17+Math.abs(z-row)*.048
+        if(volley){
+          cost-=offset*offset*.07
+          if(spear&&u.side===1&&x>spear.x-1)cost+=4
+          if(p.placed)cost+=.15*Math.abs(z-u.z*1.12-p.dz)
+        }
         // Preserve the marching file as neighbors pass through the line.
         if(p.placed&&moving)cost+=.15*Math.abs(offset*u.side-p.dx)+.06*Math.abs(z-u.z*1.12-p.dz)
         if(cost>=best)continue
@@ -61,6 +82,7 @@ function ranks({units,selected,marked}){
           const v=front[j],q=formation.get(v)
           const dx=Math.abs(x-q.slotX),span=radius+q.radius
           if(dx>=span)continue
+          if(volley&&v.side===u.side&&v.type!==2&&z>=q.slotZ&&dx<1)cost+=3
           const dz=(z-q.slotZ)*.25
           const overlap=Math.max(0,span-Math.sqrt(dx*dx+dz*dz))
           // Leave an open silhouette around a controlled fighter or boss.
@@ -70,6 +92,7 @@ function ranks({units,selected,marked}){
         if(cost<best){best=cost;p.slotX=x;p.slotZ=z}
       }
     }
+    p.low=volley&&p.slotZ>0
     p.radius=radius
     p.ranked=true
   }
@@ -89,6 +112,11 @@ function arrange(b,t){
   for(let i=0;i<units.length;i++){
     const u=units[i],p=formation.get(u)
     const dt=clamp(t-p.time,0,.1)
+    if(u.type===2){
+      const target=p.low?1:0
+      p.crouch??=target
+      p.crouch+=(target-p.crouch)*(1-Math.exp(-dt*10))
+    }
     const held=b.selected===u&&b.aim
     const facingX=held?held.x:u.aimX
     if((held||u.impactAt>time||u.charge!=null||time-(u.hit??-10)<.34)&&Number.isFinite(facingX)){
@@ -532,8 +560,9 @@ function fighter({draw,b,t,selected,still},u,p){
   const lunge=hit*(guard?.148:heavy?.193:ranger?.012:.133)*(special?1.22:1)
   const torso=nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)-damage*.179-.046*parry+(miner?.079:0)
   const lean=hipX+torso
-  const bob=-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
-  const shoulder=1.575+bob,hips=.978+bob*.63,headX=.051+lean-.066*damage,headY=1.982+bob-.042*damage-.068*stagger
+  const crouch=ranger?p.crouch||0:0
+  const bob=-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
+  const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=.051+lean-.066*damage,headY=1.982+bob-.042*damage-.068*stagger
   const heft=axe?1.24:heavy?1.27:guard?1.115:1
   const chosen=u===selected
   const log=!still&&u.side===1?logPosition(b):null
@@ -560,7 +589,7 @@ function fighter({draw,b,t,selected,still},u,p){
     const travel=cycle<.5?1-4*cycle:2*smooth(swing)-1
     // Plant the leading foot on contact and roll the rear boot onto its toe.
     const weight=(1-pace)*(a===1?.147*effort:.075*wind+.093*stagger)
-    const ankle=length*travel*pace+(1-pace)*a*(.176+.104*p.ready+.06*brace)+a*weight
+    const ankle=a*.22*crouch+length*travel*pace+(1-pace)*a*(.176+.104*p.ready+.06*brace)+a*weight
     const lift=(heavy?.158:.219)*Math.sin(Math.PI*swing)*pace+
       (1-pace)*(a===1?.062*Math.sin(effort*Math.PI):.042*effort)
     const ay=.105+lift
@@ -586,7 +615,7 @@ function fighter({draw,b,t,selected,still},u,p){
       const offset=.055*Math.sin(t*3.8+phase+a)
       const mid=-.286-billow+offset+lean*.19
       const end=mid-.08-billow+offset
-      const bottom=hem+.094*step+billow*.36
+      const bottom=hem-.32*crouch+.094*step+billow*.36
       const depth=a*.139-.073
       link(0,a>0?cloth:ink,lean-.168,shoulder,mid,1.14+bob,depth,.132,.307)
       link(0,a>0?silk:cloth,mid,1.14+bob,end,bottom,depth,.138,.321)
@@ -742,7 +771,7 @@ function fighter({draw,b,t,selected,still},u,p){
   const dx=Math.sin(angle),dy=Math.cos(angle)
   const drawstring=aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045)
   const raised=aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit
-  const bowX=.553+lean+.153*raised-.064*sweep,bowY=shoulder-.211+.229*raised
+  const bowX=.553+lean+.153*raised-.064*sweep,bowY=shoulder+.119*crouch-.211+.229*raised
   const nock=bowX-.244-drawstring*.471
   function arm(a,hx,hy){
     const l=a*.269
@@ -789,6 +818,7 @@ function fighter({draw,b,t,selected,still},u,p){
   p.tipX=p.tipY=p.tipZ=undefined
   p.thrust=guard||stab;p.rising=reverse
   if(ranger){
+    p.bowHeight=bowY*f+jump
     for(const a of sides){
       link(0,weapon?0xb27939:oak,bowX,bowY,bowX-.046,bowY+a*.546,.266,.091)
       link(0,oak,bowX-.046,bowY+a*.546,bowX-.276,bowY+a*.981,.266,.072)
@@ -893,7 +923,7 @@ function fighter({draw,b,t,selected,still},u,p){
   }
   // The orthographic camera rises one unit per four units of depth.
   // Reserve helmet space even for healthy units that have no visible bar.
-  p.crown=jump+(u.boss?2.82:heavy?2.65:2.46)*f-z*.25
+  p.crown=jump-.32*crouch+(u.rushing&&u.impactAt?3.29:u.boss?2.82:heavy?2.65:2.46)*f-z*.25
 }
 
 function indicators({draw,selected,b},visible){
