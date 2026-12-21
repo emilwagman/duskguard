@@ -157,6 +157,20 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.sheltering=()=>b.order===0&&b.units.some(v=>v.side<0&&v.hp>0&&v.x<=-3)
  b.miners=()=>b.units.filter(u=>u.side===1&&!u.type).length+b.queue.filter(q=>!q.i).length
  b.can=i=>!b.result&&i>=0&&i<limit&&b.gold>=roster[i][1]&&!b.banned(i)&&b.count()<b.cap&&(i!==0||b.miners()<b.minerCap)
+ // Open the first seam before the Westford clock starts. Later, the
+ // double diamond is only available while a worker is at the rock.
+ b.seam=()=>{
+  if(!b.veins||b.result||b.units.some(v=>v.rich)||b.sheltering())return
+  if(!b.time&&(stage!==1||b.daily||b.watch||b.oath))return
+  return b.units.find(u=>u.type===0&&u.side===1&&u.hp>0&&!u.moving&&!u.load&&Math.abs(u.x+16)<.8)
+ }
+ b.hewing=i=>{
+  const u=b.units[i]
+  if(!u||b.seam()!==u)return false
+  u.digAt=b.time;u.rich=true
+  b.veins--
+  return true
+ }
  // One rich load in transit at a time. Cash is credited at the gate.
  b.prospect=i=>{
   const u=b.units[i]
@@ -374,12 +388,23 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const move=x=>{cancel(u);let dx=x-u.x;if(Math.abs(dx)>.09){u.moving=true;u.walk+=dt*10;u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*(u.rushing?2.85:[2.8,3,2.4,1.8,1.45][u.type]))}}
  if(!u.type){
   miners++
+  if(u.digAt!=null&&!u.load){
+   if(shelter){delete u.digAt;u.rich=false;b.veins++}
+   else{
+    if(b.time-u.digAt>=.4){
+     // Count the swing toward the same haul timer as automatic mining.
+     u.load=true;u.cd=2.4+u.cd+dt
+     b.events.push(['ore',u.x+1.1,u.z])
+    }
+    continue
+   }
+  }
   const goal=u.load?-20:shelter?-22.3+u.z*.28:-16+u.z*.32
   if(Math.abs(goal-u.x)>.1)move(goal)
   else if(u.cd<=0&&(u.load||!shelter)){
    if(u.load){
-    const amount=[0,34,28,17,9][miners]+perks[0]*1.5+(u.rich?12:0)
-    u.rich=false;b.gold+=amount;b.earned+=amount
+    const amount=[0,34,28,17,9][miners]+perks[0]*1.5+(u.rich?(u.digAt!=null?18:12):0)
+    delete u.digAt;u.rich=false;b.gold+=amount;b.earned+=amount
     b.events.push(["gold",u.x,u.z,amount])
    }
    u.load=!u.load;u.cd=2.4

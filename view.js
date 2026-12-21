@@ -127,7 +127,7 @@ export function scout(x){follow=false;focus=x}
 export function position(){return {focus,width,follow}}
 export function pick(e,b,padding=0,nearby=null){
  const innerWidth=canvas.clientWidth,innerHeight=canvas.clientHeight
- const marked=richMiner(b)
+ const seam=b.seam?.(),marked=richMiner(b)
  let best=Infinity,unit
  for(let u of b.units){
  if(u.type===-1){
@@ -139,7 +139,7 @@ export function pick(e,b,padding=0,nearby=null){
   if(dx<=2.65*scale+padding&&dy<=2.42*scale+padding)unit=u
   continue
  }
- if(!u.type&&u!==marked)continue
+ if(!u.type&&u!==marked&&u!==seam)continue
  let at=actorPosition(u),p=new T.Vector3(at.x,!u.type?2.16:u.type===4?1.3:1.05,at.z).project(camera)
  let d=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
  if(u.ram){
@@ -233,13 +233,13 @@ export function burst(name,x=focus,z=0,side=1,victim){
  }
  if(Math.abs(focus-x)<width/2)shake=Math.max(shake,name==='heavy'?.115:name==='block'?.044:0)
  const big=name==='victory'||name==='defeat'
- const n={hit:4,shaft:3,parry:11,block:6,heavy:13,fall:3,gold:5,train:0,victory:64,defeat:48}[name]||0
+ const n={hit:4,shaft:3,parry:11,block:6,heavy:13,fall:3,ore:14,gold:5,train:0,victory:64,defeat:48}[name]||0
  if(big||name==='heavy'||name==='train')dust(x,z,.17,big?4:1.04)
  for(let j=0;j<n&&fx.length<235;j++){
-  const ember=name==='gold'||(!big&&name!=='fall'&&j%3!==0)
+  const ember=name==='ore'||name==='gold'||(!big&&name!=='fall'&&j%3!==0)
   const scale=big?10:name==='parry'?6:4
-  fx.push({x,y:big?3.4:name==='fall'?.39:1.21,z:z+.67,
-   vx:(Math.random()-.5)*scale*1.6+(victim?side*(name==='block'||name==='parry'?1.9:-1.1):0),vy:Math.random()*scale,
+  fx.push({x,y:big?3.4:name==='ore'?.38:name==='fall'?.39:1.21,z:z+.67,
+   vx:(Math.random()-.5)*scale*1.6+(victim?side*(name==='block'||name==='parry'?1.9:-1.1):0),vy:Math.random()*scale+(name==='ore'?2:0),
    age:0,life:big?1.48:.14+Math.random()*.25,ember,
    c:ember?(j%2?0xffbe5d:0xfff0c2):[0x725742,0x776b5a,0xb7a58d][j%3]})
  }

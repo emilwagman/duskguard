@@ -524,7 +524,8 @@ function fighter({draw,b,t,selected,still},u,p){
   // The delivery timer continues while walking. Strike just before loading,
   // even when a short walk leaves less than a full swing at the seam.
   const stroke=u.cd>0?Math.PI/2+(.29-u.cd)*6.8:b.time*6.8+phase
-  const dig=mining?(1+Math.sin(stroke))*.5:0
+  const swing=u.digAt!=null&&!u.load?(b.time-u.digAt)/.4:-1
+  const dig=swing>=0?smooth((swing-.29)/.48):mining?(1+Math.sin(stroke))*.5:0
   const distance=clamp((p.reach??u.range??0)/f-(guard?1.8:heavy?2.1:1.3),-.22,.35)
   const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
   const hipX=shift-.045*damage
@@ -698,6 +699,10 @@ function fighter({draw,b,t,selected,still},u,p){
           part(1,brass,lamp,shoulder+.555,0,.119,.133,.066)
         }
       }
+      if(u.rich&&u.load){
+        part(1,0xffcb38,-.427+lean*.5,shoulder+.295,.152,.337,.31,.334)
+        part(1,0xfff5ac,-.46+lean*.5,shoulder+.369,.285,.15)
+      }
       if(u.load)for(const a of sides)part(1,a===1?brass:gilt,-.308+lean*.5+.059*a,shoulder+.169,.078*a,.187,.178,.187)
     }else if(ranger){
       part(1,cloth,cx-.068,cy+.189,0,.633,.406,.594)
@@ -821,7 +826,7 @@ function fighter({draw,b,t,selected,still},u,p){
     link(0,hide,gx-.214*dx,gy-.214*dy,gx,gy,.278,.078)
     link(0,blade?(oldIron?0x887568:weapon?cuttingEdge:edge):oak,gx,gy,ax,ay,.28,blade?(weapon?.176:.145):.098)
     if(miner){
-      if(mining&&!still){
+      if(mining&&!still&&swing<0){
         const age=((stroke+tau*4-Math.PI/2)%tau)/6.8
         if(age<.32)for(let j=0;j<4;j++){
           const life=age/.32
@@ -978,12 +983,19 @@ export function actors(context){
       context.endFighter?.()
     }
   }
-  const marked=richMiner(b)
-  if(marked&&visible.includes(marked)){
+  const seam=b.seam?.(),carrier=richMiner(b)
+  for(const marked of [seam,carrier]){
+    if(!marked||!visible.includes(marked))continue
+    if(marked===carrier&&seam&&Math.abs(actorPosition(seam).x-actorPosition(marked).x)<1.9)continue
     const p=actorPosition(marked),y=2.98+(context.still?0:.075*Math.sin(t*5))
-    context.draw(5,0x382012,p.x,y,p.z,.59,.59,.11,Math.PI/4)
-    context.draw(5,0xffcf39,p.x,y+.023,p.z+.085,.46,.46,.092,Math.PI/4)
-    context.draw(5,0xfff6b6,p.x-.06,y+.125,p.z+.15,.17,.17,.045,Math.PI/4)
+    const count=marked.load?1:2
+    const offset=.39+(context.still?0:.046*Math.cos(t*7))
+    for(let i=0;i<count;i++){
+      const x=p.x+(2*i-count+1)*offset
+      context.draw(5,0x382012,x,y,p.z,.57,.57,.11,Math.PI/4)
+      context.draw(5,0xffc127,x,y+.018,p.z+.085,.44,.44,.092,Math.PI/4)
+      context.draw(5,0xfff8b8,x-.06,y+.117,p.z+.15,.17,.17,.045,Math.PI/4)
+    }
   }
   indicators(context,visible)
 }
