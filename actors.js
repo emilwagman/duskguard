@@ -307,7 +307,16 @@ function arrange(b,t){
     // A worker stays turned toward the keep until the load is banked.
     // Time the pivot in simulation seconds, even at 2× and during replay.
     if(!u.type&&!u.nell&&!b.camp&&!b.pageant&&u.side*u.x<-11.8){
-      if(p.loaded===false&&u.load)p.liftAt=time
+      // The first shift resets the simulation clock at muster.
+      if(time<p.liftAt)delete p.liftAt
+      if(time<p.pivotAt)p.pivotAt=-1
+      if(p.loaded===false&&u.load){
+        p.liftAt=time
+        // Anchor the fracture in the world while the carrier pivots.
+        p.chipX=p.x+u.side*1.17
+        p.chipZ=p.z+.26
+      }
+      if(p.loaded&&!u.load&&u.side*u.x<-19.85)p.bankedAt=time
       p.loaded=!!u.load
       const left=u.side<0?!u.load&&u.x<20.1:!!(u.load||u.moving&&p.facing<0&&u.x<(b.mineX??-16)-.8)
       if(p.left!==left){
@@ -463,6 +472,21 @@ export function gateLift(b,u){
   const wait=u.side===1?b.queue?.[0]?.t:u.sortie?u.exitAt-b.time:u.empty?null:Math.min(b.wave,b.warning?Infinity:u.patrolLeft??Infinity)
   return Math.max(open,wait!=null&&wait>=0?smooth(1-wait/.4):0)
 }
+function depositProgress(u){
+  const remaining=Math.max(u.cd||0,Math.abs(20+u.side*u.x)/2.8)
+  return clamp(1-remaining/.47)
+}
+function receiving(b,gate){
+  if(gate.hp<=0||b.result)return 0
+  let amount=0
+  for(const u of b.units){
+    if(u.side!==gate.side||u.type!==0||u.hp<=0||u.side*u.x>-18.5)continue
+    const age=b.time-formation.get(u)?.bankedAt
+    if(age>=0&&age<.34)amount=Math.max(amount,1-smooth(age/.34))
+    if(u.load)amount=Math.max(amount,smooth(depositProgress(u)/.76))
+  }
+  return amount
+}
 function gatehouse({b,draw,t,still},u){
   const {x,side:s}=u,{coat,ink,silk,meter}=team(s),hp=clamp(u.hp/u.max)
   const arms=insignia(b,s),level=s<0?b.level:0
@@ -520,7 +544,8 @@ function gatehouse({b,draw,t,still},u){
   for(let j=0;j<10;j++)block(masonry[j%6],0,.171+j*.34,.417,2.68,.321,.23)
   if(hp>0)block(0x201c1a,0,.98,.564,1.82,1.98,.12)
   // Slide the bars up into the arch, clipping each bar at the curve.
-  const raised=gateLift(b,u),lift=raised*2.35
+  const delivery=still?0:receiving(b,u)
+  const raised=Math.max(gateLift(b,u),delivery*.63),lift=raised*2.35
   for(let j=0;j<10;j++){
     const a=(j-4.5)*.177
     const h=1.72+Math.sqrt(1-a*a)
@@ -528,6 +553,11 @@ function gatehouse({b,draw,t,still},u){
     if(h>lift)block(j%3===0?0x3e291c:0x2d201d,a,(h+lift)*.5,.631,.173,h-lift,.09)
     if(h>lift+.22)block(black,a,(h+lift)*.5+.11,.7,.058,h-lift-.22,.071)
     if(drop<.34&&lift+.32<h)piece(2,iron,a,lift+.2,.7,.095,.244,.09,Math.PI)
+  }
+  if(delivery>.01){
+    // Lamp light inside the receiving hatch, behind the iron teeth.
+    piece(0,0x684028,0,.26*delivery,.67,1.66,.52*delivery,.025)
+    piece(0,0xe89c43,0,.12*delivery,.69,1.62,.105*delivery,.021)
   }
   for(let j=0;j<6;j++){
     const y=lift+.34+j*.345
@@ -862,10 +892,15 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   // Distinct resting silhouettes that give way to the same contact poses.
   const atEase=(1-pace)*(1-clamp(Math.max(wind,hit,stagger,slump,cheer,dig,salute,p.ready)))
   const levy=blade&&!armored
-  const posture=atEase*(miner?.066:levy?.048:ranger?-.057:0)
+  const banking=working&&u.load&&!still&&u.side*u.x<-18.5
+  const unload=banking?depositProgress(u):0
+  const tipPack=Math.sin(Math.PI*unload)
+  const catchLoad=working&&u.load&&!still?Math.sin(Math.PI*clamp((haul-.38)/.23)):0
+  const weightShift=working&&u.load&&!still?smooth(haul/.42)*(1-smooth(unload)):0
+  const posture=.09*weightShift+.22*tipPack+.083*catchLoad+atEase*(miner?.066:levy?.048:ranger?-.057:0)
   const torso=posture-rock*.49-.191*rebound-.112*stop+.079*inspect-.064*ease-.11*rally+.26*slump-.084*pump+.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
   const lean=hipX+torso
-  const bob=(miner?-.107:ranger?.047:levy?-.038:0)*atEase+.075*pump-.21*slump-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
+  const bob=-.095*catchLoad-.065*tipPack-.036*weightShift+(miner?-.107:ranger?.047:levy?-.038:0)*atEase+.075*pump-.21*slump-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
   const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=-(ranger?.125*wind:0)+.107*slump+.051+lean-.084*shove,headY=1.982-.116*slump+bob-.042*damage-.068*stagger
   const heft=miner?1.26:ranger?.93:axe?1.24:heavy?1.27:guard?1.115:1
   const chosen=!b.result&&u===selected
@@ -1070,19 +1105,26 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
         }
       }
       if(u.load){
-        const full=working?smooth(haul/.21):1
         const packed=-.31+lean*.53
-        // At the gate the ore lifts out of the creel and drops toward
-        // the arch. The last visible nugget vanishes on the payout tick.
-        const drop=working&&!still&&!u.moving&&u.x<-19.85?smooth(1-cd/.45):0
-        const goldX=packed+1.23*drop
-        const goldY=shoulder+.185+.93*4*drop*(1-drop)-.56*drop
-        const size=(u.rich?.371:.277)*full*(1-drop*.44)
-        if(size>.001){
-          for(const a of sides)part(1,a===1?0xffab13:0xffd24b,goldX+a*.111,goldY,.078*a,size,size*.84,size)
-          part(1,0xffcb38,goldX-.091,goldY+.42*size,0,size,size*.89,size)
-          part(1,0xfff5ac,goldX-.095,goldY+.62*size,(ca<0?-1:1)*.39*size,size*.45)
+        const drop=unload
+        const goldX=packed+(21.42+u.side*x-packed)*drop
+        const goldY=shoulder+.185+1.65*4*drop*(1-drop)-.93*drop
+        // Fragments travel in world space so the turning pack catches
+        // them without dragging the takeoff point along with the miner.
+        const flight=working&&!still&&p.chipX!=null?clamp(haul/.46):1
+        const size=(u.rich?.371:.277)*(.46+.54*smooth(flight))*(1-drop*.44)
+        function nugget(color,a,y,l,w,h=w){
+          const destX=x+(ca*s*a+sa*l)*f,destZ=z+(ca*l-sa*s*a)*f-(z+1.44)*drop*drop
+          const t=flight
+          // Keep the initial horizontal velocity independent of the yaw.
+          const arcX=t===1?destX:p.chipX-u.side*2.08*t
+          draw(1,color,arcX+(destX-arcX)*smooth((t-.52)/.48),
+            .49*(1-t)+(y*f+jump)*t+1.77*4*t*(1-t),
+            t===1?destZ:p.chipZ+(destZ-p.chipZ)*t,w*f,h*f,w*f,0,yaw)
         }
+        for(const a of sides)nugget(a===1?0xffab13:0xffd24b,goldX+a*.111,goldY,.078*a,size,size*.84)
+        nugget(0xffcb38,goldX-.091,goldY+.42*size,0,size,size*.89)
+        nugget(0xfff5ac,goldX-.095,goldY+.62*size,ca*.39*size,size*.45)
       }
     }else if(ranger){
       // Folded wool cap and a pale goose feather. The feather bends
@@ -1267,7 +1309,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
         const age=haul
         for(let j=0;j<4;j++){
           const life=age/.29
-          draw(1,j%2?0xffd877:oak,x+1.22+age*(j-1.6)*1.5,.28+age*(3.3+j*.37-14*age),z+.29+age*(j-1.5),.107*(1-life))
+          draw(1,j%2?0xffd877:oak,p.chipX+age*(j-1.6)*1.5,.28+age*(3.3+j*.37-14*age),p.chipZ+age*(j-1.5),.107*(1-life))
         }
       }
       part(0,mine?edge:iron,ax,ay,.288,mine?.611:.542,mine?.145:.111,.102,-angle)
