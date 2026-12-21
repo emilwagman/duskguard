@@ -127,8 +127,8 @@ export function recorder(source){
    if(kind==='lookout')note('Lookout on the pass',x)
    if(kind==='fall'&&victim?.lookout&&!victim.callAt)note('Horn silenced',x)
    if(kind==='ambush'){
-    note('Ambush',x)
-    remember(3,x,'Ambush','At the lookout warning, tap your Archer and use Long shot before the horn. Advancing past the mine early can prevent the ambush.')
+    note(value?'Woodsmen ambush':'Ambush',x)
+    remember(3,x,'Ambush',value?'The lookout saw three or more Spearmen and called Woodsmen. Shoot him before the horn or use Long shot on an axe.':'At the lookout warning, tap your Archer and use Long shot before the horn. Advancing past the mine early can prevent the ambush.')
    }
    if(kind==='stalled'){
     remember(3,x,'Wagon stopped','When raiders reach the mine, keep two fighters alive to cover the crossing. Queue replacements before the wagon arrives.')

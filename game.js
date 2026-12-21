@@ -1239,7 +1239,7 @@ function frame(now){
   sound('block');vibrate(14);burst('block',x,z,value,victim);continue
  }
  if(name==='lookout'){sound('watch');banner('Lookout · Stop his horn before the wagon',2);continue}
- if(name==='ambush'){sound('fieldHorn');banner('The lookout called an ambush',2.4);continue}
+ if(name==='ambush'){sound('fieldHorn');banner(value?'Ambush · Axes strike multiple troops':'The lookout called an ambush',2.4);continue}
  if(name==='fall'&&victim?.lookout&&!victim.callAt){sound('upgrade');banner('Horn silenced · Ambush stopped',2.3)}
  if(name==='call'){sound('fieldHorn');banner('Will sounds the horn · An Archer joins you',3.3);continue}
  if(name==='bridge'){banner('Bridge patrol · Put swords in front of bows',3);continue}
@@ -1353,7 +1353,13 @@ function frame(now){
  }
  const shot=bridgeShot(b)||lookoutShot(b)||shieldShot(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
  if(playing&&shot?.shield&&!b.warning)banner(b.selected?'Tap the tower shield or Javelin':'Tap the marked Spearman to break a shield',.15)
- else if(playing&&shot?.lookout&&!b.warning)banner((b.selected?'Tap Long shot to silence the horn':'Tap your Archer · Stop the horn')+' · '+Math.ceil(60-b.time)+'s',.15)
+ else if(playing&&shot?.lookout&&!b.warning){
+  if(shot.target.ambusher)banner(b.selected?'Long shot · Fell the Woodsman':'Ambush · Tap an Archer to stop the axe',.15)
+  else{
+   const action=b.selected?'Tap Long shot to silence the horn':shot.target.axes?'Tap Archer · Stop the axe raid':'Tap your Archer · Stop the horn'
+   banner(action+' · '+Math.ceil(60-b.time)+'s',.15)
+  }
+ }
  else if(playing&&shot&&!shot.shield&&!shot.lookout&&!clash)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
  if(playing&&!b.warning&&secondTarget(b)&&!b.units.some(u=>u.overhead))
   banner(b.stage===5&&openingBow?(b.bases[1].ambush?'Ambush · Tap Second shot':'Horn silenced · Tap Second shot'):openingBow?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)

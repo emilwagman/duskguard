@@ -115,6 +115,9 @@ export function encounter(b,dt,add,power){
   const scout=add(-1,1,-5.3)
   b.bases[1].lookoutSent=true
   scout.lookout=true;scout.hp=scout.max=60
+  // The lookout chooses his party when he sees the line. The warning
+  // and the ambush therefore agree even after casualties or a reload.
+  scout.axes=b.units.filter(u=>u.side===1&&u.hp>0&&u.type===3).length>=3
   b.events.push(['lookout',scout.x,scout.z])
  }
  if(winterEscort(b)&&time>=60&&time-dt<60){
@@ -122,8 +125,16 @@ export function encounter(b,dt,add,power){
   if(scout){
    scout.callAt=time;b.bases[1].ambush=true
    const slots=17-b.units.filter(u=>u.side<0).length
-   for(let i=0;i<Math.min(3,slots);i++)add(-1,1,scout.x+1+i*.82)
-   b.events.push(['ambush',scout.x,scout.z])
+   // Enter from the side track ahead of the defenders. Never drop a
+   // raider behind a line that has started to advance on the lookout.
+   const front=b.units.reduce((x,u)=>u.side===1&&u.type&&u.hp>0?Math.max(x,u.x):x,-20)
+   const start=Math.min(18,Math.max(front+1.5,scout.axes?-9:scout.x+1))
+   const count=Math.max(0,Math.min(3,slots))
+   for(let i=0;i<count;i++){
+    const raider=add(-1,1,start+i*.82)
+    if(scout.axes&&i<2)equipWoodsman(raider,power).ambusher=true
+   }
+   b.events.push(['ambush',start,scout.z,scout.axes?Math.min(2,count):0])
   }
  }
  if(stage===5&&!b.daily&&time>=61&&time-dt<61){

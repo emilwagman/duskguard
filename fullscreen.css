@@ -701,3 +701,6 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
  @keyframes raise-colours{0%{filter:brightness(1)}32%{filter:brightness(1.65);transform:translateY(3px)}100%{filter:brightness(1)}}
 }
 #hud:has(#return-line:not([hidden])) #banner{max-width:min(550px,calc(100% - 112px))}
+@media(max-width:600px){
+ #hud:has(#banner:not(:empty)) .deposit{visibility:hidden}
+}

@@ -223,6 +223,7 @@ export function firstClash(b){
 }
 export function liveRate(b,preferred){
  if(b.aim)return .35
+ if(b.stage===5&&b.time>=60&&b.time<62&&b.selected&&lookoutShot(b)?.target.ambusher)return .5
  if(b.guidedSword&&b.selected===b.guidedSword&&firstClash(b))return .5
  if(preferred===2&&b.stage===1&&b.time<22&&b.order!==0&&!b.daily&&!b.watch&&!b.oath&&!b.result){
   const bow=b.units.find(u=>u.type===2&&u.side<0&&u.hp>0)
@@ -261,11 +262,10 @@ export function shieldShot(b,any=false,requested=null){
  if(target)return {bow,target,shield:true}
 }
 
-// Stonebridge follows the first bow drill. A player can still take the
-// opening shot after buying a recruit. Respect movement and target orders.
+// A missed horn leaves a short chance to shoot an axe before the swing.
 export function lookoutShot(b){
- if(b.stage!==5||b.time<52||b.time>=60||b.result||b.aim||b.marked||b.time<b.skillReady||b.order===0)return
- const target=b.units.find(u=>u.lookout&&!u.callAt&&u.hp>0)
+ if(b.stage!==5||b.time<52||b.time>=66||b.result||b.aim||b.marked||b.time<b.skillReady||b.order===0)return
+ const target=b.units.find(u=>u.hp>0&&(b.time<60?u.lookout&&!u.callAt:u.ambusher))
  if(!target)return
  let bow=b.selected
  if(!bow)for(const u of b.units){
@@ -273,6 +273,8 @@ export function lookoutShot(b){
  }
  if(bow?.type===2&&bow.goal==null&&inReach(bow,target))return {bow,target,lookout:true}
 }
+// Stonebridge follows the first bow drill. A player can still take the
+// opening shot after buying a recruit. Respect movement and target orders.
 export function bridgeShot(b){
  if(b.stage!==2||b.time>=3||b.watch||b.daily||b.oath||b.result||b.rehearsing||
     b.order===0||b.line!=null||b.aim||b.time<b.skillReady||b.marked)return
