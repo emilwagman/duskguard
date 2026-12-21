@@ -15,7 +15,7 @@ import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,mi
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport,saltLine} from './hud.js'
-import {battle,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
+import {battle,minerLoad,mineReport,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
 import {fitting,equipment,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
@@ -265,7 +265,7 @@ function guide(back,section=0){
  const nav=tabs.map((label,i)=>'<button id="guide'+i+'" aria-pressed="'+(section===i)+'">'+label+'</button>').join('')
  const pages=[
   [
-   ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
+   ['Start a company','Each extra Miner earns less per trip. Tap gold to compare returns or refund waiting troops. Keep swords in front of bows.'],
    ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Auto-return brings you back to combat after a quiet pause. Toggle it in Controls. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
    ['Cape Guard','A line of three or more Archers without melee support can draw a charge. Queue any melee fighter before the countdown ends. If the Knight rides out, brace a Spearman on Hold.'],
    ['Tidehaven and Ash Ridge','On Standard and Veteran, four Archers without melee cover can draw a tower shield. Get a melee fighter into the first training slot within nine seconds. If the shield arrives, send two Swordsmen or throw a javelin.'],
@@ -314,6 +314,16 @@ function showTraining(scroll=0){
   saveBattle();hud()
   showTraining(kind==='next'?0:$('#lineup').scrollTop)
  }
+ const {loads,next,payback}=mineReport(b)
+ const income=b.sheltering()?'Mining paused':loads.length?'Gold per load · '+loads.join(' / '):'Mine empty'
+ const quote=next?'Next · +'+next+'/load · Repays in '+payback+' trips':'All mining slots filled.'
+ const mine='<div class="mine-report"><div><strong>'+income+'</strong><br>'+quote+'</div>'+
+  (next?'<button id="hire-miner" '+(b.can(0)?'':'disabled')+'>Miner ◆ '+roster[0][1]+'</button>':'')+'</div>'
+ actions['hire-miner']=()=>{
+  if(!b.train(0))return
+  recording.command('train',0)
+  playing=true;saveBattle();hud();showTraining()
+ }
  let ticks=0
  const list=b.queue.map((q,i)=>{
   ticks+=Math.ceil(q.t*30-1e-8)
@@ -321,13 +331,13 @@ function showTraining(scroll=0){
   if(i>1)actions['prioritize'+i]=()=>revise('next',i)
   if(i)actions['refund'+i]=()=>revise('refund',i)
   const when=(ticks/30).toFixed(1)+'s'
-  return '<li>'+bust(q.i,b.stage)+'<div><strong>'+name+'</strong><span>'+(i?'Ready in ':'Training · ')+when+'</span></div>'+
+  return '<li>'+bust(q.i,b.stage)+'<div><strong>'+name+'</strong><span>'+(i?'Ready in ':'Training · ')+when+(q.i===0?' · +'+minerLoad(loads.length+b.queue.slice(0,i+1).filter(v=>!v.i).length,b.perks[0])+'/load':'')+'</span></div>'+
    (i>1?'<button id="prioritize'+i+'" aria-label="Train '+name+' next">Next</button>':'')+
    (i?'<button id="refund'+i+'" aria-label="Cancel '+name+' and refund '+cost+' gold">+◆ '+cost+'</button>':'')+'</li>'
  }).join('')
  buttons('<section class="training-list"><header><div><small>Paused · ◆ '+Math.floor(b.gold)+'</small><h1>Training</h1></div><button class="primary" id="resume">Resume</button></header>'+
- '<p><strong>'+musterReport(b)+'</strong><br>'+ (list?'Next moves a recruit up. Tap gold for a refund.':'Tap a troop card to train a recruit.')+'</p>'+
- '<ol id="lineup">'+list+'</ol></section>',actions)
+ '<p><strong>'+musterReport(b)+'</strong><br>'+ (b.queue.length>1?'Tap a gold amount to refund a waiting recruit.':list?'Training starts when you resume.':'Resume to train soldiers.')+'</p>'+
+ mine+'<ol id="lineup">'+list+'</ol></section>',actions)
  $('#lineup').scrollTop=scroll
 }
 
@@ -815,7 +825,10 @@ const recruits=roster.map(([name,cost],i)=>{
  el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');if(i===1&&b.stage===7&&!b.warning&&!b.selected){
   const line=saltLine(b)
   if(line)banner(line.prompt,1.35)
- }if(b.stage===1&&b.queue.length>=3&&!b.queueTip){b.queueTip=true;banner('Tap your gold to manage training',2.4)}hud()}}
+ }if(!i&&b.stage===1&&!b.oath&&!b.daily&&b.time<30&&!b.warning&&!b.selected){
+  const load=minerLoad(b.miners(),b.perks[0])
+  banner('Miner '+b.miners()+' · +'+load+' per load · '+Math.ceil(roster[0][1]/load)+' trips to repay',2.4)
+ }else if(b.stage===1&&b.queue.length>=3&&!b.queueTip){b.queueTip=true;banner('Tap your gold to manage training',2.4)}hud()}}
  $('#hud nav').append(el);return el})
 let orders=[...$('#orders').children].slice(0,3)
 const lineDrag=lineControl(orders[1],()=>b,position,x=>{

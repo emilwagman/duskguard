@@ -4,6 +4,14 @@ export {equipWoodsman} from './orders.js'
 import {mineOrder,hitBeacon,missionBrief,encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
 export const minerLoad=(index,rank)=>[0,34,28,17,9][index]+rank*1.5
+// Miners are paid in roster order. Include queued workers when quoting
+// the next slot, but only fielded workers when reporting current yields.
+export function mineReport(b){
+ const queued=b.queue.filter(q=>q.i===0).length
+ const crew=b.miners(),loads=Array.from({length:crew-queued},(_,i)=>minerLoad(i+1,b.perks[0]))
+ const next=crew<b.minerCap?minerLoad(crew+1,b.perks[0]):0
+ return {loads,queued,next,payback:next?Math.ceil(roster[0][1]/next):null}
+}
 export const outfitted=(base,rank)=>base*(1+rank*.04)
 export const volleyRadius=5.25
 // A quick tap covers the densest group. If groups tie, protect home.
