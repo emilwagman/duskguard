@@ -234,7 +234,7 @@ function guide(back,section=0){
    ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls two guards. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. The centre hits harder.'],
-   ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
+   ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. At Westford this stops the counterattack and silences the tower for 9 seconds. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
   ],[],
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
@@ -909,10 +909,13 @@ function hud(){
  const hold=orders[1],cooldown=Math.max(0,b.guardReady-b.time)
  hold.style.setProperty('--guard',Math.round(100*(1-cooldown/6))+'%')
  hold.classList.toggle('braced',b.order===1&&b.time<b.guardUntil)
- const imminent=playing&&guardCue(b)
+ const volley=playing&&b.warning>0&&b.order!==1
+ const imminent=volley||playing&&guardCue(b)
+ const reload=b.bases[1].reloadUntil-b.time
+ orders[2].classList.toggle('incoming',reload>0&&b.order===1)
  hold.classList.toggle('incoming',!!imminent)
- hold.setAttribute('aria-label',imminent?'Hold now to parry':'Hold')
- hold.title=imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
+ hold.setAttribute('aria-label',volley?'Hold to block arrows':imminent?'Hold now to parry':'Hold')
+ hold.title=volley?'Hold to block arrows':imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
  $('#spell').disabled=b.mana<18;caption($('#spell'),b.mana<18?'Volley '+Math.ceil(18-b.mana):'Volley!')
  $('#manual').hidden=!b.selected
  if(b.selected){
@@ -926,7 +929,7 @@ function hud(){
  const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
  const firing=b.engine&&(early||b.time>=120)&&b.time<b.nextStone
  const aim=holdsFord(b)
- caption($('#callout'),contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
+ caption($('#callout'),reload>0&&!b.selected&&!b.bases[1].empty?'Tower reloading · '+Math.ceil(reload)+'s':contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
  updateForts(b.bases)
 }
 function frame(now){
@@ -1041,6 +1044,7 @@ function frame(now){
  if(name==='breach'){banner('Gate breached · +125 gold · Keep repaired');sound('upgrade');burst('heavy',21,0)}
  if(name==='rally'&&b.stage===15)sound('bell')
  if(name==='rally')banner(b.stage===15?'The Marshal has joined the defense':'Enemy reinforcements at the keep')
+ if(name==='lastPatrol'){if(!b.warning)banner('Last patrol · The red tower is out of arrows',2.8);continue}
  if(name==='horn'){sound('rally');continue}
  if(name==='salvo'){if(victim)sound('watch');banner(value,2.1);continue}
  if(name==='reserve'&&b.stage<=3&&value==='21'){sound('watch');banner('Patrol incoming · Mix swords and bows',3);continue}
@@ -1066,7 +1070,7 @@ function frame(now){
   const ahead=holdsFord(b)
   banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
- if(b.warning>0&&!b.result)banner((b.order===1?'Shields up':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
+ if(b.warning>0&&!b.result)banner((b.order===1?'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  const rush=b.stage===4&&b.units.find(u=>u.rushing&&u.impactAt)
  if(rush&&!b.result&&!b.aim){
   const guard=ridgeGuard(b,rush)

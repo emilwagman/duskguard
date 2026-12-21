@@ -276,7 +276,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  add(-1,stage===3?1:2,20.8)
  b.events.push(['rally',19.5,0])
  }
- if((b.wave-=dt)<=0&&(stage!==15||watch||b.bases[1].hp>0)){
+ // A novice can outlast the first garrison even with a slow muster.
+ const west=stage===1&&!watch&&!b.oath&&!b.daily
+ if(west&&wave>=16)b.bases[1].empty=true
+ if((!west||wave<16)&&(b.wave-=dt)<=0&&(stage!==15||watch||b.bases[1].hp>0)){
  if(watch){
  b.round++
  b.wave=Math.max(9,18-b.round*.35)
@@ -293,6 +296,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // Vary arrivals within a known formation. Each deck has the same total strength per cycle.
  if(wave%deck.length===0)rank=Math.floor(roll()*deck.length)
  let k=+deck[(wave++ + rank)%deck.length]
+ if(west&&wave===16){
+  if(difficulty&&b.units.filter(v=>v.side<0).length<16)add(-1,1,20.35)
+  b.bases[1].empty=true
+  b.events.push(["lastPatrol",20,0])
+ }
  if(stage===1&&wave===1&&!b.daily&&!b.oath)k=2
  b.wave=(b.time>180?interval*1.6:b.time>110&&wave%5===0?interval*2.7:interval)*(.9+roll()*.2)*Math.max(.94,1-b.time*.0004)
  // The garrison can see the troops on the field. Reserve one levy per cycle for a counter.
@@ -335,7 +343,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(keep.signal&&!keep.hinted&&!b.warning&&b.units.some(v=>v.type===2&&v.side>0&&v.hp>0&&v.x>=8)){
   keep.hinted=true;b.events.push(['signal',keep.x,0])
  }
- if(keep.hp<=0||(keep.arrows-=dt)>0)continue
+ if(keep.empty||west&&keep.side<0&&b.warning>0||keep.hp<=0||(keep.arrows-=dt)>0)continue
  let nearest=null,d=9
  for(const u of b.units){
  const dist=Math.abs(keep.x-u.x)

@@ -345,7 +345,11 @@ function projectiles(b,dt){
    const p=1-b.warning/(.49+.24*(i%7)/6)
    if(p<=0)continue
    const x=b.targetX+((i*13)%24-11.5)*.422
-   arrow(x+9*(1-p),10.4-5.22*p-3.98*p*p,-1.7+((i*17)%23)*.148,-9,-5.22-7.96*p)
+   const z=-1.7+((i*17)%23)*.148
+   if(b.stage===1){
+    const from=b.bases[1].x+(i%2?1.7:-1.7),dx=x-from
+    arrow(from+dx*p,4.1-2.9*p+9*p*(1-p),-2+(z+2)*p,dx,6.1-18*p)
+   }else arrow(x+9*(1-p),10.4-5.22*p-3.98*p*p,z,-9,-5.22-7.96*p)
   }
  }
  const centre=b.previewVolley??b.barrage?.x

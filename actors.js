@@ -359,6 +359,7 @@ function gatehouse({b,draw,t,still},u){
       piece(5,0x681b14,0,y,depth+.25,.26,.26,.06,Math.PI/4)
     }
     if(u.quietUntil>b.time&&hp>.5)bar(draw,x,4.16,z+1.35,(u.quietUntil-b.time)/9,gilt,2.4,.106)
+    if(u.reloadUntil>b.time&&!u.empty)bar(draw,x,4.14,z+1.35,(u.reloadUntil-b.time)/9,gilt,2.4,.106)
     if(u.silentUntil>b.time)bar(draw,x,4.14,z+1.35,(u.silentUntil-b.time)/6,gilt,2.4,.106)
     const beamY=4.57
     if(b.marked===u)for(const a of sides){

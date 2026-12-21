@@ -26,7 +26,10 @@ export function command(b,order){
  b.order=order
 }
 export function encounter(b,dt,add){
- if(b.watch||b.stage<2||b.stage===15&&b.bases[1].hp<=0&&!b.warning)return
+ // Westford teaches the horn once, when the first push reaches the gate.
+ const west=b.stage===1
+ if(west&&(b.daily||b.oath||!b.difficulty||b.bases[1].spent||b.bases[1].empty&&!b.warning))return
+ if(b.watch||b.stage===15&&b.bases[1].hp<=0&&!b.warning)return
  const {stage,time,level}=b
  // Once per battle a province sends a specific reserve. The horn gives
  // the player time to recruit the counter before contact.
@@ -77,7 +80,7 @@ export function encounter(b,dt,add){
   if(b.warning>0)return
   // A garrison can only sortie after a confirmed hit on an exposed line.
   const sortie=b.stage>=4&&b.duel&&!b.daily
-  const guard=b.order===1,damage=sortie?38+level*9:stage<=3?17:level===5?37:28
+  const guard=b.order===1,damage=west?72:sortie?38+level*9:stage<=3?17:level===5?37:28
   let blocked=0,hits=0
   for(const u of b.units){
    if(u.side!==1||!u.type||Math.abs(u.x-b.targetX)>5)continue
@@ -95,8 +98,25 @@ export function encounter(b,dt,add){
   }
   b.blocks+=Number(blocked>0)
   if(blocked)assist(b,'guard',{x:b.targetX,z:0})
+  if(west){
+   const keep=b.bases[1]
+   keep.spent=true
+   if(blocked){keep.arrows=9;keep.reloadUntil=time+9}
+   else if(hits&&!keep.empty){
+    swords=Math.min(3,Math.max(0,17-b.units.filter(u=>u.side<0).length))
+    for(let i=0;i<swords;i++)add(-1,1,20+i*.3)
+   }
+   b.events.push(['salvo',b.targetX,0,blocked?keep.empty?'Blocked · Attack the gate':'Blocked · Attack while the tower reloads':swords?'Counterattack · Train more swords':hits?'Volley hit':'Volley evaded',swords])
+   return
+  }
   b.events.push(['salvo',b.targetX,0,blocked?'Shields held · Attack to advance':swords?'Gate opens · '+swords+' swords charging':hits?'Volley hit · Hold to block the next':'Volley evaded',swords])
   b.salvo=time+(sortie?24:[0,31,34,23,35,23][level])
+ }else if(west){
+  if(b.units.some(u=>u.side===1&&u.type&&u.hp>0&&u.x>=14)){
+   b.targetX=16.5
+   b.warning=4.5
+   b.events.push(['horn',b.targetX,0])
+  }
  }else if(time>=b.salvo){
   const front=b.units.filter(u=>u.side===1&&u.type&&u.x>-10).sort((a,c)=>c.x-a.x)
   if(!front.length)return
