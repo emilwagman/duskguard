@@ -66,3 +66,51 @@ export function aimControl(button,read,pick,fire,banner,panEdges=false){
  button.onlostpointercapture=button.onpointercancel=cancel
  return {cancel,update}
 }
+
+// A tap still uses the normal Hold button. Only an upward drag released
+// above the controls commits a new line. Returning to the button cancels.
+export function lineControl(button,read,position,commit,stopPan){
+ let drag=null,ignore=false
+ function cancel(){
+  if(!drag)return
+  const {b,id}=drag
+  drag=null
+  delete b.previewLine
+  if(button.hasPointerCapture(id))button.releasePointerCapture(id)
+ }
+ button.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return
+  cancel();ignore=false
+  const b=read()
+  if(!b||b.result)return
+  drag={b,id:e.pointerId,y:e.clientY,top:button.getBoundingClientRect().top}
+  button.setPointerCapture(e.pointerId)
+ }
+ function update(e){
+  if(!drag||drag.id!==e.pointerId)return
+  const {b,y,top}=drag
+  if(b!==read()||b.result){cancel();return}
+  if(!ignore&&y-e.clientY<14)return
+  if(!ignore)stopPan()
+  ignore=true
+  const {focus,width}=position()
+  const x=focus+width*(e.clientX/innerWidth-.5)
+  const valid=e.clientY>=0&&e.clientY<top-6&&e.clientX>=0&&e.clientX<=innerWidth
+  const line=valid?b.rallyPoint(x):null
+  b.previewLine=line!=null&&Math.abs(line-focus)<=width*.5?line:null
+ }
+ button.onpointermove=update
+ button.onpointerup=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  update(e)
+  if(!drag)return
+  const x=drag.b.previewLine
+  cancel()
+  if(x!=null)commit(x)
+ }
+ button.addEventListener('click',e=>{
+  if(ignore&&e.detail>0){e.stopImmediatePropagation();e.preventDefault()}
+ },true)
+ button.onlostpointercapture=button.onpointercancel=cancel
+ return {cancel}
+}

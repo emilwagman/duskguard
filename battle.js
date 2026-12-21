@@ -60,7 +60,24 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
  initTerrain(b)
  b.passReady=0;b.skillReady=0;b.guardUntil=0;b.guardReady=0;b.parries=0
+ b.regroup=false
+ b.rallyPoint=x=>{
+  if(b.result||!Number.isFinite(x))return null
+  let front=-Infinity
+  for(const u of b.units)if(u.side===1&&u.type&&u.hp>0&&u!==b.selected)front=Math.max(front,u.x)
+  if(!Number.isFinite(front))return null
+  return Math.max(-16,Math.min(18,Math.max(-12,front),x))
+ }
+ b.regroupAt=x=>{
+  const line=b.rallyPoint(x)
+  if(line==null)return false
+  b.command(1)
+  b.line=line
+  b.regroup=true
+  return true
+ }
  b.command=order=>{
+  if(!b.result&&order!==1)b.regroup=false
   if(order===1&&b.order!==1&&b.time>=b.guardReady&&!b.result){
    b.guardUntil=b.time+.9;b.guardReady=b.time+6
   }
@@ -74,12 +91,13 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  let rally=false,serial=0,wave=0,rank=0
  b.flankSize=()=>wave%2===1?swordReserve(b):0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
-  state:{veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
+  state:{regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
   marked:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
   const saved=data.state
   if(data.version!==2||stage!==data.stage||saved.units.length>44||saved.bases.length!==2||!Number.isFinite(saved.time))throw Error('Invalid battle')
+  b.regroup=saved.regroup===true&&saved.order===1&&Number.isFinite(saved.line)
   seed=data.seed;rally=data.rally;serial=data.serial;wave=data.wave;rank=data.rank
   for(const field of ['round','breaches','time','units','order','gold','queue','losses','kills','earned','mana','wave','bases'])b[field]=saved[field]
   for(const key of ["veins","passReady","guardUntil","guardReady","parries","control","captured","nextStone","locked","siegeHit","aimed","siegeX","line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
@@ -321,6 +339,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  if(manual)u.goal=null
  if(!manual&&s===1&&b.order===0&&u.x>-19)move(-19.1)
+ else if(!manual&&s===1&&b.regroup&&u.x>b.line+1)move(b.line)
  else if(d<=u.range)attack(b,u,target)
  else if(manual)cancel(u)
  else if(!manual){

@@ -1,6 +1,6 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
-import {aimControl} from './aim.js'
+import {aimControl,lineControl} from './aim.js'
 import {liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
@@ -228,7 +228,7 @@ function guide(back,section=0){
  const pages=[
   [
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
-   ['Command the line','Hold at the front. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
+   ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
    ['Time a parry','Switch to Hold just before impact. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
   ],[],
@@ -250,7 +250,7 @@ function guide(back,section=0){
 const training=$('#training')
 training.onclick=()=>{
  if(!visible||!b||b.result||review||procession)return
- aiming.cancel();pan.cancel();saveBattle();music(0)
+ lineDrag.cancel();aiming.cancel();pan.cancel();saveBattle();music(0)
  showTraining()
 }
 function showTraining(scroll=0){
@@ -279,7 +279,7 @@ function showTraining(scroll=0){
 }
 
 function pause(){
- aiming.cancel()
+ lineDrag.cancel();aiming.cancel()
  pan.cancel()
  saveBattle()
  music(0)
@@ -382,7 +382,7 @@ function begin(){
  if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Tap your blue Archer to lead the first shot.':b.stage===3?'Switch to Hold just before a blow to parry.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
 }
 function finish(){
- aiming.cancel()
+ lineDrag.cancel();aiming.cancel()
  forgetBattle()
  music(0);track();ending=1.35;$('#hud').inert=true;banner('',0)
  const win=b.result===1
@@ -547,11 +547,19 @@ const recruits=roster.map(([name,cost],i)=>{
  el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');if(b.stage===1&&b.queue.length>=3&&!b.queueTip){b.queueTip=true;banner('Tap your gold to manage training',2.4)}hud()}}
  $('#hud nav').append(el);return el})
 let orders=[...$('#orders').children].slice(0,3)
+const lineDrag=lineControl(orders[1],()=>b,position,x=>{
+ if(!b.regroupAt(x))return
+ begin();recording.command('regroup',x)
+ sound('hold');vibrate(10)
+ pan.cancel();scout(x)
+ if(!b.warning)banner('Regroup at the blue pennant',1.45)
+ hud()
+},()=>pan.cancel())
 orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('order',i);track();sound(['retreat','hold','attack'][i]);if(i===0){
  if(b.selected)banner('Tap Release to bring your soldier back too',2.4)
  else if(b.units.some(u=>u.side===1&&u.type&&u.x>-10))banner('Tap Hold to stop the retreat and form a line',2)
 }
-if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Holding the line',1);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
+if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Drag Hold onto the road to regroup',1.75);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
 $('#spell').onclick=()=>{if(b.cast()){recording.command('cast');sound('pulse');burst('pulse');hud()}}
 $('#speed').onclick=e=>{rate=3-rate;e.target.textContent=rate+'×';sound('select')}
 $('#pause').onclick=()=>{if(!b.result)pause()}
@@ -599,7 +607,7 @@ function chooseSoldier(nearby){
    (ally?bust(u.type,b.stage):icon(u.woodsman?5:u.type))+'<span><strong>'+name+'</strong>'+
    verb+' · '+Math.ceil(u.hp)+' HP</span></button>'
  }).join('')
- aiming.cancel();music(0);vibrate(10)
+ lineDrag.cancel();aiming.cancel();music(0);vibrate(10)
  buttons('<section class="training-list"><header><div><small>Paused · '+clock(b.time)+'</small><h1>Nearby troops</h1></div><button id="resume">Cancel</button></header><div id="nearby">'+cards+'</div></section>',actions)
 }
 canvas.oncontextmenu=e=>e.preventDefault()

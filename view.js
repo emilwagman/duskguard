@@ -352,9 +352,19 @@ function overlays(b,t){
   }
  }
 
- if(b.order===1&&b.line!=null){
-  for(let j=-4;j<=4;j++)draw(5,0xb3daff,b.line,.06,j*.68,.096,.037,.41)
-  for(const v of [-1,1])draw(5,0xe4eeff,b.line+v*.176,.083,3.124,.45,.055,.116,0,v*.65)
+ const line=b.previewLine??(b.order===1?b.line:null)
+ if(line!=null){
+  if(b.previewLine!=null||b.regroup){
+   const cloth=b.previewLine!=null?0xf9cb63:0x366ac1
+   draw(0,0x735037,line,1.58,-2.8,.075,3.15,.075)
+   draw(1,0xf7cd73,line,3.2,-2.8,.16,.2,.16)
+   for(let j=0;j<9;j++){
+    const fold=still?0:.08*sin(t*5-j*.63)
+    draw(0,j===2?0xffecbd:cloth,line-j*.135,2.77+fold,-2.8+fold,.145,.69-j*.058,.06)
+   }
+  }
+  for(let j=-4;j<=4;j++)draw(5,0xb3daff,line,.06,j*.68,.096,.037,.41)
+  for(const v of [-1,1])draw(5,0xe4eeff,line+v*.176,.083,3.124,.45,.055,.116,0,v*.65)
  }
  const marshal=b.stage===15&&b.units.find(u=>u.overhead)
  if(marshal){
@@ -434,7 +444,7 @@ export function render(b,t,dt){
  const ranged=b.selected&&(b.selected.type===2||b.selected.type===3)
  if(!win&&ranged&&b.aim){
   focus=aimFocus(b.selected.x,focus,width,reach[b.selected.type],b.aim.clientX/canvas.clientWidth,dt)
- }else if(follow&&(win||!ranged||!b.shots.some(a=>a.aimed))){
+ }else if(b.previewLine==null&&follow&&(win||!ranged||!b.shots.some(a=>a.aimed))){
   const goal=win?win*18:followPoint(b,width)
   focus+=(goal-focus)*(1-Math.exp(-dt*4.5))
  }
