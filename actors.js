@@ -1,3 +1,4 @@
+import {nell} from './convoy.js'
 import {logPosition} from './terrainRules.js'
 import {liveries,embroider} from './heraldry.js'
 const sides=[-1,1]
@@ -956,7 +957,8 @@ export function actors(context){
     if(Math.abs(p.x-focus)<width*.5+3.45){
       visible.push(u)
       context.beginFighter?.(u,p)
-      if(u.ram)batteringRam(context,u,p)
+      if(u.nell)nell(context,u,p)
+      else if(u.ram)batteringRam(context,u,p)
       else fighter(context,u,p)
       context.endFighter?.()
     }

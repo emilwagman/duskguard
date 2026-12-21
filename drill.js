@@ -12,6 +12,15 @@ export function practiceAfter(b){
  if(b?.stage===2&&b.result===1&&!b.oath&&!b.watch&&!b.daily)return 1
  return recruitAfter(b)
 }
+export function earnedDrills(cleared){
+ const list=[]
+ for(let stage=1;stage<=Math.min(cleared,stages.length);stage++){
+  const type=practiceAfter({stage,limit:stages[stage-1][2],result:1})
+  if(type)list.push({stage,type})
+  if(type===2)list.push({stage,type,rescue:true})
+ }
+ return list
+}
 const exercises={
  2:['Aim past the guard at the red archer.','Your shot reached the back line. Keep archers behind swords.'],
  3:['Throw a javelin at the knight.','A javelin hits knights especially hard. Keep spears in front.'],
@@ -75,6 +84,7 @@ export function rescue(arms=0){
  state.units=[hero,miner,foe]
  state.arms=arms;state.veins=0
  hero.x=-3.9;miner.x=-1.85;foe.x=4.05
+ miner.nell=true
  miner.z=foe.z=.3
  let done=false,fired=false,success=false
  function fire(index=state.units.indexOf(foe)){
@@ -107,8 +117,8 @@ export function rescue(arms=0){
  return {state,step,fire,rescue:true,skill:aimedSkills[2],
   get done(){return done},get fired(){return fired},get success(){return success},
   get message(){
-   if(done)return success?'Miner saved! One aimed shot stops a Woodsman.':'The axe landed first. Shoot while he’s running.'
-   return fired?'Arrow away!':'Stop the Woodsman before he hits the miner.'
+   if(done)return success?'Nell is safe. Her lamp now shines in camp.':'The axe landed first. Shoot while he’s running.'
+   return fired?'Arrow away!':'Stop the Woodsman before he reaches Nell.'
   }}
 }
 

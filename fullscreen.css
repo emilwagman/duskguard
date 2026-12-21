@@ -648,3 +648,16 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
 #review #practice-log{min-height:44px}
 #review #practice-log:enabled{background:#86351e}
 #review #practice-log:disabled{opacity:.6}
+#panel:has(.study){width:min(96vw,660px);padding:10px 14px 16px}
+#panel .study .row{justify-content:space-between;margin:0 0 8px;align-items:center}
+#panel .study h1{font-size:23px;margin:0}
+#panel .study .row button{flex:none;padding:6px 16px}
+.study>div+div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,224px),1fr));gap:7px}
+#panel .study button[id^=study]{display:flex;align-items:center;text-align:left;gap:12px;padding:4px 12px;font:700 19px Georgia,serif}
+.study svg{width:62px;height:53px}
+#panel .study small{display:block;color:#ffdc91;font:600 13px system-ui;letter-spacing:0;text-transform:none}
+#panel .fieldbook #drills{color:#ffdc91}
+@media(max-height:460px){
+ #panel .study button[id^=study]{padding:2px 6px;font-size:16px}
+ .study svg{width:49px;height:43px}
+}

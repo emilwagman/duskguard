@@ -18,9 +18,15 @@ export function march(b,t){
  })
  return front
 }
-function wagon({draw,light},x,y,z,scale,dir,travel,pale=false){
+// The rescued miner carries the same lamp when she leads the convoy.
+export function nell(ctx,u,p){
+ const age=ctx.still||u.saluteAt==null?0:ctx.t-u.saluteAt
+ const lift=age>0?Math.min(1,age*2,Math.max(0,2.4-age)):0
+ wagon(ctx,p.x,0,p.z,1,p.facing,0,false,{lift,breath:ctx.still?0:.026*sin(ctx.t*3)})
+}
+function wagon({draw,light},x,y,z,scale,dir,travel,pale=false,standing=null){
  const step=travel*PI*2/1.49
- const rock=sin(2*step)*.022
+ const rock=standing?.breath??sin(2*step)*.022
  const paint=c=>pale?({[iron]:0x6a7283,[wood]:0x846d58,[hide]:0x60534c}[c]||c):c
  function part(i,c,a,h,l,w,d=w,q=w,r=0,turn=0){
   draw(i,paint(c),x+dir*a*scale,y+h*scale,z+l*scale,w*scale,d*scale,q*scale,dir*r,turn*dir)
@@ -41,7 +47,7 @@ function wagon({draw,light},x,y,z,scale,dir,travel,pale=false){
  const hip=1.97+rock,hood=0x923c24
  for(const s of sides){
   const phase=step+(s<0?PI:0),swing=Math.max(0,sin(phase))
-  const ankle=.368*cos(phase),heel=.089+.16*swing
+  const ankle=standing ? .18*s : .368*cos(phase),heel=.089+.16*swing
   rod(hide,.06,.94,ankle*.52+.096,.54+swing*.11,s*.102,.176)
   rod(iron,ankle*.52+.096,.54+swing*.11,ankle,heel,s*.102,.147)
   part(0,hide,ankle+.079,heel,s*.102,.345,.165,.22,-swing*.27)
@@ -54,14 +60,15 @@ function wagon({draw,light},x,y,z,scale,dir,travel,pale=false){
  part(1,0x44291d,.21,hip-.017,.202,.048)
  part(1,hood,.022,hip+.145,.014,.512,.201,.49,-.094)
  part(1,0xe6bc7b,.069,1.656+rock,.039,.607,.262,.567)
- const hand=.655+.088*cos(step),lift=1.59+rock+.073*sin(step)
- rod(hood,.068,1.56+rock,hand*.44,1.24,.25,.185)
- rod(hide,hand*.44,1.24,hand,lift,.25,.15)
+ const hand=.655+.088*cos(step),lift=1.59+rock+.073*sin(step)+.64*(standing?.lift||0)
+ rod(hood,.068,1.56+rock,hand*.44,1.24+.52*(standing?.lift||0),.25,.185)
+ rod(hide,hand*.44,1.24+.52*(standing?.lift||0),hand,lift,.25,.15)
  rod(hood,.046,1.54+rock,-.14-.21*cos(step),1.04,-.2,.195)
  part(1,0xe1aa82,hand,lift,.25,.172)
  const cord=.094*sin(step-.38)
  rod(iron,hand,lift,hand+cord,lift-.24,.25,.036)
  lamp(hand+cord,lift-.55,.25)
+ if(standing)return
  // The draft ox walks in diagonal pairs. A rigid yoke connects both shafts.
  const ox=-5.56
  for(const s of sides)for(const fore of sides){

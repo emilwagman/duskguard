@@ -13,7 +13,7 @@ import {followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,k
 import {installTouchGuard} from './touch.js'
 import {oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
-import {drill,practiceAfter,steelDrill,rescue} from './drill.js'
+import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
 import {battle,roster,stages,troopName} from './battle.js'
 import {campsite} from './camp.js'
@@ -172,6 +172,7 @@ function wardrobe(){
 }
 function letters(stage,back){
  const letter=fieldLetter(stage)
+ if(stage===1&&letter&&save.lamp)letter.text='Nell came back with the grain cart and a bowman at her side. She hung her pit lamp on our standard so he could find us after dark.'
  if(!letter||stage>save.cleared)return
  const head='<small>Field letter '+stage+' / '+save.cleared+' · '+stages[stage-1][0]+'</small>'
  const body='<div class="council">'+portrait(letter.portrait)+'<h1>'+letter.author+'</h1></div><blockquote>“'+letter.text+'”</blockquote>'
@@ -244,13 +245,13 @@ function guide(back,section=0){
    ['Artillery duel','From stage 2, untimed Standard and Veteran assaults enter a duel at 3:00. Keep two across or lose 25% gate health. Kingsford comes under fire at 1:00. No duels in oaths or raids.']
   ]
  ]
- let html='<section class="fieldbook"><div class="book-head"><small>Field guide</small><button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
+ let html='<section class="fieldbook"><div class="book-head">'+(splash.open&&save.cleared?'<button id="drills">Practice</button>':'<small>Field guide</small>')+'<button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
   html+='<p>Press and hold a crowd to choose a fighter. Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap the wall above defenders to focus the gate. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
   const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes.','Punishes swords. Drag Long shot to bring down a Woodsman or reach a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
- buttons(html+'</section>',{back,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
+ buttons(html+'</section>',{back,drills:practiceMenu,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
 }
 const training=$('#training')
 training.onclick=()=>{
@@ -532,20 +533,37 @@ function chronicle(){
  const duration=clock(entries.reduce((a,v)=>a+v.time,0))
  buttons('<small>War of the Marches</small><h1>First light</h1><p>Nell left her pit lamp in the bakery window. When Rowan came looking for her, she was asleep on a flour sack. The first loaves were already cooling.</p><div class="stats"><span><b>15 / 15</b>Battles</span><span><b>'+total+' / 45</b>Stars</span><span><b>'+duration+'</b>Best times</span></div><div class="row"><button id="home">Title</button><button id="return" class="primary">Campaign map</button></div>',{home:title,return:campaign})
 }
-let lesson
+let lesson,study=null
+function practiceMenu(){
+ const actions={back:()=>guide(()=>panel.close())}
+ const rows=earnedDrills(save.cleared).map((entry,i)=>{
+  const {stage,type,rescue}=entry
+  const name=rescue?'Save Nell':type===1?'Riposte':aimedSkills[type]
+  const label=rescue?(save.lamp?'Lamp earned ✓':'Earn a camp lamp'):roster[type][0]
+  actions['study'+i]=()=>{
+   study=entry
+   splash.close()
+   document.body.classList.add('fighting')
+   openLesson(rescue===true)
+  }
+  return '<button id="study'+i+'">'+bust(type,stage+1)+'<span>'+name+'<small>'+label+'</small></span></button>'
+ }).join('')
+ buttons('<section class="study"><div class="row"><h1>Practice</h1><button id="back">Back</button></div><div>'+rows+'</div></section>',actions)
+}
 const yard=$('#yard'),practice=$('#practice'),hint=$('#lesson-tip')
 function openLesson(second=false){
- const type=practiceAfter(b)
+ const type=study?.type??practiceAfter(b)
  if(!type)return
  practiceAim.cancel()
  lesson=type===1?steelDrill(armsIndex()):second===true&&type===2?rescue(armsIndex()):drill(type,armsIndex())
- lesson.state.perks=b.perks
+ lesson.state.perks=study?save.perks:b.perks
+ $('#lesson-back').textContent=study?'Practice ›':'Results ›'
  const [name,cost]=roster[type]
  panel.close()
  $('#hud').hidden=true
  yard.hidden=false
- $('#new-troop').innerHTML=bust(type,lesson.state.stage)+'<div><small>'+(lesson.rescue?'Rescue · Stonebridge':b.name+' won · New recruit')+'</small><h1>'+name+' <span>◆ '+cost+'</span></h1></div>'
- if(lesson.steel)$('#new-troop').innerHTML=bust(1,3)+'<div><small>Stonebridge won · New blade</small><h1>Stonebridge steel</h1></div>'
+ $('#new-troop').innerHTML=bust(type,lesson.state.stage)+'<div><small>'+(lesson.rescue?'Nell · Westford mine':study?'Practice':b.name+' won · New recruit')+'</small><h1>'+name+' <span>◆ '+cost+'</span></h1></div>'
+ if(lesson.steel)$('#new-troop').innerHTML=bust(1,3)+'<div><small>'+(study?'Practice · Riposte':'Stonebridge won · New blade')+'</small><h1>Stonebridge steel</h1></div>'
  hint.textContent=lesson.message
  practice.textContent=lesson.skill
  practice.disabled=false
@@ -556,7 +574,9 @@ function openLesson(second=false){
 }
 function closeLesson(){
  practiceAim.cancel()
- lesson=null;yard.hidden=true;$('#hud').hidden=false
+ lesson=null;yard.hidden=true
+ if(study){study=null;title();practiceMenu();return}
+ $('#hud').hidden=false
  prepare(b.level);scout(18)
  render(b,sceneTime,0)
  results()
@@ -594,8 +614,9 @@ function lessonFrame(dt){
   practiceAim.cancel()
   const next=lesson.success&&!lesson.rescue&&state.selected.type===2
   vibrate(20);practice.disabled=false
-  practice.textContent=next?'Save the miner':lesson.rescue&&lesson.success?'Play again':'Try again'
-  $('#lesson-help').textContent=lesson.steel?'From Windmill Hill onward · One counter per sword per parry.':next?'Optional challenge · Hit a moving target.':lesson.rescue&&!lesson.success?'Try again or continue to your results.':'In battle, select your troop and drag its skill.'
+  practice.textContent=next?'Save Nell':lesson.success?'Play again':'Try again'
+  $('#lesson-help').textContent=lesson.steel?'From Windmill Hill onward · One counter per sword per parry.':next?'Save Rowan’s sister to light her lamp in camp.':lesson.rescue?lesson.success?'One Long shot stops a Woodsman.':'Shoot before the axe falls.':'In battle, select your troop and drag its skill.'
+  if(lesson.rescue&&lesson.success&&!save.lamp){save.lamp=true;persist()}
   if((lesson.steel||lesson.rescue)&&lesson.success)sound('upgrade')
  }
  if(!state.aim)caption(hint,lesson.message)
@@ -1072,10 +1093,10 @@ function frame(now){
 }
 let camp,campSize=-1,campTime=0,campLast=0
 panel.addEventListener('close',()=>{
- if(splash.open){camp=campsite(save.cleared,armsIndex(),save.perks);campSize=-1}
+ if(splash.open){camp=campsite(save.cleared,armsIndex(),save.perks,save.lamp===true);campSize=-1}
 })
 function title(){
- camp=campsite(save.cleared,armsIndex(),save.perks)
+ camp=campsite(save.cleared,armsIndex(),save.perks,save.lamp===true)
  prepare(1);campSize=-1
  music(0);visible=false;playing=false;map.close();panel.close();$('#hud').hidden=true
  document.body.classList.remove('fighting')

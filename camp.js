@@ -3,7 +3,7 @@ import {stages,roster} from './battle.js'
 const {cos,sin,PI}=Math
 // Use the very same progression and kit as the next campaign battle.
 // These poses are independent of any suspended battle or saved checkpoint.
-export function campsite(cleared,arms,perks){
+export function campsite(cleared,arms,perks,lamp=false){
  const stage=Math.min(stages.length,cleared+1)
  const count=stages[stage-1][2]
  const units=[]
@@ -13,7 +13,7 @@ export function campsite(cleared,arms,perks){
   const z=[.45,-.75,-.16,-1.42,-.45][i]
   units.push({x,z,side:1,type,hp:1,max:1,range:roster[type][4],cd:0,walk:0})
  }
- return {units,bases:[],stage,level:1,order:1,time:0,arms,perks:[...perks],camp:true}
+ return {units,bases:[],stage,level:1,order:1,time:0,arms,perks:[...perks],camp:true,lamp}
 }
 export function campFrame(b,ratio){
  const portrait=ratio<=1
@@ -41,6 +41,18 @@ export function campProps({draw,light,b,t}){
   for(const a of [-1,1])draw(0,arms.metal,x,y+a*h*.46,z+.034,.05,.045,.032)
  }
  embroider(draw,arms,pole-.69,3.19-drop+flap,-1.774,.555)
+ // Nell hangs her pit lamp on the standard after the rescue.
+ if(b.lamp){
+  const x=pole+.48,y=2.66-drop+.035*sin(t*2.7),z=-1.85
+  draw(0,oak,pole+.23,3.21-drop,z,.71,.075,.09)
+  draw(6,iron,x,2.998-drop,z,.036,.405,.036)
+  draw(5,0xffdb76,x,y,z,.265,.352,.24)
+  draw(2,iron,x,y+.235,z,.444,.19,.4)
+  draw(0,iron,x,y-.201,z,.35,.066,.3)
+  for(const s of [-1,1])draw(0,iron,x+s*.134,y,z+.12,.038,.372,.03)
+  light(0xff982f,x,y,z+.29,1.65+.08*sin(t*7))
+  light(0xffdf8e,x,y,z+.31,.74)
+ }
  // Stone-ringed fire, split logs and rising sparks.
  const fire=1.21
  for(let j=0;j<12;j++){
