@@ -92,33 +92,51 @@ export function logTargets(b){
 }
 export function rollLog(b){
  if(!logTargets(b)||b.time<b.terrain.ready)return false
+ // A lit axle stays hot for a log already released while the flames were visible.
+ const ram=forgeTarget(b)
+ if(ram?.burnLeft>0)ram.hotRoll=b.time
  Object.assign(b.terrain,{rolled:b.time,ready:b.time+30,logs:b.terrain.logs-1,hits:0})
  return true
 }
 const logX=t=>-20+9*t
+function ignited(s){return s.rolled!=null&&s.embers===s.rolled}
+const rollDuration=s=>ignited(s)?3.4:2
 function roll(b,dt){
  const s=b.terrain
  if(s.rolled==null)return
  const age=b.time-s.rolled
  if(s.stopped===s.rolled)return
- const x=logX(Math.min(2,age))
+ const x=logX(Math.min(rollDuration(s),age))
+ // Resolve the axle first so the same contact lights the log regardless of troop order.
+ const ram=b.units.find(u=>u.forgeRam&&u.hp>0&&(u.burnLeft>0||u.hotRoll===s.rolled)&&u.x<=x+.5&&u.x>=logX(age-dt)-.8)
+ if(ram&&!ignited(s)){
+  s.embers=s.rolled
+  s.scorched=0
+  b.mana=18
+  b.events.push(['embers',ram.x,ram.z])
+ }
  for(const u of b.units){
   if(u.side>0||u.hp<=0||u.logHit===s.rolled||u.x>x+.5||u.x<logX(age-dt)-.8)continue
   u.logHit=s.rolled;s.hits++
   cancel(u)
   if(u.forgeRam){
    u.hp=0
-   s.broken=s.rolled
+   s.broken=s.rolled;s.breakTime=b.time
    s.axleX=u.x
    b.events.push(['axle',u.x,u.z])
    continue
   }
-  u.hp-=u.type===4?48:78
+  if(ignited(s))s.scorched++
+  u.hp-=(u.type===4?48:78)+(ignited(s)?64:0)
   u.flash=b.time;u.force=1
   u.x+=1.35;u.cd=Math.max(u.cd,.97)
   b.events.push(['heavy',u.x,u.z,u.side,u])
  }
- if(age>=2){s.stopped=s.rolled;if(s.broken!==s.rolled)b.events.push(['timber',x,0,s.hits])}
+ if(age>=rollDuration(s)){
+  s.stopped=s.rolled
+  if(ignited(s))b.events.push(['scorched',x,0,s.scorched])
+  else if(s.broken!==s.rolled)b.events.push(['timber',x,0,s.hits])
+ }
 }
 export function step(b,dt){
  if(!b.terrain||b.daily||b.watch||b.result)return
@@ -196,11 +214,11 @@ function belfry({b,draw,still,light}){
 // circumference per turn. The blue ranks step over it on the signal.
 export function logPosition(b){
  const t=b.terrain?.rolled
- if(b.stage!==12||t==null||b.time-t>=2.32)return null
+ if(b.stage!==12||t==null||b.time-t>=rollDuration(b.terrain)+.32)return null
  return logX(b.time-t)
 }
-function timber({b,draw,still}){
- const age=b.time-b.terrain.broken
+function timber({b,draw,still,light}){
+ const age=b.time-(b.terrain.breakTime??b.terrain.broken)
  if(!still&&age>=0&&age<1.38){
   // The shattered axle throws the near wheel clear of the wreck.
   const roll=age*3.1,x=b.terrain.axleX+roll,z=1.94
@@ -215,7 +233,16 @@ function timber({b,draw,still}){
  }
  const x=logPosition(b)
  if(x==null)return
- const split=Math.max(0,(b.time-b.terrain.rolled-2)/.32)
+ const split=Math.max(0,(b.time-b.terrain.rolled-rollDuration(b.terrain))/.32)
+ if(ignited(b.terrain)){
+  for(let i=-5;i<=5;i++){
+   const h=(still?.83:.9+.33*Math.sin(b.time*19+i*2.7)+.16*Math.sin(b.time*32+i))*(1-split)
+   draw(7,0xe95213,x-.26,.58+h*.38,i*.45,.45,h*1.35,.49,.5)
+   draw(7,0xffbf39,x-.14,.54+h*.24,i*.45+.05,.27,h*.85,.35,.39)
+   if(!still)draw(1,0xffc143,x-1.6-.61*Math.sin(i*15+b.time*8),h*1.1,i*.43,.08)
+  }
+  light?.(0xff7722,x,.78,1.5,2.4*(1-split))
+ }
  if(still){
   draw(5,0xffdb91,x,.08,0,.2,.08,5)
   return

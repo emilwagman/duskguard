@@ -280,7 +280,7 @@ function guide(back,section=0){
    ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. A sword hit breaks one. Tap a marked Spearman, then a tower shield in reach. Throw again after seven seconds.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Ash Ridge','Train an Archer before expanding. If the mine is outnumbered, Fall back. With a miner behind the gate and raiders at the mine, tap Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
-   ['Black Forge','On Standard and Veteran, tap Break ram to shatter a ram’s axle. The same logs can sweep away raiders. The first is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
+   ['Black Forge','On Standard and Veteran, tap Break ram to shatter a ram’s axle. For a longer roll, drag Volley onto the ram near the mine, then tap Fire log while it burns. The flames restore Volley when the axle breaks. The first is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
    ['Stop the ram','On Iron Hill in Standard and Veteran, tap a Knight and then the ram. It rolls past soldiers and hits the gate for 190. Capture the flag to stop a second ram.'],
    ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
    ['Artillery duel','From stage 2, untimed Standard and Veteran assaults enter a duel at 3:00. Keep two across or lose 25% gate health. Kingsford comes under fire at 1:00. No duels in oaths or raids.']
@@ -993,8 +993,8 @@ function logButton(el,s){
  const targets=logTargets(s),ram=forgeTarget(s)
  el.classList.toggle('axle',!!ram&&wait<=0)
  el.disabled=wait>0||!targets
- caption(el,wait>0?'Log · '+wait+'s':ram?'Break ram':targets?'Roll log ×'+s.terrain.logs:'Log · Wait')
- el.title=ram?'Roll a log to break the axle':targets?'Roll through the front rank':'Wait for raiders to reach the mine'
+ caption(el,wait>0?'Log · '+wait+'s':ram?.burnLeft>0?'Fire log':ram?'Break ram':targets?'Roll log ×'+s.terrain.logs:'Log · Wait')
+ el.title=ram?.burnLeft>0?'Shatter the burning axle and restore Volley':ram?'Roll a log to break the axle':targets?'Roll through the front rank':'Wait for raiders to reach the mine'
 }
 const beacon=$('#beacon')
 beacon.onclick=()=>{
@@ -1230,7 +1230,9 @@ function frame(now){
   vibrate(30);sound('breach');continue
  }
  if(name==='forgeRam'){sound('watch');banner(b.terrain.logs?'Ram coming · Save a log for its wheels':'Ram coming · Send a Knight',3);continue}
- if(name==='axle'){vibrate([24,32,14]);if(!calm)impactPause=.065;banner('Axle broken · Ram stopped',2);continue}
+ if(name==='embers'){sound('upgrade');burst('heavy',x,z);continue}
+ if(name==='scorched'){if(!b.warning&&value)banner('Fire log · '+value+' hit',1.4);continue}
+ if(name==='axle'){vibrate([24,32,14]);if(!calm)impactPause=.065;banner(b.terrain.embers===b.terrain.rolled?'Fire log · Volley ready again':'Axle broken · Ram stopped',2);continue}
  if(name==='ram'){sound('watch');banner(fireReady(b)?'Drag Volley onto the ram for Fire arrows':'Tap a Knight, then the ram to intercept',3.3);continue}
  if(name==='ramHit'){sound('breach');burst('heavy',x+2,0);vibrate(28);banner('Ram struck your gate · −'+value+' HP',1.8);continue}
  if(name==='fall'&&victim?.ram){sound('breach');burst('heavy',x,z);if(!b.warning&&victim.logHit==null)banner('Ram destroyed',1.6);continue}
@@ -1349,7 +1351,7 @@ function frame(now){
  if(playing&&b.stage===12&&!b.warning&&!b.aim){
   const ram=forgeTarget(b)
   if(ram&&b.terrain.logs&&b.time>=b.terrain.ready)
-   banner(b.selected?'Release to roll a log':'Tap Break ram · Costs one log',.18)
+   banner(b.selected?'Release to roll a log':ram.burnLeft>0?'Tap Fire log · Restore Volley':b.barrage?.fire?'Break the axle as it lights':fireReady(b)&&b.mana>=18&&ram.x>-14?'Drag Volley onto ram, then roll log':'Tap Break ram · Costs one log',.18)
  }
  if(playing&&!b.warning&&b.previewVolley!=null&&fireReady(b)){
   const target=fireTarget(b,b.previewVolley)
