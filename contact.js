@@ -43,8 +43,9 @@ function stopRush(b,u,how){
  }
  b.events.push(['ridge',u.x,u.z,how])
 }
+const flightTime=(from,to)=>.105+Math.abs(from.x-to.x)*.023
 export function loose(b,from,to,damage,high=false){
- const duration=.105+Math.abs(from.x-to.x)*.023
+ const duration=flightTime(from,to)
  b.shots.push({x:from.x,z:high?-2.3:from.z,to,t:0,high,duration,damage})
  b.events.push(['bow',from.x,from.z])
 }
@@ -239,11 +240,20 @@ export function firstClash(b){
 }
 export function liveRate(b,preferred){
  if(b.aim)return .35
+ // On an early attack the first knight can be mid-swing before the
+ // spearman catches up. Give both taps time without changing battle ticks.
+ const ridge=b.stage===4&&ridgeShot(b)
+ if(ridge&&b.order===2&&ridge.target.impactAt!=null&&ridge.target.impactAt-b.time<.75)return .25
  if(preferred===.5)return .5
  if(b.stage===10){
   const cue=mineOrder(b)
   const age=b.time-(cue===1?b.terrain.blueAt:cue===0?b.terrain.alarmAt:undefined)
   if(age>=1-1e-8&&age<2)return .5
+ }
+ if(b.stage===4&&b.shots?.some(a=>a.javelin&&a.to?.vanguard))return .5
+ if(ridge){
+  if(b.selected||b.order===2)return .5
+  if(preferred===2)return 1
  }
  if(b.stage===11&&b.units.some(u=>u.sapper&&b.time-u.leftRam<1.1)&&axeShot(b))return .5
  if(b.selected&&axeShot(b))return .5
@@ -266,6 +276,22 @@ export const aimedSkills=['','Lunge','Long shot','Javelin','Charge']
 export function inReach(u,v){
  return !!u&&u.hp>0&&u.side===1&&u.type>0&&v?.side===-1&&v.hp>0&&Math.abs(v.x-u.x)<=reach[u.type]+(v.type===-1?1.5:0)
 }
+// Offer the drill's two-tap counter only for Pine Ridge's opening knight.
+// Flight resolves before melee each tick. Leave a tick for the tap.
+export function ridgeShot(b){
+ if(b.stage!==4||!b.duel||b.oath||b.watch||b.daily||b.rehearsing||b.result||
+    b.order===0||b.line!=null||b.aim||b.marked||b.warning>0||b.time<b.skillReady)return
+ const target=b.units.find(u=>u.vanguard&&u.rushing&&u.hp>0)
+ if(!target)return
+ let bow
+ for(const u of b.units){
+  if(u.type!==3||b.selected&&u!==b.selected||u.goal!=null||!inReach(u,target))continue
+  if(target.impactAt!=null&&target.impactAt-b.time<=flightTime(u,target)+1/30)continue
+  if(!bow||Math.abs(u.x-target.x)<Math.abs(bow.x-target.x))bow=u
+ }
+ if(bow)return {bow,target,ridge:true}
+}
+
 // Salt Road uses the same range and cooldown as a manually aimed throw.
 // Prefer the front shield and the closest available Spearman.
 export function shieldShot(b,any=false,requested=null){

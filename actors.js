@@ -69,10 +69,18 @@ function ranks(b){
   const marked=thrustTarget(b)||b.marked||closeRival(b)
   const front=units.filter(u=>u.type&&!u.ram)
   // Reserve the near file for the incoming hammer and the spear covering it.
-  const knight=front.find(u=>u.rushing)
+  const knight=front.find(u=>u.rushing||u.vanguard&&u.staggerUntil>b.time+1.15)
   const road=order===1&&b.line==null&&!knight&&units.some(v=>!v.type&&v.side===1)
     ?smooth((front.reduce((x,v)=>v.side<0?Math.min(x,v.x):x,0)+12)/2):0
-  const spear=knight&&order===1&&ridgeGuard({units},knight)
+  let spear=knight&&order===1&&ridgeGuard({units},knight)
+  // Place the pair on the near side before selection and through recovery.
+  // Changing control must not pull the thrower across the road mid-throw.
+  if(knight?.vanguard&&order!==0){
+    for(const v of front){
+      if(v.side!==1||v.type!==3||v.hp<=0||Math.abs(v.x-knight.x)>10)continue
+      if(!spear||v===selected||spear!==selected&&Math.abs(v.x-knight.x)<Math.abs(spear.x-knight.x))spear=v
+    }
+  }
   const duel=u=>u===knight||u===spear
   const priority=u=>u===selected?0:u===marked?1:u.boss||duel(u)?2:u.moving?5:u.type===2?4:3
   // File the foremost stationary bows first so late arrivals fill the rear.
@@ -160,7 +168,7 @@ function ranks(b){
       }
     }
     // Give direct control the nearest file, inside the edge of the road.
-    if(u===selected||u===marked)p.slotZ=2.42
+    if(u===selected||u===marked||knight?.vanguard&&duel(u))p.slotZ=2.42
     // Keep a newly led bowman under the finger while he fires in place.
     if(!threatened&&u===selected&&u.type===2&&u.side===1&&u.x>0&&!u.moving&&p.placed)
       p.slotX=u.x+p.dx
@@ -1161,6 +1169,8 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       part(2,steel,nock+1.01,bowY,.329,.078,.179,.064,-Math.PI*.5)
     }
   }else if(guard){
+    // Use the raised hand as the launch height for the preview and flight.
+    p.throwHeight=gy*f+jump
     // Leave the throwing hand empty during flight. Recover the next shaft
     // under the shield rather than displaying two spears on the same hand.
     if(!thrown||driven>=.31){

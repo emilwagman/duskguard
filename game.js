@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl,nearbyRanks} from './aim.js'
-import {hornGuide,hornTarget,hornReady,firstClash,hammerReady,hammerWindow,shieldShot,bridgeFollow,bridgeShot,axeShot,lookoutShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {hornGuide,hornTarget,hornReady,firstClash,hammerReady,hammerWindow,shieldShot,bridgeFollow,bridgeShot,axeShot,lookoutShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,ridgeShot,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -788,7 +788,7 @@ function openingShot(){
  return !playing&&b.stage===2&&!b.time&&!b.oath&&!b.watch&&!b.daily
 }
 function begin(){
- if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Keep swords in front of your Archers.':b.stage===4&&b.duel&&!b.daily?'Keep a Spearman near the front.':b.stage===3?'Tap Hold when the shield turns gold to strike back.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
+ if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Keep swords in front of your Archers.':b.stage===4&&b.duel&&!b.daily?(b.queue.some(q=>q.i===3)?'Your spearman braces on Hold.':'Save 165 gold for a spearman.'):b.stage===3?'Tap Hold when the shield turns gold to strike back.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
 }
 function finish(){
  volleyDrag.cancel();lineDrag.cancel();aiming.cancel()
@@ -1160,7 +1160,7 @@ function shieldBreak(){
 }
 let openingBow=null
 function aimStrike(index){
- const opening=openingShot()||index>=0&&(bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b,false,b.units[index]))?.target===b.units[index]
+ const opening=openingShot()||index>=0&&(ridgeShot(b)||bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b,false,b.units[index]))?.target===b.units[index]
  if(!commitAim(b,index))return
  if(b.guidedSword){b.coachSword=false;b.guidedSword=null}
  begin()
@@ -1175,7 +1175,7 @@ const aiming=aimControl($('#strike'),()=>b,pick,aimStrike,banner,true)
 $('#strike').onclick=()=>{
  const group=hornTarget(b)
  if(group){aimStrike(b.units.indexOf(group));return}
- const guide=bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)
+ const guide=ridgeShot(b)||bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)
  if(guide&&b.selected){aimStrike(b.units.indexOf(guide.target));return}
  if(openingShot()&&b.selected?.type===2){
   const target=b.marked||b.units.find(u=>u.outrider)
@@ -1228,7 +1228,7 @@ function chooseSoldier(nearby){
   const ally=row[0].u.side===1
   const body=row.map(({u,aim,count})=>{
    const i=b.units.indexOf(u),name=troopName(u)
-   const guided=aim&&(bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b,false,u))?.target===u
+   const guided=aim&&(ridgeShot(b)||bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b,false,u))?.target===u
    const second=(openingBow||bridgeFollow(b))&&u===secondTarget(b)
    const duel=b.guidedSword&&firstClash(b)
    const sword=duel&&(duel.follow===u||!b.skillReady&&duel.close.includes(u))
@@ -1297,7 +1297,7 @@ function commitTap({unit,x,bell}){
   const duel=b.guidedSword&&firstClash(b)
   if(duel&&(duel.follow===unit||!b.skillReady&&duel.close.includes(unit))){$('#strike').click();return}
   if((openingBow||bridgeFollow(b))&&unit===secondTarget(b)){$('#strike').click();return}
-  if(b.selected&&(unit===bridgeShot(b)?.target||unit===axeShot(b)?.target||unit===lookoutShot(b)?.target||unit===shieldShot(b,false,unit)?.target)){aimStrike(b.units.indexOf(unit));return}
+  if(b.selected&&(unit===ridgeShot(b)?.target||unit===bridgeShot(b)?.target||unit===axeShot(b)?.target||unit===lookoutShot(b)?.target||unit===shieldShot(b,false,unit)?.target)){aimStrike(b.units.indexOf(unit));return}
   const name=troopName(unit)
   if(b.selected){
    lead('mark',b.units.indexOf(unit));banner('Pursuing '+name,1.3)
@@ -1313,6 +1313,7 @@ function commitTap({unit,x,bell}){
   }
   begin()
   if(unit.type===3&&!shieldShot(b)&&b.units.some(v=>v.pavise))banner('Drag Bash onto a tower shield to break it',2.8)
+  else if(unit.type===3&&ridgeShot(b))banner('Tap the knight to throw.',.2)
   else if(unit.type===3&&b.units.some(v=>v.rushing))banner('Drag Bash to the Knight to throw a javelin',2.4)
   else if(unit.type===2&&b.bases[1].signal&&unit.x>=8)banner('Drag Long shot to the red banner · Fewer arrows for 9s',2.8)
   else if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
@@ -1501,8 +1502,8 @@ function hud(){
  const wall=b.units.some(u=>u.pavise)
  const musterKnight=b.stage===8&&b.duel&&!b.daily&&b.time<16&&b.can(4)&&
   !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)
- const spearNeeded=(b.stage===8||b.stage===14)&&(b.units.some(u=>u.rushing)&&!b.queue.some(q=>q.i===3)&&!b.units.some(u=>u.type===3&&u.side===1))
- const support=playing&&!b.result&&(b.shieldWarning()||b.capeRisk()?1:spearNeeded?3:musterKnight?4:counter?(counter.highlight?1:0):wall&&(b.stage!==7||b.daily)?1:b.patrolCounter())
+ const spearNeeded=(b.stage===4&&b.duel&&!b.daily||b.stage===8||b.stage===14)&&(b.units.some(u=>u.rushing)&&!b.queue.some(q=>q.i===3)&&!b.units.some(u=>u.type===3&&u.side===1))
+ const support=!playing&&b.stage===4&&b.duel&&!b.daily?3:playing&&!b.result&&(b.shieldWarning()||b.capeRisk()?1:spearNeeded?3:musterKnight?4:counter?(counter.highlight?1:0):wall&&(b.stage!==7||b.daily)?1:b.patrolCounter())
  recruits.forEach((v,i)=>{
  v.classList.toggle("support",support>0&&support===i)
  v.disabled=!b.can(i)
@@ -1518,7 +1519,7 @@ function hud(){
  hold.classList.toggle('braced',b.order===1&&b.time<b.guardUntil)
  const volley=playing&&b.warning>0&&b.order!==1
  orders[0].classList.toggle('incoming',rally===0)
- const imminent=rally===1||volley||rally==null&&playing&&guardCue(b)
+ const imminent=rally===1||volley||rally==null&&playing&&!ridgeShot(b)&&guardCue(b)
  const reload=b.bases[1].reloadUntil-b.time
  orders[2].classList.toggle('incoming',reload>0&&b.order===1)
  hold.classList.toggle('incoming',!!imminent)
@@ -1526,6 +1527,7 @@ function hud(){
  hold.title=rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
  $('#spell').disabled=b.mana<18;caption($('#spell'),b.mana<18?'Volley '+Math.ceil(18-b.mana):fireReady(b)?'Volley 🔥':'Volley!')
  $('#manual').hidden=!b.selected
+ $('#manual').classList.toggle('counter-ready',!!(b.selected&&ridgeShot(b)))
  if(b.selected){
  let u=b.selected
  caption($('#manual span'),(u.caller?'Will':roster[u.type][0])+' '+Math.ceil(u.hp))
@@ -1535,7 +1537,7 @@ function hud(){
  if(second)$('#strike').style.setProperty('--remaining',(u.secondUntil-b.time)/2)
  if(thrust)$('#strike').style.setProperty('--remaining',thrustLeft(b))
  $('#strike').disabled=wait>0&&!thrust&&!second
- caption($('#strike'),second?'Second shot':thrust?'Thrust':wait>0?Math.ceil(wait)+'s':shieldShot(b)?'Javelin':hornTarget(b)?'Rally':b.aim?aimedSkills[u.type]:skills[u.type])
+ caption($('#strike'),second?'Second shot':thrust?'Thrust':wait>0?Math.ceil(wait)+'s':shieldShot(b)||ridgeShot(b)?'Javelin':hornTarget(b)?'Rally':b.aim?aimedSkills[u.type]:skills[u.type])
  }
  // Tactical instructions take precedence over persistent reminders.
  const quiet=!b.selected&&!$('#banner').textContent
@@ -1658,7 +1660,11 @@ function frame(now){
   banner('Swordsman lost. Train another archer.',2.4)
  }
  if(name==='capeScout'||name==='shieldScout'){sound('watch');continue}
- if(name==='ridgeStart'){sound('watch');if(b.stage===4)banner(b.units.some(u=>u.type===3&&u.side===1)?'Knight coming · Hold or throw a javelin':'Knight coming · Train a Spearman',2.6);continue}
+ if(name==='ridgeStart'){
+  sound('watch')
+  if(b.stage===4)banner(b.units.some(u=>u.type===3&&u.side===1)||b.queue.some(q=>q.i===3)?'A knight is charging.':'Train a spearman to stop the knight.',2.6)
+  continue
+ }
  if(name==='ridgeRaise'){sound('chargeHorn');continue}
  if(name==='ridge'){
   const stopped=value!=='hit'
@@ -1771,7 +1777,7 @@ function frame(now){
   else if(clash.follow)banner('Tap Thrust for a second hit',.16)
   else if(!b.skillReady)banner(clash.close.length>1?'Tap Cleave · Both in reach':clash.close.length?(clash.approaching>1?'Wait a moment to hit both':'Tap Cleave · One in reach'):'Wait for the raiders to come closer',.16)
  }
- const shot=bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)||hornGuide(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
+ const shot=ridgeShot(b)||bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)||hornGuide(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
  if(playing&&b.stage===6&&b.duel&&!b.daily&&!b.warning&&b.time>=14&&b.time<26&&!b.selected&&!b.barrage){
   if(b.time<20&&b.mana+20-b.time>=17.99)banner('Save Volley · Archers in '+Math.ceil(20-b.time)+'s',.18)
   else if(b.time>=20&&b.mana>=18){
@@ -1783,7 +1789,11 @@ function frame(now){
   const line=saltLine(b)
   if(line)banner(b.sent?'Shields block arrows · '+line.prompt:line.prompt,.18)
  }
- if(playing&&shot?.horn)banner('Tap the marked Knight to rally',.15)
+ if(playing&&shot?.ridge){
+  const braced=b.order===1&&shot.target.impactAt&&ridgeGuard(b,shot.target)
+  banner(b.selected?'Tap the knight to throw.':braced?'Your spearman is braced.':'Tap your spearman.',.16)
+ }
+ else if(playing&&shot?.horn)banner('Tap the marked Knight to rally',.15)
  else if(playing&&shot?.axe)banner(b.selected?'Tap the Woodsman or Long shot':'Tap the marked Archer to stop the axe',.15)
  else if(playing&&shot?.shield&&!b.warning)banner(b.selected?'Tap the tower shield or Javelin':'Tap the marked Spearman to break a shield',.15)
  else if(playing&&shot?.lookout&&!b.warning){
@@ -1852,10 +1862,12 @@ function frame(now){
  const broken=b.stage===14&&b.units.some(u=>u.abbeyKnight&&u.staggerUntil>b.time+.65)
  if(b.warning>0&&!b.result)banner((b.order===1?broken?'Armour broken · Stay on Hold':'Braced · Stay on Hold':b.stage===1?'Red gate volley · Tap Hold':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Fast volley · Hold to stop the raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  const rush=(b.stage===4||b.stage===5||b.stage===8||b.stage===14)&&b.units.find(u=>u.rushing&&u.impactAt)
- if(rush&&!b.result&&!b.aim){
+ const intercept=rush&&(shot?.ridge||b.shots.some(s=>s.javelin&&s.to===rush))
+ if(rush&&!b.result&&!b.aim&&!intercept){
   const guard=ridgeGuard(b,rush)
   const prompt=guard?(b.order===1?'Spear braced':'Tap Hold to brace'):'No spear in front'
-  banner('Knight · '+prompt+' · '+Math.max(.1,rush.impactAt-b.time).toFixed(1)+'s',.12)
+  if(b.stage===4)banner(guard&&b.order===1?'Your spearman is braced.':guard?prompt:'No spear close enough to brace.',.12)
+  else banner('Knight · '+prompt+' · '+Math.max(.1,rush.impactAt-b.time).toFixed(1)+'s',.12)
  }
  const marshal=b.stage===15&&b.units.find(u=>u.overhead)
  if(marshal&&!b.result){
@@ -1863,7 +1875,7 @@ function frame(now){
   const prompt=b.order===1?'Shields raised':remaining>.87?'Prepare to Hold':hammerReady(b,marshal)?'Hold now to parry':'Hold to block'
   banner('Aldren · '+prompt+' · '+Math.max(.1,remaining).toFixed(1)+'s',.12)
  }
- $('#hud').classList.toggle('danger',!!(b.warning>0||marshal||rush)&&b.order!==1&&!b.result)
+ $('#hud').classList.toggle('danger',!!(b.warning>0||marshal||rush&&!intercept&&(!rush.vanguard||ridgeGuard(b,rush)))&&b.order!==1&&!b.result)
  if(ending>0){ending-=dt;if(ending<=0){if(b.fresh&&practiceAfter(b)){openLesson();return}results()}}
  if(timer>0&&(timer-=dt)<=0)$('#banner').textContent=''
  pan.frame(dt)
@@ -1874,7 +1886,7 @@ function frame(now){
  if(resumeFight(b,position(),dt,!playing||!(save.settings.returnFight??!calm)||scoutingMap||pan.busy()))track()
  const pace=liveRate(b,rate)
  const speed=$('#speed')
- const speedLabel=b.aim?'Aim':pace===.5?'½×':pace+'×'
+ const speedLabel=b.aim?'Aim':pace===.25?'¼×':pace===.5?'½×':pace+'×'
  if(speed.textContent!==speedLabel)speed.textContent=speedLabel
  sceneTime+=dt*pace
  render(b,sceneTime,dt,b.result?1.35-ending:0,shot)

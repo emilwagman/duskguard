@@ -3,7 +3,7 @@ import {campFrame,campProps} from './camp.js'
 import {volleyRadius,fireTarget} from './battle.js'
 import {crossingLost,mineOrder,beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
-import {firstClash,bridgeFollow,bridgeShot,hornGuide,axeShot,secondTarget,lookoutShot,shieldShot,reach,ridgeGuard,shotRise} from './contact.js'
+import {firstClash,bridgeFollow,bridgeShot,hornGuide,axeShot,secondTarget,lookoutShot,shieldShot,reach,ridgeGuard,ridgeShot,shotRise} from './contact.js'
 import {convoy} from './convoy.js'
 import {weather} from './weather.js'
 import {blades} from './trails.js'
@@ -152,7 +152,7 @@ export function pick(e,b,padding=0,nearby=null){
  // The raised arrow above a helmet is also a target. Give the marker
  // a small touch area so it still works with a rear rank behind it.
  const axe=axeShot(b)
- const guide=bridgeFollow(b)||!b.selected&&((bridgeShot(b)||axe||lookoutShot(b)||shieldShot(b)||hornGuide(b))?.bow||firstClash(b)?.sword)
+ const guide=bridgeFollow(b)||!b.selected&&((ridgeShot(b)||bridgeShot(b)||axe||lookoutShot(b)||shieldShot(b)||hornGuide(b))?.bow||firstClash(b)?.sword)
  let best=Infinity,unit
  for(let u of b.units){
  if(u.type===-1){
@@ -167,7 +167,7 @@ export function pick(e,b,padding=0,nearby=null){
  if(!u.type&&u!==marked&&u!==seam)continue
  const at=actorPosition(u),p=new T.Vector3()
  let d=fighterDistance(u,p,camera,e,innerWidth,innerHeight,innerHeight/height)
- if(b.selected&&u===axe?.target&&d<=17)d-=13
+ if(b.selected&&(u===axe?.target||u.vanguard&&u===ridgeShot(b)?.target)&&d<=17)d-=13
  if((u===b.practiceTarget||u===guide)&&Number.isFinite(at.crown)){
   p.set(at.x,at.crown+1.55,4.52).project(camera)
   const marker=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
@@ -353,7 +353,7 @@ function aimGuide({selected,aim,result}){
  const z=signal?-1.29:to.z??0,shade=target?0xffdb70:0xff8152,ink=0x34221c
  const ranged=selected.type===2||selected.type===3
  const start=from.x+(ranged?(Math.sign(to.x-from.x)||selected.side)*.59:0)
- const launch=from.bowHeight??1.47
+ const launch=from.throwHeight??from.bowHeight??1.47
  const dx=to.x-start,dz=z-from.z
  const apex=shotRise(dx,selected.type===2),land=signal?3.45:target?.type===-1?1.69:1.19
  const count=clamp(Math.ceil(Math.hypot(dx,dz*.25)/.49),3,26)
@@ -403,7 +403,7 @@ function projectiles(b,dt){
    const shooter=!a.high&&b.units.find(u=>u.type===(a.javelin?3:2)&&u.z===a.z&&Math.abs(u.x-a.x)<.24&&u.side!==a.to.side)
    const start=shooter?actorPosition(shooter):a
    const direction=shooter?(Math.sign(a.to.x-start.x)||shooter.side):0
-   origins.set(a,{x:start.x+direction*.59,z:start.z,y:start.bowHeight??1.47})
+   origins.set(a,{x:start.x+direction*.59,z:start.z,y:start.throwHeight??start.bowHeight??1.47})
   }
   const start=origins.get(a),goal=actorPosition(a.to),p=a.t,dx=goal.x-start.x
   if(a.gateVolley){
@@ -418,7 +418,7 @@ function projectiles(b,dt){
   const launch=a.high?4.08:start.y,land=a.signal?3.45:a.to.type===-1?1.69:1.19
   const longbow=(a.aimed||a.quick||a.second)&&!a.javelin
   const apex=a.cover?1.32:a.high?.11*Math.abs(dx)+.05:shotRise(dx,longbow)
-  if(longbow&&!still){
+  if((longbow||a.javelin&&a.to.vanguard)&&!still){
    // A narrow tapered streak follows the curved path in depth. Project
    // each segment onto the camera plane so it stays visible over shields.
    const dz=(a.signal?-1.29:goal.z)-start.z
@@ -647,7 +647,7 @@ export function render(b,t,dt,after=0,shot=null){
  const ranged=b.selected&&(b.selected.type===2||b.selected.type===3)
  if(!win&&ranged&&b.aim){
   focus=aimFocus(b.selected.x,focus,width,reach[b.selected.type],b.aim.clientX/canvas.clientWidth,dt)
- }else if(b.previewLine==null&&b.previewVolley==null&&follow&&(win||!ranged||!b.shots.some(a=>a.aimed))){
+ }else if(b.previewLine==null&&b.previewVolley==null&&follow&&(win||!b.shots.some(a=>a.aimed&&(ranged||a.javelin&&a.to?.vanguard)))){
   let goal=win?finalX:followPoint(b,width)
   // Keep the rearmost bow in the inner 60% even on a narrow phone.
   if(!win&&b.selected?.type===2&&b.selected.x>0)
@@ -655,7 +655,7 @@ export function render(b,t,dt,after=0,shot=null){
   const followUp=!win&&b.selected?.axeBonus>b.time&&secondTarget(b)
   if(followUp){
    goal=(actorPosition(b.selected).x+actorPosition(followUp).x)*.5
-  }else if(!win&&(shot?.lookout||shot?.axe)){
+  }else if(!win&&(shot?.lookout||shot?.axe||shot?.ridge)){
    const bow=actorPosition(shot.bow).x,target=actorPosition(shot.target).x
    goal=(bow+target)*.5
   }

@@ -798,3 +798,8 @@ html[data-game-viewport=low] #hud nav .recruit-art{display:none}
  #panel .battle-result:not(.battle-report)>button:nth-of-type(2){grid-row:2}
  #panel .battle-result:not(.battle-report)>button:nth-of-type(3){grid-row:3}
 }
+#hud #manual.counter-ready #strike:enabled:not([data-aim]){background:var(--gold);color:#241b0f}
+@media(orientation:portrait) and (max-height:640px){
+ #hud[data-stage="4"]{--order:48px;--card:77px;--rail:calc(var(--order) + var(--card))}
+ #hud[data-stage="4"] #manual{bottom:calc(var(--rail) + 4px)}
+}
