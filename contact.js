@@ -206,8 +206,24 @@ export function attack(b,u,target){
 
 // Keep the Marshal's counter window in real seconds, including the first
 // frame after resuming a checkpoint. Reviews retain their chosen speed.
+// Westford offers one short sword lesson when the first two raiders meet
+// the line. The player can leave it alone or take over as usual.
+export function firstClash(b){
+ if(!b.coachSword||b.stage!==1||b.daily||b.watch||b.oath||b.result||b.order===0||
+    b.aim||b.marked||b.warning||b.time>=14||b.kills>=2)return
+ const sword=b.selected||b.units.find(u=>u.type===1&&u.side===1&&u.hp>0)
+ if(!sword||sword.type!==1||sword.hp<=0||sword.goal!=null||sword.charge!=null)return
+ if(b.selected&&b.guidedSword!==sword)return
+ if(b.skillReady>0&&!b.guidedSword)return
+ const foes=b.units.filter(v=>v.type===1&&v.side<0&&v.hp>0&&Math.abs(v.x-sword.x)<=6.4)
+ if(!foes.length)return
+ const reach=sword.range+1.6
+ const close=foes.filter(v=>Math.abs(v.x-sword.x)<reach)
+ return {sword,close,approaching:foes.length,follow:thrustTarget(b)}
+}
 export function liveRate(b,preferred){
  if(b.aim)return .35
+ if(b.guidedSword&&b.selected===b.guidedSword&&firstClash(b))return .5
  if(preferred===2&&b.stage===1&&b.time<22&&b.order!==0&&!b.daily&&!b.watch&&!b.oath&&!b.result){
   const bow=b.units.find(u=>u.type===2&&u.side<0&&u.hp>0)
   if(bow&&(bow.hit==null?b.units.some(v=>v.side===1&&v.type&&v.hp>0&&Math.abs(v.x-bow.x)<10.5):

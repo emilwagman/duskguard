@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {hammerReady,hammerWindow,shieldShot,bridgeShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {firstClash,hammerReady,hammerWindow,shieldShot,bridgeShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -547,8 +547,10 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  current=watch||challenge?Math.min(save.cleared+1,15):n;panel.close();map.close();splash.close();document.body.classList.add("fighting");$("#hud").hidden=false;$("#hud").inert=false
  b=battle(n,challenge?.perks||restore?.perks||[...save.perks],challenge?1:restore?.difficulty??save.difficulty,watch,oath,challenge?.seed)
  if(challenge){challenge.setup(b);b.daily=challenge.id}
+ b.coachSword=n===1&&!save.cleared&&!watch&&!oath&&!challenge
  if(restore)b.restore(restore)
  else {enlist(b,save.adviser,save.cleared);slots.clear(b)}
+ if(b.coachSword&&restore?.guidedSword&&b.selected?.type===1)b.guidedSword=b.selected
  b.arms=armsIndex()
  recording=recorder(b)
  dress(b.stage)
@@ -782,13 +784,14 @@ const recruits=roster.map(([name,cost],i)=>{
 let orders=[...$('#orders').children].slice(0,3)
 const lineDrag=lineControl(orders[1],()=>b,position,x=>{
  if(!b.regroupAt(x))return
+ releaseSword()
  begin();recording.command('regroup',x)
  sound('hold');vibrate(10)
  pan.cancel();scout(x)
  if(!b.warning)banner('Regroup at the blue pennant',1.45)
  hud()
 },()=>pan.cancel())
-orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('order',i);track();sound(['retreat','hold','attack'][i]);if(i===0){
+orders.forEach((v,i)=>v.onclick=()=>{begin();releaseSword();b.command(i);recording.command('order',i);track();sound(['retreat','hold','attack'][i]);if(i===0){
  if(b.selected)banner('Tap Release to bring your soldier back too',2.4)
  else if(b.units.some(u=>u.side===1&&u.type&&u.x>-10))banner('Tap Hold to stop the retreat and form a line',2)
 }
@@ -810,6 +813,7 @@ let openingBow=null
 function aimStrike(index){
  const opening=openingShot()||index>=0&&(bridgeShot(b)||shieldShot(b,false,b.units[index]))?.target===b.units[index]
  if(!commitAim(b,index))return
+ if(b.guidedSword){b.coachSword=false;b.guidedSword=null}
  begin()
  recording.command('aim',index)
  vibrate(12);sound(b.selected.type===2||b.selected.type===3?'bow':'swing')
@@ -832,11 +836,25 @@ $('#strike').onclick=()=>{
  vibrate(12)
  if(second&&!b.warning)banner('Second shot',.7)
  if(follow&&!b.warning)banner(follow.hp<=0?'Thrust · Finishing blow':'Thrust · Second hit',.9)
+ if(b.guidedSword&&!follow&&!b.warning){
+  const count=b.events.slice(index).filter(e=>e[0]==='heavy').length
+  banner(count>1?'Cleave · '+count+' hit':'Cleave · Hit',.45)
+ }
  recording.command('strike')
  for(const [name,x,z,side,victim] of b.events.slice(index)){if(name==="shatter"){shieldBreak();continue}sound(name);burst(name,x,z,side,victim)}
  hud()
 }
+function releaseSword(){
+ if(!b.guidedSword)return
+ if(b.selected===b.guidedSword){
+  b.lead('select',-1);recording.command('select',-1);track()
+ }
+ b.coachSword=false;b.guidedSword=null
+}
 function lead(action,arg){
+ const intro=action==='select'&&arg>=0&&!b.selected&&firstClash(b)
+ if(b.guidedSword){b.coachSword=false;b.guidedSword=null}
+ if(intro&&intro.sword===b.units[arg])b.guidedSword=intro.sword
  openingBow=null
  b.lead(action,arg);recording.command(action,arg);track();sound('select')
 }
@@ -902,6 +920,8 @@ function commitTap({unit,x}){
    if(!b.warning)banner('Rich load · +12 on delivery',1.1)
   }
  }else if(unit?.side===-1){
+  const duel=b.guidedSword&&firstClash(b)
+  if(duel&&(duel.follow===unit||!b.skillReady&&duel.close.includes(unit))){$('#strike').click();return}
   if(openingBow&&unit===secondTarget(b)){$('#strike').click();return}
   if(b.selected&&(unit===bridgeShot(b)?.target||unit===shieldShot(b,false,unit)?.target)){aimStrike(b.units.indexOf(unit));return}
   const name=troopName(unit)
@@ -1306,9 +1326,19 @@ function frame(now){
  }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
  }
- const shot=bridgeShot(b)||shieldShot(b)
+ const clash=playing&&firstClash(b)
+ if(b.guidedSword&&!b.aim){
+  const u=b.guidedSword
+  if(!clash||b.selected!==u||b.skillReady&&(u.cutAt==null||!thrustLeft(b)))releaseSword()
+ }
+ if(clash&&b.coachSword&&!b.warning){
+  if(!b.selected)banner('Tap the marked Swordsman to lead him',.16)
+  else if(clash.follow)banner('Tap Thrust for a second hit',.16)
+  else if(!b.skillReady)banner(clash.close.length>1?'Tap Cleave · Both in reach':clash.close.length?(clash.approaching>1?'Wait a moment to hit both':'Tap Cleave · One in reach'):'Wait for the raiders to come closer',.16)
+ }
+ const shot=bridgeShot(b)||shieldShot(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
  if(playing&&shot?.shield&&!b.warning)banner(b.selected?'Tap the tower shield or Javelin':'Tap the marked Spearman to break a shield',.15)
- else if(playing&&shot&&!shot.shield)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
+ else if(playing&&shot&&!shot.shield&&!clash)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
  if(playing&&!b.warning&&secondTarget(b)&&!b.units.some(u=>u.overhead))
   banner(openingBow?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)
  if(b.stage===2&&b.time>=2.6&&b.time<6&&!b.selected&&!b.result&&!b.daily&&!b.oath&&!b.watch&&
@@ -1379,7 +1409,7 @@ function frame(now){
  if(resumeFight(b,position(),dt,!playing||!(save.settings.returnFight??!calm)||scoutingMap||pan.busy()))track()
  const pace=liveRate(b,rate)
  const speed=$('#speed')
- const speedLabel=b.aim?'Aim':pace===rate?rate+'×':'2×↓'
+ const speedLabel=b.aim?'Aim':pace===.5?'½×':pace===rate?rate+'×':'2×↓'
  if(speed.textContent!==speedLabel)speed.textContent=speedLabel
  sceneTime+=dt*pace
  render(b,sceneTime,dt,b.result?1.35-ending:0,shot)

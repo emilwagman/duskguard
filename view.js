@@ -3,7 +3,7 @@ import {campFrame,campProps} from './camp.js'
 import {volleyRadius,fireTarget} from './battle.js'
 import {beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
-import {bridgeShot,shieldShot,reach,ridgeGuard,shotRise} from './contact.js'
+import {firstClash,bridgeShot,shieldShot,reach,ridgeGuard,shotRise} from './contact.js'
 import {convoy} from './convoy.js'
 import {weather} from './weather.js'
 import {blades} from './trails.js'
@@ -132,7 +132,7 @@ export function pick(e,b,padding=0,nearby=null){
  const seam=b.seam?.(),marked=richMiner(b)
  // The raised arrow above a helmet is also a target. Give the marker
  // a small touch area so it still works with a rear rank behind it.
- const guide=!b.selected&&(bridgeShot(b)||shieldShot(b))?.bow
+ const guide=!b.selected&&((bridgeShot(b)||shieldShot(b))?.bow||firstClash(b)?.sword)
  let best=Infinity,unit
  for(let u of b.units){
  if(u.type===-1){

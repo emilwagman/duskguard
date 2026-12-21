@@ -58,6 +58,7 @@ export function checkpoints(cleared,storage){
   },
   write(b){
    const c={...b.checkpoint(),savedAt:Math.max(latest+1,Date.now())}
+   if(b.coachSword&&b.guidedSword&&b.guidedSword===b.selected)c.guidedSword=true
    const key=slot(b)==='campaign'?stageKey(c.stage,c.oath):keyFor(b)
    const raw=JSON.stringify(c)
    remember(key,raw,c)
