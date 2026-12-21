@@ -133,7 +133,13 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.units.push(u);return u}
  b.bases=[1,-1].map(side=>{const max=side===1?1000:1550+stage*115;return {side,x:-21*side,z:0,hp:max,max,arrows:1.75,type:-1}})
  add(1,0,-16);add(1,1,-13);if(stage>1&&!b.banned(2))add(1,2,-15);else if(b.banned(2))add(1,1,-15);add(-1,1,16)
- add(-1,stage===10||stage===1?1:2,18)
+ add(-1,stage===10||stage===1||stage===2&&!watch&&!oath?1:2,18)
+ if(stage===2&&!watch&&!oath){
+  // A forward patrol puts the first live Long shot within reach.
+  add(-1,1,-9.5)
+  add(-1,2,-6.7).outrider=true
+  b.brief='Tap your blue Archer, then Long shot to shoot past the guard. Or give orders to start.'
+ }
  if(stage===10||stage===13)add(-1,1,stage===10?7:10)
  if(stage===10&&difficulty>0&&!watch&&!oath){
   // Keep the normal recruit lanes intact. The extra raider marches in the centre.

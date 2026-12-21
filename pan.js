@@ -58,6 +58,14 @@ export function panCamera(read,write,reduced=false){
 
 // Keep the return cue and the tracking camera pointed at the same group.
 export function followPoint(b,width){
+ // Keep the receiver of the opening arrow in view through impact.
+ // Ease back to the mine only after the swords have met.
+ if(b.stage===2&&b.time<7&&!b.oath&&!b.watch&&!b.daily&&b.order===1&&b.line==null&&
+    (!b.selected||b.time===0&&b.selected.type===2)){
+  const end=width<17?-17:-15
+  const t=Math.max(0,(b.time-1.45)/5.55)
+  return -10.85+(end+10.85)*t*t*(3-2*t)
+ }
  if(b.selected)return b.selected.x+1
  const home=width<17?-17:-15
  if(b.order===2||b.order===0||b.line!=null&&b.order===1){

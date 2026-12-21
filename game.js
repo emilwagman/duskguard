@@ -9,7 +9,7 @@ import {hint as terrainHint} from './terrainRules.js'
 import {recorder,rehearse} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
-import {panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
+import {followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
 import {oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
@@ -441,11 +441,15 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  alarmAt=mineAlertAt=-Infinity;keepAlert.hidden=true;prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
  $('#spell').hidden=n<6||b.banned(2)
+ if(openingShot()){scout(followPoint(b,position().width));track()}
  briefing();sound('start');hud();next=0
  if(restore){playing=true;banner('Battle restored',2);render(b,sceneTime,.1);pause()}
 }
+function openingShot(){
+ return !playing&&b.stage===2&&!b.time&&!b.oath&&!b.watch&&!b.daily
+}
 function begin(){
- if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Tap your blue Archer to lead the first shot.':b.stage===3?'Tap Hold when the shield turns gold to strike back.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
+ if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Keep swords in front of your Archers.':b.stage===3?'Tap Hold when the shield turns gold to strike back.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
 }
 function finish(){
  volleyDrag.cancel();lineDrag.cancel();aiming.cancel()
@@ -642,14 +646,22 @@ const volleyDrag=lineControl($('#spell'),()=>b,position,fireVolley,()=>pan.cance
 $('#spell').onclick=()=>fireVolley()
 $('#speed').onclick=e=>{rate=3-rate;e.target.textContent=rate+'×';sound('select')}
 $('#pause').onclick=()=>{if(!b.result)pause()}
-const aiming=aimControl($('#strike'),()=>b,pick,index=>{
+function aimStrike(index){
  if(!commitAim(b,index))return
+ const opening=openingShot()
+ begin()
  recording.command('aim',index)
  vibrate(12);sound(b.selected.type===2||b.selected.type===3?'bow':'swing')
  banner(aimedSkills[b.selected.type],.55)
+ if(opening)lead('select',-1)
  hud()
-},banner,true)
+}
+const aiming=aimControl($('#strike'),()=>b,pick,aimStrike,banner,true)
 $('#strike').onclick=()=>{
+ if(openingShot()&&b.selected?.type===2){
+  const target=b.marked||b.units.find(u=>u.outrider)
+  if(target){aimStrike(b.units.indexOf(target));return}
+ }
  const index=b.events.length
  if(!b.strike()){banner(b.marked?'Target out of reach · Keep pursuing':b.selected?.type===2?'Drag Long shot for more range':'Move closer to a target',1.5);return}
  if(!calm&&b.selected.type!==2)impactPause=.044
@@ -661,7 +673,7 @@ $('#strike').onclick=()=>{
 function lead(action,arg){
  b.lead(action,arg);recording.command(action,arg);track();sound('select')
 }
-$('#release').onclick=()=>{lead('select',-1);hud()}
+$('#release').onclick=()=>{lead('select',-1);if(openingShot())briefing();hud()}
 canvas.addEventListener('webglcontextlost',e=>{
  e.preventDefault();saveBattle()
  if(visible&&playing&&!b.result&&!map.open&&!panel.open)pause()
@@ -727,11 +739,16 @@ function commitTap({unit,x}){
    banner(name+' · '+Math.ceil(unit.hp)+' HP · '+hint,2)
   }
  }else if(unit){
-  lead('select',b.units.indexOf(unit));begin()
+  lead('select',b.units.indexOf(unit))
+  if(unit.type===2&&openingShot()){
+   banner('Tap Long shot to reach the red Archer',Infinity)
+   hud();return
+  }
+  begin()
   if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
   else if(unit.type===1)banner('Tap past a nearby foe to flank · Drag Cleave to lunge',2.4)
   else banner('Tap to '+skills[unit.type]+' · Drag for '+aimedSkills[unit.type],2.4)
- }else if(b.selected)lead('move',x)
+ }else if(b.selected){begin();lead('move',x)}
  hud()
 }
 canvas.onlostpointercapture=pan.lose
@@ -861,8 +878,8 @@ function frame(now){
  if(procession){filmFrame(dt);return}
  if(review){drawReview(dt);return}
  if(splash.open||map.open||panel.open||!visible)return
+ if(!b.result)aiming.update()
  if(playing&&!b.result){
- aiming.update()
  const pauseTime=Math.min(impactPause,dt)
  impactPause-=pauseTime
  accumulator+=dt-pauseTime
@@ -895,7 +912,8 @@ function frame(now){
  }
  if(name==='ally')continue
  if(name==='direct'){
-  if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+(victim?.woodsman&&victim.hp<=0?' · Woodsman down':' · Hit'),1.1)
+  if(victim?.outrider&&victim.hp<=0){sound('upgrade');banner('Archer down · Your line can advance',2.2)}
+  else if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+(victim?.woodsman&&victim.hp<=0?' · Woodsman down':' · Hit'),1.1)
   if(!calm)impactPause=.05
   vibrate(19);continue
  }
