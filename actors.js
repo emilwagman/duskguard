@@ -584,9 +584,12 @@ function fighter({draw,b,t,selected,still},u,p){
   const strideOut=Math.max(0,extension)
   const hipX=shift-.084*shove+.18*strideOut
   const lunge=hit*(guard?.148:heavy?.193:ranger?.012:.133)*(special?1.22:1)
-  const torso=nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
+  // An arrow whistles over the practice guard and he ducks too late.
+  const pass=still||u.duckAt==null?-2:b.time-u.duckAt
+  const duck=smooth((pass+.095)/.144)*(1-smooth((pass-.13)/.34))
+  const crouch=ranger?p.crouch||0:duck
+  const torso=.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
   const lean=hipX+torso
-  const crouch=ranger?p.crouch||0:0
   const bob=-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
   const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=.051+lean-.084*shove,headY=1.982+bob-.042*damage-.068*stagger
   const heft=axe?1.24:heavy?1.27:guard?1.115:1
@@ -790,7 +793,7 @@ function fighter({draw,b,t,selected,still},u,p){
   const horn=u.caller&&!b.daily
   const age=horn&&u.callAt!=null&&!still?b.time-u.callAt:-1
   const call=smooth(age/.24)*(1-smooth((age-1.23)/.33))
-  const lift=call*(1-wind)*(1-hit)
+  const lift=call*(1-wind)*(1-hit)+.5*duck
   const extend=guard?.16:heavy?.062:stab?.216:.115
   const reach=extend+.21*distance
   const overhead=heavy&&(u.overhead||u.rushing)?wind:0
@@ -867,12 +870,20 @@ function fighter({draw,b,t,selected,still},u,p){
   p.thrust=guard||stab;p.rising=reverse
   if(ranger){
     p.bowHeight=bowY*f+jump
+    // Keep each limb segment at a fixed length as the tips bend, then
+    // let the wood spring a little past neutral after release.
+    const pulse=still||aimed||winding||elapsed<0||elapsed>.21?0:
+      .17*Math.sin(elapsed*89)*Math.exp(-elapsed*13)
+    const flex=drawstring+pulse,inner=.046+.069*flex,outer=.23+.157*flex
+    const mid=Math.sqrt(.548**2-inner**2),end=mid+Math.sqrt(.492**2-outer**2)
+    const tip=bowX-inner-outer
     for(const a of sides){
-      link(0,weapon?0xb27939:oak,bowX,bowY,bowX-.046,bowY+a*.546,.266,.091)
-      link(0,oak,bowX-.046,bowY+a*.546,bowX-.276,bowY+a*.981,.266,.072)
-      if(weapon)link(0,weapon>=2?gilt:edge,bowX-.046,bowY+a*.546,bowX-.143,bowY+a*.731,.269,.093)
-      if(weapon===3)part(1,gilt,bowX-.276,bowY+a*.981,.266,.12)
-      link(0,0xeee0bf,bowX-.276,bowY+a*.981,nock,bowY,.283,.015)
+      const ey=bowY+a*end,my=bowY+a*mid
+      link(0,weapon?0xb27939:oak,bowX,bowY,bowX-inner,my,.266,.091)
+      link(0,oak,bowX-inner,my,tip,ey,.266,.072)
+      if(weapon)link(0,weapon>=2?gilt:edge,bowX-inner,my,tip,ey,.269,.093)
+      if(weapon===3)part(1,gilt,tip,ey,.266,.12)
+      link(0,0xeee0bf,tip,ey,nock,bowY,.283,.015)
     }
     if((aimed||winding)&&drawstring>.02){
       link(0,oak,nock,bowY,nock+.98,bowY,.326,.032)
@@ -959,6 +970,16 @@ function fighter({draw,b,t,selected,still},u,p){
       const yy=sy+(.391-i*.193)*scale
       part(0,brass,sx,yy,sz,w,.214*scale,.151)
       part(0,cloth,sx,yy,sz+.077,w-.077*scale,(i===0||i===4?.155:.212)*scale,.04)
+    }
+    // One lodged arrow per shield. The shaft flexes on impact and
+    // travels with the shield through marching, bracing and bashing.
+    const age=b.time-(u.shieldArrow??-10)
+    if(age>=0&&age<3.6){
+      const r=.34+(still?0:.19*Math.sin(age*69)*Math.exp(-age*9))
+      const length=.91*(1-smooth((age-3.23)/.37))
+      const ax=sx+.155,ay=sy+.164,dx=length*Math.cos(r),dy=length*Math.sin(r)
+      link(0,0x4b2b18,ax,ay,ax+dx,ay+dy,sz+.24,.062)
+      link(0,0xffe6aa,ax+.77*dx,ay+.77*dy,ax+dx,ay+dy,sz+.245,.109)
     }
     if(arms)embroider(part,arms,sx,sy+.06,sz+.115,.43*scale)
     else{

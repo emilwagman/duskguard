@@ -60,6 +60,10 @@ export function drill(type,arms=0){
  }
  function fire(index=state.units.indexOf(target)){
   if(fired||drawing||!commitAim(state,index))return false
+  if(type===2&&state.units[index]===target){
+   const guard=state.units[1],shot=state.shots.at(-1)
+   guard.duckAt=state.time+shot.duration*(guard.x-hero.x)/(target.x-hero.x)
+  }
   fired=true
   return true
  }

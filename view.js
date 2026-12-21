@@ -342,7 +342,7 @@ function projectiles(b,dt){
   }
   const start=origins.get(a),goal=actorPosition(a.to),p=a.t,dx=goal.x-start.x
   const launch=a.high?4.08:start.y,land=a.signal?3.45:a.to.type===-1?1.69:1.19
-  const longbow=a.aimed&&!a.javelin
+  const longbow=(a.aimed||a.quick)&&!a.javelin
   const apex=a.cover?1.32:a.high?.11*Math.abs(dx)+.05:shotRise(dx,longbow)
   if(longbow&&!still){
    // A narrow tapered streak follows the curved path in depth. Project

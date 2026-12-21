@@ -42,13 +42,14 @@ export function flight(b,dt){
   if(a.t<1)return true
   if(a.damage&&a.to.hp>0){
    hurt(b,a.to,a.damage,a.to.type===3?'block':'shaft',a.x)
+   if(a.to.type===3&&!a.javelin)a.to.shieldArrow=b.time
    if(a.javelin&&a.to.rushing)stopRush(b,a.to,'throw')
    if(a.signal&&a.to.signal){
     a.to.signal=false;a.to.dropped=b.time;a.to.quietUntil=b.time+9
     b.events.push(['silenced',a.to.x,0])
    }
    if(a.aimed&&!a.javelin)assist(b,'bow',a.to)
-   if(a.aimed&&!a.signal)b.events.push(['direct',a.to.x,a.to.z,a.javelin?3:2,a.to])
+   if((a.aimed||a.quick)&&!a.signal)b.events.push(['direct',a.to.x,a.to.z,a.javelin?3:2,a.to])
   }
   return false
  })
@@ -212,7 +213,6 @@ export function commitAim(b,index){
   if(!spear&&v.signal&&v.hp>v.max*.5)shot.signal=true
   shot.javelin=spear;shot.aimed=true
   u.hit=b.time
-  b.events.push(['bow',u.x,u.z])
  }else{
   u.chargeGate=v.type===-1
   const gap=v.x-u.x

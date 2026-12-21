@@ -250,22 +250,24 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  u.aimX=struck.includes(b.bases[1])?b.bases[1].x:struck[0].x
  for(const v of struck){
   const gate=v.type===-1
-  if(u.type===2&&gate&&v.signal&&v.hp>v.max*.5){
-   loose(b,u,v,u.damage*.6)
-   Object.assign(b.shots.at(-1),{signal:true,aimed:true})
+  if(u.type===2){
+   // A quick tap keeps its shorter reach and lower damage. Resolve the
+   // hit in flight so the victim stays on the field until the arrow lands.
+   loose(b,u,v,u.damage*(gate?.6:v.woodsman?4:2.6))
+   const shot=b.shots.at(-1)
+   if(gate&&v.signal&&v.hp>v.max*.5)shot.signal=shot.aimed=true
+   else shot.quick=true
    continue
   }
-  const factor=u.type===2?(gate?.6:v.woodsman?4:2.6):u.type===4&&gate?2.45:1.35
-  v.force=1;v.hp-=u.damage*factor
+  v.force=1;v.hp-=u.damage*(u.type===4&&gate?2.45:1.35)
   openThrust(b,u,v)
   impact(b,v,u.x)
-  if(u.type===2)b.shots.push({x:u.x,z:u.z,to:v,t:0})
   if(u.type===3&&!gate&&!v.boss&&!v.ram){
    cancel(v)
    v.x=Math.min(20.5,v.x+1.65)
    v.cd=Math.max(v.cd,1.15)
   }
-  b.events.push([u.type===2?'bow':'heavy',v.x,v.z,v.side,v])
+  b.events.push(['heavy',v.x,v.z,v.side,v])
  }
  cancel(u);u.hit=b.time;u.special=7;b.skillReady=b.time+7;return true
  }
