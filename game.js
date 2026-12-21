@@ -15,7 +15,7 @@ import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,mi
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport,saltLine} from './hud.js'
-import {battle,minerLoad,mineReport,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
+import {battle,volleyCenter,minerLoad,mineReport,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
 import {fitting,equipment,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
@@ -350,7 +350,8 @@ function pause(){
  const detail=home?'':'<p class="feat">★ '+feat(b.stage,!winterEscort(b))[0]+'</p>'
  const captain=b.ally?'<p class="orders"><b>'+allies[b.ally.id].name+' · '+b.ally.left+' left</b> · '+allies[b.ally.id].tip+'</p>':b.stage>=2&&!home?'<p class="orders"><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':''
  const head='<div class="council">'+portrait(home?5:b.level-1)+'<div><small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1></div></div>'
- const text='<p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+(b.terrain?'<p>'+terrainHint(b.stage)+(b.stage===6?' · '+Math.ceil(b.terrain.supply)+' healing left':'')+'</p>':'')+detail+captain
+ const currentBrief=b.stage===6&&b.duel&&!b.daily&&b.time>=20?stages[5][1]:b.brief
+ const text='<p>'+(b.oath?oaths[b.level-1][1]+' ':'')+currentBrief+'</p>'+(b.terrain?'<p>'+terrainHint(b.stage)+(b.stage===6?' · '+Math.ceil(b.terrain.supply)+' healing left':'')+'</p>':'')+detail+captain
  const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Controls</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
  buttons('<div class="pause-grid"><div>'+head+text+'</div><div>'+controls+'</div></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),home:title,leave:campaign,resume,guide:()=>guide(pause),audio:()=>controlsMenu(pause)})
 }
@@ -898,11 +899,22 @@ orders.forEach((v,i)=>v.onclick=()=>{begin();releaseSword();b.command(i);recordi
  else if(b.units.some(u=>u.side===1&&u.type&&u.x>-10))banner('Tap Hold to stop the retreat and form a line',2)
 }
 if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Drag Hold onto the road to regroup',1.75);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
+// A first Volley can land a whole screen away. Give the player a
+// glimpse of the impact and yield immediately to manual scouting.
+let passReturn=null
 function fireVolley(x){
  if(!b.cast(x,Number.isFinite(x))){
   if(!b.result&&!b.warning&&b.mana>=18&&x==null)
    banner(fireReady(b)&&!b.defend?'No troops · Drag Volley to the gate':'No troops in sight · Volley saved',1.5)
   return
+ }
+ if(x==null&&b.stage===6&&!b.selected&&b.time<28&&(save.settings.returnFight??!calm)){
+  const {focus,width,follow}=position()
+  const squad=b.units.filter(u=>u.passBow&&Math.abs(u.x-b.barrage.x)<4)
+  if(follow&&squad.length&&squad.some(u=>Math.abs(focus-u.x)>width*.43)){
+   passReturn={battle:b,at:b.time+1.55}
+   pan.cancel();scout(squad.reduce((sum,u)=>sum+u.x,0)/squad.length-1.2)
+  }
  }
  recording.command(b.barrage.fire?'fire':'cast',b.barrage.x)
  sound('pulse');hud()
@@ -1073,6 +1085,7 @@ function commitTap({unit,x,bell}){
 }
 canvas.onlostpointercapture=pan.lose
 const plaque=$('#title')
+for(const surface of [canvas,plaque])surface.addEventListener("pointerdown",()=>{passReturn=null},true)
 let clashX=null
 let scoutingMap=false
 plaque.onlostpointercapture=()=>{scoutingMap=false}
@@ -1433,6 +1446,8 @@ function frame(now){
  if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
  if(name==='harbour'){sound('watch');continue}
+ if(name==='passWarning'){sound('watch');continue}
+ if(name==='passBows'){sound('fieldHorn');if(b.mana<18)banner('Archers coming · Keep spears in front',2.4);continue}
  if(name==='harbourOut'){sound('upgrade');burst('heavy',x,-3);if(!b.warning)banner('Beacon out · Landing stopped',2.4);continue}
  if(name==='landing'){sound('watch');if(!b.warning)banner('Raiders ashore',2.2);continue}
  if(name==='timber'){if(!b.warning)banner(value?'Log hit '+value+' raider'+(value===1?'':'s'):'Log missed',1.45);continue}
@@ -1497,6 +1512,13 @@ function frame(now){
   else if(!b.skillReady)banner(clash.close.length>1?'Tap Cleave · Both in reach':clash.close.length?(clash.approaching>1?'Wait a moment to hit both':'Tap Cleave · One in reach'):'Wait for the raiders to come closer',.16)
  }
  const shot=bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)||hornGuide(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
+ if(playing&&b.stage===6&&b.duel&&!b.daily&&!b.warning&&b.time>=14&&b.time<26&&!b.selected&&!b.barrage){
+  if(b.time<20&&b.mana+20-b.time>=17.99)banner('Save Volley · Archers in '+Math.ceil(20-b.time)+'s',.18)
+  else if(b.time>=20&&b.mana>=18){
+   const target=volleyCenter(b.units)
+   if(b.units.some(u=>u.passBow&&u.hp>0))banner(b.units.some(u=>u.passBow&&Math.abs(u.x-target)<4)?'Tap Volley to hit the Archers':'Drag Volley onto the Archers',.18)
+  }
+ }
  if(playing&&b.stage===7&&!b.captured&&b.time>=b.muster-4&&b.time<b.muster+4&&!b.warning&&!b.selected&&!shot){
   const line=saltLine(b)
   if(line)banner(b.sent?'Shields block arrows · '+line.prompt:line.prompt,.18)
@@ -1584,6 +1606,10 @@ function frame(now){
  if(ending>0){ending-=dt;if(ending<=0){if(b.fresh&&practiceAfter(b)){openLesson();return}results()}}
  if(timer>0&&(timer-=dt)<=0)$('#banner').textContent=''
  pan.frame(dt)
+ if(passReturn&&(b!==passReturn.battle||b.result||b.time>=passReturn.at)){
+  if(b===passReturn.battle&&!b.result&&!scoutingMap&&!pan.busy()&&!b.selected)track()
+  passReturn=null
+ }
  if(resumeFight(b,position(),dt,!playing||!(save.settings.returnFight??!calm)||scoutingMap||pan.busy()))track()
  const pace=liveRate(b,rate)
  const speed=$('#speed')

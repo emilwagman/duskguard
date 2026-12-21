@@ -19,6 +19,7 @@ export const captains=[
 export function missionBrief(stage,brief,story){
  if(!story&&stage===11)return 'Tap Burn ram or send a Knight. Cross with two to stop the second ram.'
  if(!story&&stage===10)return 'Guard the mine with an Archer first. If raiders break through, ring the gold bell, then the blue bell.'
+ if(!story&&stage===6)return 'Save your first Volley for the Archers at 20s. Tap Volley to hit a group or drag to aim.'
  if(!story&&stage===5)return 'Guard the wagon for 95s. Advance past the mine or use Long shot to silence the lookout.'
  if(!story&&stage===12)return 'Defend for 145s. Break the two rams with Knights or roll a log under their wheels.'
  if(!story&&stage===9)return 'Take the port in 155s. Hit the dock beacon with Volley to stop the landing.'
@@ -150,6 +151,18 @@ export function encounter(b,dt,add,power){
   const u=add(-1,4,17)
   u.rushing=u.vanguard=true
   b.events.push(['ridgeStart',u.x,u.z])
+ }
+ if(stage===6&&b.duel&&!b.daily){
+  if(time>=14&&time-dt<14)b.events.push(['passWarning',18,0])
+  if(time>=20&&time-dt<20){
+   const count=Math.min(4,17-b.units.filter(u=>u.side<0&&u.hp>0).length)
+   for(let i=0;i<count;i++){
+    const archer=add(-1,2,18+i*.72)
+    archer.hp=archer.max=Math.min(48,archer.max)
+    archer.passBow=true
+   }
+   if(count>0)b.events.push(['passBows',19,0,count])
+  }
  }
  if(stage===8&&b.duel&&!b.daily){
   if(time>=5&&time-dt<5)b.events.push(['coast',18,0])
