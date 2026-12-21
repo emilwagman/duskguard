@@ -27,15 +27,16 @@ export const actorPosition=u=>formation.get(u)||u
 const lanes=[0,-1.78,1.88]
 const steps=[0,-.52,.52,-1.04,1.04,-1.56,1.56,-2.08,2.08,-2.6]
 function ranks({units,selected,marked}){
-  const front=units.filter(u=>u.type&&(!u.moving||u===selected||u===marked||u.boss))
-  const priority=u=>u===selected?0:u===marked?1:u.boss?2:3
+  const front=units.filter(u=>u.type)
+  const priority=u=>u===selected?0:u===marked?1:u.boss?2:u.moving?4:3
   front.sort((a,b)=>priority(a)-priority(b))
   for(let i=0;i<front.length;i++){
     const u=front[i],p=formation.get(u),chosen=u===selected||u===marked
+    const moving=u.moving&&!chosen&&!u.boss
     const radius=u.boss?.71:u.type===4?.61:.51
     const row=chosen?1.88:u.boss?0:u.z*1.12
     const reach=u.type===2?2.6:u.type===1?1.56:2.08
-    let advance=u.type===2?2.08:u.range-.77
+    let advance=moving?1.56:u.type===2?2.08:u.range-.77
     for(const v of front){
       if(u.side===v.side)continue
       const gap=(v.x-u.x)*u.side
@@ -51,6 +52,8 @@ function ranks({units,selected,marked}){
       for(const z of lanes){
         if(chosen&&z<1)continue
         let cost=offset*offset*.17+Math.abs(z-row)*.048
+        // Preserve the marching file as neighbors pass through the line.
+        if(p.placed&&moving)cost+=.15*Math.abs(offset*u.side-p.dx)+.06*Math.abs(z-u.z*1.12-p.dz)
         if(cost>=best)continue
         for(let j=0;j<i;j++){
           const v=front[j],q=formation.get(v)
@@ -59,7 +62,7 @@ function ranks({units,selected,marked}){
           const dz=(z-q.slotZ)*.25
           const overlap=Math.max(0,span-Math.sqrt(dx*dx+dz*dz))
           // Leave an open silhouette around a controlled fighter or boss.
-          cost+=(overlap*overlap+(dx<span*.25?.05:0))*(priority(v)<3?12:5)
+          cost+=(overlap*overlap+(dx<span*.25?.05:0)+(dx<.59&&Math.abs(dz)<.38?.32:0))*(priority(v)<3?12:5)
           if(cost>=best)break
         }
         if(cost<best){best=cost;p.slotX=x;p.slotZ=z}
@@ -94,6 +97,7 @@ function arrange(b,t){
     else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.saluteAt!=null&&time-u.saluteAt>.18?-1:u.side
     const hold=order===1&&line!=null&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
     p.brace+=((hold?1:0)-p.brace)*(1-Math.exp(-dt*12))
+    const travel=u.x-p.lastX
     p.time=t;p.lastX=u.x
     let rx=0,rz=0,engaged=false
     for(let n=0;n<units.length;n++){
@@ -122,8 +126,14 @@ function arrange(b,t){
     const dz=p.ranked?p.slotZ-u.z*1.12:clamp(rz,-.8,.8)
     const shuffle=p.placed&&p.ranked?clamp(Math.abs(dx-p.dx)+Math.abs(dz-p.dz)*.27,0,.62):0
     p.pace+=((u.moving?1:shuffle)-p.pace)*(1-Math.exp(-dt*17))
-    p.dx+=(dx-p.dx)*speed
-    p.dz+=(dz-p.dz)*speed
+    // Bound the extra sideways motion when a gap opens up after a casualty.
+    // The underlying walking, charge or knockback remains untouched.
+    const slide=p.placed?dt*4.8:Infinity
+    let adjust=clamp((dx-p.dx)*speed,-slide,slide)
+    // A formation change may shorten a step but never reverse the march.
+    if(u.moving&&travel*adjust<0&&Math.abs(adjust)>Math.abs(travel)*.85)adjust=-travel*.85
+    p.dx+=adjust
+    p.dz+=clamp((dz-p.dz)*speed,-slide*2.7,slide*2.7)
     // Include rank separation in the stride to keep the support foot planted.
     // A charge is a long bound, not a walk played at six times speed.
     // Backward steps when shooting on retreat run the gait in reverse.
@@ -815,8 +825,10 @@ function indicators({draw,selected,b},visible){
         draw(5,u===b.marked?0xff653b:0xffdf74,x+side*.104,y-.254,z+.05,.277,.076,.033,side*.579)
       }
     }
-    const ratio=p.life
-    const lost=((p.was??ratio)-ratio)*(1-smooth((b.time-(p.lostAt??-1)-.045)/.28))
+    // A living fighter with a fraction of a hit point still needs a
+    // visible strip of team colour at the smallest landscape size.
+    const ratio=p.life>0?Math.max(.06/w,p.life):0
+    const lost=Math.max(0,(p.was??ratio)-ratio)*(1-smooth((b.time-(p.lostAt??-1)-.045)/.28))
     draw(5,black,x,y,z,w+.096,h+.078,.04)
     if(lost>.005)draw(5,0xffdea6,x+w*(ratio+lost*.5-.5),y,z+.045,w*lost,h,.032)
     if(ratio>0)draw(5,u.side===1?0x69beff:0xff6952,x-w*(1-ratio)/2,y,z+.045,w*ratio,h,.032)
