@@ -372,6 +372,11 @@ export function sound(name, position=0) {
       wind(bus,at+.183,root+(advance?7:0),.67,.142)
       break
     }
+    case 'fieldHorn':
+      wind(bus,at+.18,50,.29,.135)
+      wind(bus,at+.44,57,.59,.159)
+      wind(bus,at+1.01,62,.44,.118)
+      break
     case 'rally':
     case 'watch':
       pressure(at,.51)

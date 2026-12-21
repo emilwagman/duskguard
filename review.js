@@ -67,6 +67,11 @@ export function recorder(source){
     if(last?.label==='First contact'&&tick-last.tick<60)moments.pop()
     moments.push({tick,x,label:aimedSkills[value]})
    }
+   if(kind==='call')note('Will calls an Archer',x)
+   if(kind==='fall'&&victim?.caller&&victim.callAt==null&&!source.daily){
+    note('Will fell',x)
+    remember(2,x,'Will fell','Use Long shot on the red Archer before training. Keep Will alive for six seconds to earn a second bow.')
+   }
    if(kind==='ridge'){
     note(value==='hit'?'Knight broke through':value==='brace'?'Spears held':'Charge stopped',x)
     if(value==='hit')remember(4,x,'Knight charge','Keep a Spearman at the front. Hold before the blow or drag Bash onto the Knight to throw a javelin.')

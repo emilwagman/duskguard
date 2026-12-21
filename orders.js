@@ -64,6 +64,20 @@ export function encounter(b,dt,add,power){
  const {stage,time,level}=b
  // Once per battle a province sends a specific reserve. The horn gives
  // the player time to recruit the counter before contact.
+ if(stage===2&&!b.daily&&!b.oath){
+  if(time>=6&&time-dt<6){
+   const caller=b.units.find(u=>u.caller&&u.hp>0)
+   if(caller&&b.count()<b.cap){
+    caller.callAt=time
+    add(1,2,-18)
+    b.events.push(['call',caller.x,caller.z])
+   }
+  }
+  if(b.duel&&time>=14&&time-dt<14){
+   for(const [i,t] of [1,1,2].entries())add(-1,t,17+i*.87)
+   b.events.push(['bridge',17,0])
+  }
+ }
  if(stage===5&&!b.daily&&time>=61&&time-dt<61){
   // The final wagon is still exposed. The raiders send a column of
   // shields first, with bowmen and swords following close behind.

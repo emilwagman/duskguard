@@ -978,7 +978,7 @@ function hud(){
  $('#manual').hidden=!b.selected
  if(b.selected){
  let u=b.selected
- caption($('#manual span'),roster[u.type][0]+' '+Math.ceil(u.hp))
+ caption($('#manual span'),(u.caller?'Will':roster[u.type][0])+' '+Math.ceil(u.hp))
  const wait=b.skillReady-b.time
  const thrust=thrustTarget(b)
  $('#strike').classList.toggle('thrust',!!thrust)
@@ -1049,7 +1049,7 @@ function frame(now){
  if(name==='ally')continue
  if(name==='direct'){
   if(value===3&&victim?.staggerUntil>b.time)continue
-  if(victim?.outrider&&victim.hp<=0){sound('upgrade');banner('Archer down · Your line can advance',2.2)}
+  if(victim?.outrider&&victim.hp<=0){sound('upgrade');banner(b.units.some(u=>u.caller&&u.hp>0&&u.callAt==null)?'Archer down · Keep Will alive':'Archer down · Your line can advance',2.2)}
   else if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+(victim?.woodsman&&victim.hp<=0?' · Woodsman down':' · Hit'),1.1)
   if(!calm)impactPause=.05
   vibrate(19);continue
@@ -1057,6 +1057,11 @@ function frame(now){
  if(name==='flanked'){
   if(!b.warning)banner('Flanked · Guard staggered',1)
   sound('block');vibrate(14);burst('block',x,z,value,victim);continue
+ }
+ if(name==='call'){sound('fieldHorn');banner('Will sounds the horn · An Archer joins you',3.3);continue}
+ if(name==='bridge'){banner('Bridge patrol · Put swords in front of bows',3);continue}
+ if(name==='fall'&&victim?.caller&&victim.callAt==null&&!b.warning&&!b.daily){
+  banner('Will fell · Train an Archer for the patrol',2.4)
  }
  if(name==='ridgeStart'){sound('watch');if(b.stage===4)banner(b.units.some(u=>u.type===3&&u.side===1)?'Knight coming · Hold or throw a javelin':'Knight coming · Train a Spearman',2.6);continue}
  if(name==='ridgeRaise'){sound('rally');continue}

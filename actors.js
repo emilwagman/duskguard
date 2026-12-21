@@ -769,13 +769,18 @@ function fighter({draw,b,t,selected,still},u,p){
     }
   }
   // Paired grips on long tools, high string hand for a longbow draw.
+  // Will carries the horn at his hip and lifts it to answer the rescue.
+  const horn=u.caller&&!b.daily
+  const age=horn&&u.callAt!=null&&!still?b.time-u.callAt:-1
+  const call=smooth(age/.24)*(1-smooth((age-1.23)/.33))
+  const lift=call*(1-wind)*(1-hit)
   const extend=guard?.16:heavy?.062:stab?.216:.115
   const reach=extend+.21*distance
   const overhead=heavy&&(u.overhead||u.rushing)?wind:0
-  const gx=.427+.145*thrust+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
-  const gy=1.169-.23*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
+  const gx=.18*lift+.427+.145*thrust+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
+  const gy=-.25*lift+1.169-.23*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
   const angle=miner?(mining?-.27+2.52*dig:.411):
-    counter?.69+.97*thrust:blade?.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
+    counter?.69+.97*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.536*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
   const dx=Math.sin(angle),dy=Math.cos(angle)
@@ -820,6 +825,22 @@ function fighter({draw,b,t,selected,still},u,p){
     else arm(1,ranger?nock:gx,ranger?bowY:gy)
     if(miner||heavy||axe)arm(-1,gx+.202*dx,gy+.202*dy)
     else if(ranger)arm(-1,bowX,bowY)
+    else if(horn){
+      // A strip of saffron wool picks out the horn bearer in the levy.
+      part(6,0xfabc45,lean,shoulder+.128,0,.532,.123,.548,-.08)
+      link(0,0xe29b2f,lean-.15,shoulder+.137,lean-.43,shoulder+.066,.173,.123)
+      link(0,0xfabc45,lean-.43,shoulder+.066,lean-.67,shoulder-.19+.09*step+.035*breath,.173,.119)
+      const hx=lean-.237+lift*.456,hy=hips+.17+(headY-.071-hips-.17)*lift
+      const angle=-2.25+2.42*lift+.07*step
+      let x=hx,y=hy
+      for(let j=0;j<7;j++){
+        const a=angle+(j-2)*.112
+        const nx=x+.135*Math.cos(a),ny=y+.135*Math.sin(a)
+        link(6,j===0||j===6?gilt:j===5?bronze:0xe4b36a,x,y,nx,ny,.345,.092+j*j*.009)
+        x=nx;y=ny
+      }
+      arm(-1,shieldX+(hx+.16-shieldX)*lift,shieldY+(hy-shieldY)*lift)
+    }
     else if(buckler)arm(-1,shieldX,shieldY)
     else arm(-1,shieldX+.19*step-.29*hit,shieldY+.12*wind-.08*step)
   }

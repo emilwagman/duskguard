@@ -18,7 +18,7 @@ export function volleyCenter(units){
  return center
 }
 export function troopName(u){
- return u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
+ return u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
 }
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
 export const stages=[
@@ -142,10 +142,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  add(-1,stage===10||stage===1||stage===2&&!watch&&!oath?1:2,18)
  if(stage===2&&!watch&&!oath){
   b.bases[1].signal=true
+  b.units.find(u=>u.type===1&&u.side===1).caller=true
   // A forward patrol puts the first live Long shot within reach.
   add(-1,1,-9.5)
   add(-1,2,-6.7).outrider=true
-  b.brief='Tap your blue Archer, then Long shot to shoot past the guard. Or give orders to start.'
+  b.brief='Keep Will, your Swordsman, alive for 6s to call another bow. Tap your Archer, then Long shot.'
  }
  if(stage===10||stage===13)add(-1,1,stage===10?7:10)
  if(stage===10&&difficulty>0&&!watch&&!oath){
