@@ -271,3 +271,5 @@
 
 #hud #level.urgent,#hud #count.full{color:var(--gold)}
 #hud:has(#banner:not(:empty)) #callout{display:none}
+
+#hud #beacon.burn{left:auto;right:0}

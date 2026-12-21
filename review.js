@@ -110,12 +110,11 @@ export function recorder(source){
     note(value==='hit'?'Knight broke through':value==='brace'?'Spears held':'Charge stopped',x)
     if(value==='hit')remember(4,x,'Knight charge','Keep a Spearman at the front. Hold before the blow or drag Bash onto the Knight to throw a javelin.')
    }
-   if(kind==='axle'){
-    if(source.terrain.embers===source.terrain.rolled){
+   if(kind==='embers'){
      if(moments.at(-1)?.label==='Fire arrows'&&tick-moments.at(-1).tick<60)moments.pop()
      moments.push({tick,x,label:'Fire log'})
-    }else note('Axle broken',x)
    }
+   if(kind==='axle'&&source.terrain.embers!==source.terrain.rolled)note('Axle broken',x)
    if(kind==='ignite')note('Fire arrows',x)
    if(kind==='forgeRam')note('Ram approaching',x)
    if(kind==='ram')note('Battering ram',x)

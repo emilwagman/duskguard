@@ -84,17 +84,20 @@ export function forgeTarget(b){
  if(b.stage!==12||b.daily||b.watch||b.oath||!b.terrain||b.result)return
  return b.units.find(u=>u.forgeRam&&u.hp>0&&u.x<=ramp)
 }
+export function flameTime(b){
+ return Math.max(0,(b.terrain?.hotUntil||0)-b.time,forgeTarget(b)?.burnLeft||0)
+}
 export function logTargets(b){
  if(b.stage!==12||b.daily||b.oath||b.watch||!b.terrain?.logs||b.result)return 0
  let n=0
+ if(flameTime(b)>0)return 1
  for(const u of b.units)if(u.side<0&&u.hp>0&&u.x<=(u.forgeRam?ramp:-10.5))n++
  return n
 }
 export function rollLog(b){
  if(!logTargets(b)||b.time<b.terrain.ready)return false
- // A lit axle stays hot for a log already released while the flames were visible.
- const ram=forgeTarget(b)
- if(ram?.burnLeft>0)ram.hotRoll=b.time
+ // Lock in Fire log on release, even if an arrow destroys the ram in transit.
+ if(flameTime(b)>0)b.terrain.fireRoll=b.time
  Object.assign(b.terrain,{rolled:b.time,ready:b.time+30,logs:b.terrain.logs-1,hits:0})
  return true
 }
@@ -109,11 +112,11 @@ function roll(b,dt){
  const x=logX(Math.min(rollDuration(s),age))
  // Resolve the axle first so the same contact lights the log regardless of troop order.
  const ram=b.units.find(u=>u.forgeRam&&u.hp>0&&(u.burnLeft>0||u.hotRoll===s.rolled)&&u.x<=x+.5&&u.x>=logX(age-dt)-.8)
- if(ram&&!ignited(s)){
+ if((ram||s.fireRoll===s.rolled)&&!ignited(s)){
   s.embers=s.rolled
   s.scorched=0
   b.mana=18
-  b.events.push(['embers',ram.x,ram.z])
+  b.events.push(['embers',ram?.x??x,ram?.z??0])
  }
  for(const u of b.units){
   if(u.side>0||u.hp<=0||u.logHit===s.rolled||u.x>x+.5||u.x<logX(age-dt)-.8)continue

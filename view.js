@@ -526,12 +526,32 @@ function strikes(b){
 function pitch(u,t){
  if(!(u.burnLeft>0)||u.hp<=0)return
  const y=u.ram?2.36:3.85,z=u.ram?u.z+.88:-1.37
- for(let i=-5;i<=5;i++){
-  const h=(.96+.34*sin(t*16+i*7.6)+.22*sin(t*22-i))*Math.min(1,u.burnLeft*2)
-  const x=u.x+i*(u.ram?.26:.41)
-  draw(7,0xff6419,x,y+h*.34,z,.44,h*1.35,.34,.23*sin(t*8+i))
-  draw(7,0xffd359,x,y+h*.16,z+.17,.26,h*.82,.23)
-  if(i%4===0)light(0xff7624,x,y+.42,z+.3,1.8*h)
+ const span=u.ram?1.32:2.08,heat=Math.min(1,u.burnLeft*2)
+ // Smoke drifts aft as the carriage rolls. Stagger lifetimes across the
+ // roof so there is no band of equal-height flames or synchronised reset.
+ for(let i=0;i<9;i++){
+  const phase=i*2.39996
+  const x=u.x+span*sin(phase)
+  const age=(t*.69+i*.618)%1
+  const drift=age*(u.ram?1.36:.73)+.16*sin(t*4+phase)
+  const w=(.59+age)*heat*sin(PI*age)
+  stamp(mist,0x483631,x+drift,y+.2+age*2.7,z-.59,w*1.6,w*1.8)
+  const spark=(i*.382+t*(.84+.13*sin(phase)))%1
+  const r=.084*heat*sin(PI*spark)
+  draw(7,0xffdb87,x+.65*spark+.11*sin(phase+t*8),y+.21+spark*1.92,z+.34,r,r*1.95,r,-.31)
+ }
+ for(let i=0;i<13;i++){
+  const phase=i*2.39996
+  const x=u.x+span*(i-6)/6
+  const base=y-.13+.14*sin(phase)
+  const age=(i*.618+t*(1.4+.42*sin(phase)))%1
+  const h=heat*(.48+.85*sin(PI*age))*(1.03+.23*sin(phase*3.2))
+  const lean=.22*sin(phase+6*t)+(u.ram?.16:0)
+  const d=z+.09*sin(phase)
+  draw(7,0xe6420c,x,base+.24*h,d,.62*heat,h,.45,-lean)
+  draw(7,0xff8a16,x+lean*.19,base+.32*h,d+.11,.43*heat,h*.83,.34,-lean-.11)
+  draw(7,0xffdf6a,x,base+.19*h,d+.23,.34*heat,h*.58,.24,.14-lean)
+  if(i%3===1)light(0xff5d0c,x,base+.23,d+.36,1.8*heat,h*1.65)
  }
 }
 function siege(b,t){

@@ -1,4 +1,4 @@
-import {init as initTerrain,step as stepTerrain,rollLog} from './terrainRules.js'
+import {init as initTerrain,step as stepTerrain,rollLog,forgeTarget} from './terrainRules.js'
 import {breakShield,impact,secondTarget,openThrust,thrustTarget,advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
 export {equipWoodsman} from './orders.js'
 import {hitBeacon,missionBrief,encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
@@ -21,6 +21,15 @@ export function volleyCenter(units){
 }
 export function fireReady(b){
  return b.stage>=11&&!(b.defend&&!b.difficulty)&&!b.result&&!b.watch&&!b.daily&&!b.oath&&!!b.bases?.[1]&&!b.bases[1].pitchSpent
+}
+// Do not suggest waiting if the ram will pass the safe release point
+// before Volley recharges. A ram advances 1.45 road units per second.
+export function burnWindow(b){
+ if(b.stage!==12||b.selected||b.barrage||!fireReady(b)||
+    !b.terrain?.logs||b.time<b.terrain.ready)return
+ const ram=forgeTarget(b)
+ const wait=Math.max(0,18-b.mana)
+ if(ram&&ram.x>-14+1.45*wait&&ram.hp>56)return ram
 }
 export function fireTarget(b,x){
  if(!fireReady(b)||!Number.isFinite(x))return
@@ -405,6 +414,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    const gate=b.bases[1],target=gate.pitchTarget?gate:b.units.find(u=>u.pitchTarget)
    if(target&&target.hp>0){
     target.burnLeft=target.ram?3:6
+    // A kill by an ally must not cancel the promised three-second window.
+    if(target.forgeRam&&target===forgeTarget(b))b.terrain.hotUntil=b.time+3
     if(target===gate){
      gate.arrows=Math.max(gate.arrows,6+dt)
      b.wave+=6
