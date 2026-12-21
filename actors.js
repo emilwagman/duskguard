@@ -340,6 +340,23 @@ function gatehouse({b,draw,t,still},u){
     }
   }
   if(hp){
+    // The red signal hangs clear of the arch until its rope is shot.
+    const age=b.time-u.dropped
+    if(u.signal||(!still&&age>=0&&age<.69)){
+      const f=u.signal?0:age/.69,y=3.45-3.24*f*f
+      const depth=1.36+f*.42
+      piece(0,hide,0,y+.54,depth,1.42,.09,.11)
+      for(const a of sides)piece(1,brass,a*.75,y+.54,depth,.14)
+      for(let j=0;j<7;j++){
+        const w=.99-.09*Math.max(0,j-4)
+        const z=depth+.04*Math.sin(wind*4-j*.85)+f*j*.12
+        piece(0,0x78191c,0,y+.43-j*.155,z,w+.08,.173,.06)
+        piece(0,0xdf3024,0,y+.43-j*.155,z+.046,w,.17,.04)
+      }
+      piece(5,0xffdb79,0,y,depth+.2,.51,.51,.06,Math.PI/4)
+      piece(5,0x681b14,0,y,depth+.25,.26,.26,.06,Math.PI/4)
+    }
+    if(u.quietUntil>b.time&&hp>.5)bar(draw,x,4.16,z+1.35,(u.quietUntil-b.time)/9,gilt,2.4,.106)
     const beamY=4.57
     if(b.marked===u)for(const a of sides){
       piece(5,0x331811,a*.19,beamY+.54,1.14,.58,.21,.08,a*.58)

@@ -58,6 +58,7 @@ export function recorder(source){
    if(kind==='fall'&&victim?.ram)note('Ram destroyed',x)
    if(kind==='volley')note('Volley · '+value+' hit',x)
    if(kind==='firstBow')moments.push({tick,x,label:'First enemy arrow'})
+   if(kind==='silenced')note('Tower banner cut',x)
    if(kind==='countershot')remember(4,x,'Trebuchet hit','Your keep took a siege hit. Get two fighters across the centre before the shot.')
    if(kind==='hammer'&&!value)remember(4,x,'Hammer strike','The hammer landed. Tap Hold just before impact with infantry in front.')
    if(kind==='salvo'){

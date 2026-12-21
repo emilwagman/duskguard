@@ -234,7 +234,7 @@ function guide(back,section=0){
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
   ],[],
   [
-   ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, half gate health ends the extra fire.'],
+   ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Stop the ram','On Iron Hill in Standard and Veteran, tap a Knight and then the ram. It rolls past soldiers and hits the gate for 190. Capture the flag to stop a second ram.'],
    ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
@@ -720,7 +720,7 @@ canvas.onpointerup=e=>{
 }
 function commitTap({unit,x}){
  if(unit===b.bases[1]){
-  if(b.selected&&unit.hp>0){lead('mark',-2);banner('Attacking the gate',1.3);hud()}
+  if(b.selected&&unit.hp>0){lead('mark',-2);banner(unit.signal&&b.selected.type===2?'Fire Long shot to cut the banner':'Attacking the gate',1.6);hud()}
   return
  }
  if(unit&&(unit.hp<=0||!b.units.includes(unit)))return
@@ -746,7 +746,8 @@ function commitTap({unit,x}){
    hud();return
   }
   begin()
-  if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
+  if(unit.type===2&&b.bases[1].signal&&unit.x>=8)banner('Drag Long shot to the red banner · Fewer arrows for 9s',2.8)
+  else if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
   else if(unit.type===1)banner('Tap past a nearby foe to flank · Drag Cleave to lunge',2.4)
   else banner('Tap to '+skills[unit.type]+' · Drag for '+aimedSkills[unit.type],2.4)
  }else if(b.selected){begin();lead('move',x)}
@@ -906,6 +907,12 @@ function frame(now){
    banner('Miners hit · Fall back to call them home',1.8)
    mineAlertAt=b.time
   }
+ }
+ if(name==='signal'){banner('Drag Long shot to the red banner · Fewer arrows for 9s',3.3);continue}
+ if(name==='silenced'){
+  sound('upgrade');vibrate(24)
+  if(!b.warning)banner('Banner down · One tower bow for 9s',2.4)
+  continue
  }
  if(name==='firstBow'){
   banner(b.order===2?'Win Westford to recruit Archers':'Archer firing · Tap Attack to close the gap',2.8)

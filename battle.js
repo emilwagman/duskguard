@@ -1,5 +1,5 @@
 import {init as initTerrain,step as stepTerrain} from './terrainRules.js'
-import {advanceCharge,loose,flight,attack,cancel} from './contact.js'
+import {advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
 import {encounter,command,siegeStep} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
 export const volleyRadius=5.25
@@ -136,6 +136,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  add(1,0,-16);add(1,1,-13);if(stage>1&&!b.banned(2))add(1,2,-15);else if(b.banned(2))add(1,1,-15);add(-1,1,16)
  add(-1,stage===10||stage===1||stage===2&&!watch&&!oath?1:2,18)
  if(stage===2&&!watch&&!oath){
+  b.bases[1].signal=true
   // A forward patrol puts the first live Long shot within reach.
   add(-1,1,-9.5)
   add(-1,2,-6.7).outrider=true
@@ -207,6 +208,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.strike=()=>{
  const u=b.selected
  if(b.result||!u||b.time<b.skillReady)return false
+ if(u.type===2&&b.marked?.signal)return commitAim(b,-1)
  const victims=[...b.units,b.bases[1]].filter(v=>v.hp>0&&v.side<0&&Math.abs(v.x-u.x)<u.range+1.6).sort((a,c)=>Math.abs(a.x-u.x)-Math.abs(c.x-u.x))
  if(!victims.length||b.marked?.hp>0&&!victims.includes(b.marked))return false
  // A bow can pick off an opposing archer behind the front rank.
@@ -217,6 +219,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  u.aimX=struck.includes(b.bases[1])?b.bases[1].x:struck[0].x
  for(const v of struck){
   const gate=v.type===-1
+  if(u.type===2&&gate&&v.signal&&v.hp>v.max*.5){
+   loose(b,u,v,u.damage*.6)
+   Object.assign(b.shots.at(-1),{signal:true,aimed:true})
+   continue
+  }
   const factor=u.type===2?(gate?.6:v.woodsman?4:2.6):u.type===4&&gate?2.45:1.35
   v.force=1;v.hp-=u.damage*factor
   v.flash=b.time
@@ -313,6 +320,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }}}
  // Gate archers punish an unsupported rush. Shields absorb bolts and knights withstand them.
  for(const keep of b.bases){
+ if(keep.signal&&keep.hp<=keep.max*.5){keep.signal=false;keep.dropped=b.time}
+ if(keep.signal&&!keep.hinted&&!b.warning&&b.units.some(v=>v.type===2&&v.side>0&&v.hp>0&&v.x>=8)){
+  keep.hinted=true;b.events.push(['signal',keep.x,0])
+ }
  if(keep.hp<=0||(keep.arrows-=dt)>0)continue
  let nearest=null,d=9
  for(const u of b.units){
@@ -323,7 +334,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  keep.arrows=keep.side===1?2.8:stage===1?2.15:1.8
  let hit=(keep.side===1?14:stage===1?25:stage<=3?18:stage<=5?23:29)
  // A packed assault exposes the second and third ranks to the towers.
- if(keep.side<0&&stage>=2&&stage<=7&&d<5&&(stage!==2||keep.hp>keep.max*.5)){
+ if(keep.side<0&&stage>=2&&stage<=7&&d<5&&(stage!==2||keep.hp>keep.max*.5&&!(keep.quietUntil>b.time))){
   const exposed=b.units.filter(v=>v!==nearest&&v.side>0&&v.hp>0&&Math.abs(v.x-keep.x)<5)
   for(const v of exposed.slice(0,3))loose(b,keep,v,hit*(v.type===3?.35:1.75),true)
   if(nearest.type===1)hit*=2.25

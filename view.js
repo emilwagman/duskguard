@@ -288,11 +288,12 @@ function aimGuide({selected,aim,result}){
  const target=aim.target?.hp>0?aim.target:null
  const from=actorPosition(selected),to=target?actorPosition(target):aim
  if(!Number.isFinite(to.x))return
- const z=to.z??0,shade=target?0xffdb70:0xff8152,ink=0x34221c
+ const signal=selected.type===2&&target?.signal
+ const z=signal?-1.29:to.z??0,shade=target?0xffdb70:0xff8152,ink=0x34221c
  const ranged=selected.type===2||selected.type===3
  const start=from.x+(ranged?(Math.sign(to.x-from.x)||selected.side)*.59:0)
  const dx=to.x-start,dz=z-from.z
- const apex=.11*Math.abs(dx)+.39,land=target?.type===-1?1.69:1.19
+ const apex=.11*Math.abs(dx)+.39,land=signal?3.45:target?.type===-1?1.69:1.19
  const count=clamp(Math.ceil(Math.hypot(dx,dz*.25)/.49),3,26)
  for(let i=1;i<count;i++){
   const p=i/count,x=start+dx*p
@@ -333,9 +334,9 @@ function projectiles(b,dt){
    origins.set(a,{x:start.x+direction*.59,z:start.z})
   }
   const start=origins.get(a),goal=actorPosition(a.to),p=a.t,dx=goal.x-start.x
-  const launch=a.high?4.08:1.47,land=a.to.type===-1?1.69:1.19
+  const launch=a.high?4.08:1.47,land=a.signal?3.45:a.to.type===-1?1.69:1.19
   const apex=.11*Math.abs(dx)+(a.high?.05:.39)
-  arrow(start.x+dx*p,launch+(land-launch)*p+4*p*(1-p)*apex,start.z+(goal.z-start.z)*p,dx,land-launch+4*apex*(1-2*p),a.javelin)
+  arrow(start.x+dx*p,launch+(land-launch)*p+4*p*(1-p)*apex,start.z+((a.signal?-1.29:goal.z)-start.z)*p,dx,land-launch+4*apex*(1-2*p),a.javelin)
  }
  if(!still&&b.warning>0&&b.warning<.75){
   // Draw from simulation time so the last shield order works even at 2x.

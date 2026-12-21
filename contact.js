@@ -22,8 +22,12 @@ export function flight(b,dt){
   if(a.t<1)return true
   if(a.damage&&a.to.hp>0){
    hurt(b,a.to,a.damage,a.to.type===3?'block':'shaft')
+   if(a.signal&&a.to.signal){
+    a.to.signal=false;a.to.dropped=b.time;a.to.quietUntil=b.time+9
+    b.events.push(['silenced',a.to.x,0])
+   }
    if(a.aimed&&!a.javelin)assist(b,'bow',a.to)
-   if(a.aimed)b.events.push(['direct',a.to.x,a.to.z,a.javelin?3:2,a.to])
+   if(a.aimed&&!a.signal)b.events.push(['direct',a.to.x,a.to.z,a.javelin?3:2,a.to])
   }
   return false
  })
@@ -151,6 +155,7 @@ export function commitAim(b,index){
   const factor=v.type===-1?.6:spear?(v.type===4?2.45:1.75):v.woodsman?8:3
   loose(b,u,v,u.damage*factor)
   const shot=b.shots.at(-1)
+  if(!spear&&v.signal&&v.hp>v.max*.5)shot.signal=true
   shot.javelin=spear;shot.aimed=true
   u.hit=b.time
   b.events.push(['bow',u.x,u.z])

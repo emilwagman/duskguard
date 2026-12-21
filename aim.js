@@ -32,7 +32,7 @@ export function aimControl(button,read,pick,fire,banner,panEdges=false){
   b.aim={x:v?.x??x,z:v?.z??0,target,clientX:panEdges?e.clientX:undefined}
   button.dataset.aim=target?'locked':'free'
   const name=troopName(target)
-  const label=target?aimedSkills[u.type]+' · '+name+' · '+Math.ceil(target.hp)+' HP':v?'Out of reach':'Drag onto an enemy'
+  const label=target?.signal&&u.type===2?'Cut banner · Fewer arrows for 9s':target?aimedSkills[u.type]+' · '+name+' · '+Math.ceil(target.hp)+' HP':v?'Out of reach':'Drag onto an enemy'
   if(!(b.warning>0||b.units.some(v=>v.overhead)))banner(label,.2)
  }
  button.onpointerdown=e=>{
