@@ -1,7 +1,7 @@
 // The score runs on the audio clock. Instruments share wavetables, a noise
 // buffer and two short room reflections. No network or decoded samples.
 let ctx, main, score, effects, field, noise, timer, nextBeat, waves, step = 0
-let combat, musicLevel=1, effectsLevel=1
+let combat, bed, musicLevel=1, effectsLevel=1
 let muted = false, biome = 0, heat = 0, lastHeat = 0, charge = 0
 let density = 0, lastContact = 0
 const recent = new Map()
@@ -41,7 +41,8 @@ export function unlock() {
       guard.release.value = .2
       guard.connect(ctx.destination)
       main = gain(guard, muted || hidden() ? 0 : .76)
-      field = gain(main, 1)
+      bed = gain(main, 1)
+      field = gain(bed, 1)
       score = gain(field, 0)
       effects = gain(main, .87 * effectsLevel)
       combat = gain(field, effectsLevel)
@@ -107,6 +108,13 @@ export function mix(musicGain,effectGain) {
   if(ctx&&effects&&combat){
     effects.gain.setTargetAtTime(.87*effectsLevel,ctx.currentTime,.015)
     combat.gain.setTargetAtTime(effectsLevel,ctx.currentTime,.015)
+    if(!effectsLevel){
+      clearAt=0
+      for(const node of [bed,field]){
+        node.gain.cancelScheduledValues(ctx.currentTime)
+        node.gain.setTargetAtTime(1,ctx.currentTime,.02)
+      }
+    }
     refresh()
   }
 }
@@ -245,12 +253,25 @@ function metal(bus,at,pitch,volume) {
   brush(bus,at,pitch*2,.09,volume*1.8)
 }
 const contacts={hit:.104, heavy:.19, bow:.146, fall:.37, shaft:.105, block:.126, swing:.21, parry:.235}
-const intervals={...contacts, gold:.32, train:.18, attack:.86, retreat:.86, hold:.56}
+// Both the music and combat pass through the bed. The command bus
+// bypasses it, as do player orders, so an immediate response is audible.
+const priority={gateHorn:.79,hammerLift:.51,braceNow:.21,chargeHorn:.54,fieldHorn:1.04}
+let clearAt=0
+function makeRoom(at,length){
+  if(!effectsLevel)return
+  clearAt=Math.max(at+length,clearAt)
+  bed.gain.cancelScheduledValues(at)
+  bed.gain.setTargetAtTime(1-.62*effectsLevel,at,.016)
+  bed.gain.setTargetAtTime(1,clearAt,.127)
+}
+const intervals={...contacts, pick:.25, pouch:.18, gateHorn:.9, hammerLift:.6, braceNow:.36, chargeHorn:.5, watch:.42, rally:.42, gold:.32, train:.18, attack:.86, retreat:.86, hold:.56}
 export function sound(name, position=0) {
   if (!ctx || !effects || muted || hidden() || ctx.state==='closed') return
+  if(!effectsLevel)return
   const at=ctx.currentTime+.005
   if (at-(recent.get(name)??-1)<(intervals[name]||.045)) return
   recent.set(name,at)
+  if(priority[name])makeRoom(at,priority[name])
   const x=Number.isFinite(position)?position:0
   const pan=Math.max(-.8,Math.min(.8,x*.72))
   const level=Math.max(.32,1-Math.max(0,Math.abs(x)-.53)*.47)
@@ -280,6 +301,18 @@ export function sound(name, position=0) {
         tone(bus,at+.66,293*ratio,decay*.86,amp*.72)
       }
       metal(bus,at,613,.048)
+      break
+    case 'pick':
+      // One strike on the ore tick, then the short scatter of chips.
+      brush(bus,at,2150*v,.098,.26,.002,441)
+      tone(bus,at,204*v,.205,.168,'gut',82)
+      metal(bus,at+.005,725*v,.094)
+      for(let j=0;j<3;j++)brush(bus,at+.067+j*.051,3160-j*511,.064,.092-j*.02)
+      break
+    case 'pouch':
+      brush(bus,at,630,.19,.148,.025,220)
+      tone(bus,at+.032,1188,.143,.078,'wire',1163)
+      tone(bus,at+.098,1651,.21,.062,'wire')
       break
     case 'forge':
       for(let i=0;i<3;i++){
@@ -372,6 +405,28 @@ export function sound(name, position=0) {
       wind(bus,at+.183,root+(advance?7:0),.67,.142)
       break
     }
+    case 'gateHorn':
+      // Two clipped high calls above the lower, falling patrol signal.
+      for(const t of [at,at+.32]){
+        wind(bus,t,64,.28,.155)
+        wind(bus,t+.006,52,.29,.098)
+      }
+      wind(bus,at+.61,59,.43,.134)
+      break
+    case 'chargeHorn':
+      drum(bus,at,.164,true)
+      wind(bus,at,46,.37,.176)
+      wind(bus,at+.227,53,.54,.157)
+      break
+    case 'hammerLift':
+      drum(bus,at,.196)
+      tone(bus,at,109,.62,.135,'horn',174,.052,.25)
+      brush(bus,at,302,.53,.195,.16,1270)
+      break
+    case 'braceNow':
+      metal(bus,at,879,.126)
+      tone(bus,at+.025,1318,.251,.07,'wire')
+      break
     case 'fieldHorn':
       wind(bus,at+.18,50,.29,.135)
       wind(bus,at+.44,57,.59,.159)

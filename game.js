@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {bridgeShot,capeCharge,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {hammerReady,hammerWindow,bridgeShot,capeCharge,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -403,6 +403,7 @@ $('#end-orders').onclick=()=>{
  prepare(b.level);sound('select')
 }
 practiceOrders.forEach((v,i)=>v.onclick=()=>{
+ if(review.raid?.hammer&&!review.drill.started)sound('hammerLift')
  review.drill.order(i)
  sound(['retreat','hold','attack'][i])
 })
@@ -417,7 +418,9 @@ function drawPractice(r,dt){
  if(d.started&&!d.done&&!document.hidden){
   r.fraction+=dt*30
   while(r.fraction>=1&&!d.done){
+   const before=s.time
    d.advance();r.fraction--
+   if(hammerWindow(s,before))sound('braceNow')
    for(const [name,x,z,side,victim] of s.events){
     if(['hit','parry','heavy','block','fall','shaft','bow'].includes(name)){
      sound(name);burst(name,x,z,side,victim)
@@ -444,8 +447,9 @@ function drawPractice(r,dt){
   r.lastRally=rally
  }
  const duel=r.raid?.hammer
- const remaining=duel?(s.units.find(u=>u.overhead)?.impactAt??s.time)-s.time:0
- const parry=duel&&!d.outcome&&remaining<.87&&s.time>=s.guardReady&&s.order!==1
+ const marshal=duel&&s.units.find(u=>u.overhead)
+ const remaining=marshal?marshal.impactAt-s.time:0
+ const parry=duel&&!d.outcome&&remaining<=.87&&hammerReady(s,marshal)
  if(duel){
   caption($('#log-info'),d.outcome||(d.done?'Practice complete':d.started?'Hammer · '+Math.max(.1,remaining).toFixed(1)+'s':'Practice · Aldren'))
   caption($('#log-previous'),'')
@@ -844,7 +848,7 @@ function commitTap({unit,x}){
    if(!b.warning)banner('Rich seam · +18 on delivery',1.8)
   }else if(b.prospect(i)){
    recording.command('prospect',i)
-   sound('forge');vibrate(10)
+   sound('pouch');vibrate(10)
    if(!b.warning)banner('Rich load · +12 on delivery',1.1)
   }
  }else if(unit?.side===-1){
@@ -1089,9 +1093,10 @@ function frame(now){
  accumulator-=tick
  let time=b.time
  b.step(1/30);recording.step()
+ if(hammerWindow(b,time))sound('braceNow')
  if(time<165&&b.time>=165&&(!b.duel||b.daily))banner('Treasury · Gold income increased')
  for(let [name,x,z,value,victim,hits] of b.events){
- if(name==='ore'){sound('forge');vibrate(17);burst('ore',x,z);continue}
+ if(name==='ore'){sound('pick');vibrate(17);burst('ore',x,z);continue}
  if(name==='gold'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
  const label=document.createElement('span')
  label.className='deposit';label.textContent='+'+value
@@ -1137,7 +1142,7 @@ function frame(now){
  }
  if(name==='capeScout'){sound('watch');continue}
  if(name==='ridgeStart'){sound('watch');if(b.stage===4)banner(b.units.some(u=>u.type===3&&u.side===1)?'Knight coming · Hold or throw a javelin':'Knight coming · Train a Spearman',2.6);continue}
- if(name==='ridgeRaise'){sound('rally');continue}
+ if(name==='ridgeRaise'){sound('chargeHorn');continue}
  if(name==='ridge'){
   const stopped=value!=='hit'
   banner(value==='brace'?(b.stage===5?'Charge stopped · Guard the wagon':'Spears held · Attack now'):stopped?'Javelin stopped the charge':'Knight broke through',1.8)
@@ -1145,7 +1150,7 @@ function frame(now){
   if(!calm)impactPause=.067
   continue
  }
- if(name==='windup'){sound('rally');continue}
+ if(name==='windup'){sound('hammerLift');continue}
  if(name==='escort'){banner(hits?'Tower shield · Use a sword or javelin':'Hammer hit · Guards join the fight',2.4);sound('watch');continue}
  if(name==='fall'&&victim?.marshal&&!b.result){banner('Aldren fell · Break the gate',2.2);sound('bell')}
  if(name==='repel'){banner(b.bases[1].silentUntil>b.time&&b.bases[1].hp>0?'Parried · Tower bows silent for 6s':'Parried · Aldren is staggered · Attack',2);sound('upgrade');continue}
@@ -1198,12 +1203,12 @@ function frame(now){
  if(name==='rally'&&b.stage===15)sound('bell')
  if(name==='rally')banner(b.stage===15?'The Marshal has joined the defense':'Enemy reinforcements at the keep')
  if(name==='lastPatrol'){if(!b.warning)banner('Last patrol · The red tower is out of arrows',2.8);continue}
- if(name==='horn'){sound('rally');continue}
+ if(name==='horn'){sound('gateHorn');continue}
  if(name==='salvo'){if(victim)sound('watch');banner(value,2.1);continue}
  if(name==='reserve'&&b.stage<=3&&value==='21'){sound('watch');banner('Patrol incoming · Mix swords and bows',3);continue}
  if(name==='reserve'&&b.events.some(e=>e[0]==='ram'))continue
  if(name==='reserve'){sound('watch');banner(captains[b.level-1][0]+' sends '+[...value].map(i=>roster[i][0]).join(' + '));continue}
- sound(name==='incoming'?'bow':name,(x-position().focus)/position().width*2)
+ sound(name==='incoming'?'shaft':name,(x-position().focus)/position().width*2)
  burst(name,x,z,value,victim)
  }
  }
@@ -1262,7 +1267,7 @@ function frame(now){
  const marshal=b.stage===15&&b.units.find(u=>u.overhead)
  if(marshal&&!b.result){
   const remaining=marshal.impactAt-b.time
-  const prompt=b.order===1?'Shields raised':b.guardReady>=marshal.impactAt?'Hold to block':remaining<.9?'Hold now':'Prepare to Hold'
+  const prompt=b.order===1?'Shields raised':remaining>.87?'Prepare to Hold':hammerReady(b,marshal)?'Hold now to parry':'Hold to block'
   banner('Aldren · '+prompt+' · '+Math.max(.1,remaining).toFixed(1)+'s',.12)
  }
  $('#hud').classList.toggle('danger',!!(b.warning>0||marshal||rush)&&b.order!==1&&!b.result)

@@ -312,6 +312,27 @@ export function advanceCharge(b,u,dt){
  if(victims.length)b.events.push(['direct',victims[0].x,victims[0].z,u.type,null,victims.length])
 }
 
+// Use the Marshal's actual nearest target. An Archer can block the
+// blow, but only a melee defender can stagger him.
+export function hammerReady(b,u){
+ if(!u?.overhead||u.hp<=0||b.result||b.order===1||b.time<b.guardReady||u.impactAt<=b.time)return false
+ let target=b.bases[0],distance=target.hp>0?Math.abs(target.x-u.x):Infinity
+ for(const v of b.units){
+  if(v.side!==1||v.hp<=0)continue
+  const gap=Math.abs(v.x-u.x)
+  if(gap<distance){target=v;distance=gap}
+ }
+ return target.type>0&&target.type!==2&&distance<=u.range
+}
+// Use simulation time so a delayed sound cannot outlive a cancelled blow.
+export function hammerWindow(b,before){
+ if(b.stage!==15)return false
+ const u=b.units.find(v=>v.overhead)
+ if(!hammerReady(b,u))return false
+ const start=Math.max(b.guardReady,u.impactAt-.87)
+ return before<start&&b.time>=start
+}
+
 // Tapping Hold stops our advance. Count only the enemy's travel time,
 // then its windup. A moving target or a kill can still spoil the swing.
 export function guardCue(b){
