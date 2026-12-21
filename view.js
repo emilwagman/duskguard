@@ -1,4 +1,4 @@
-import {inkPass} from './ink.js'
+import {figureLight,inkPass} from './ink.js'
 import {campFrame,campProps} from './camp.js'
 import {volleyRadius} from './battle.js'
 import {beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
@@ -47,6 +47,7 @@ const capacities=[4700,2400,1500,1400,600,850,2300,600]
 const pools=shape.map((g,i)=>{
  const lit=![4,5,7].includes(i)
  const mesh=new T.InstancedMesh(g,lit?new T.MeshStandardMaterial({flatShading:true,roughness:.72}):new T.MeshBasicMaterial({fog:false}),capacities[i])
+ if(lit)mesh.figureWeight=figureLight(mesh)
  mesh.castShadow=lit
  mesh.frustumCulled=false
  scene.add(mesh)
@@ -54,11 +55,12 @@ const pools=shape.map((g,i)=>{
 })
 const ink=inkPass(R,pools)
 const obj=new T.Object3D(),color=new T.Color()
-let pose
+let pose,figure=0
 function draw(i,c,x,y,z,w,h=w,d=w,r=0,a=0){
  const m=pools[i]
  if(m.count>=capacities[i])return
  obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(0,a,r);obj.updateMatrix()
+ if(m.figureWeight)m.figureWeight.array[m.count]=figure
  m.setMatrixAt(m.count,obj.matrix);m.setColorAt(m.count++,color.set(c))
  // Retain only the most recent pose, without meters and selection highlights.
  if(pose&&i!==5&&y>.09&&pose.count*10<pose.parts.length){
@@ -169,6 +171,7 @@ export function pick(e,b,padding=0,nearby=null){
 const poses=new Map()
 let fallen=[],salvo=[],footfalls=new WeakMap(),frameId=0
 function beginFighter(u,p,b){
+ figure=u.ram?98:255
  ink.begin(u,b)
  const scale=u.type===4?1.22:1
  shadow(p.x,p.z,1.96*scale,1.04*scale)
@@ -185,7 +188,7 @@ function beginFighter(u,p,b){
   }
  }
 }
-function endFighter(){ink.end();pose=null}
+function endFighter(){figure=0;ink.end();pose=null}
 function casualties(b,dt){
  for(const [u,p] of poses)if(p.frame!==frameId){
   poses.delete(u)
@@ -206,6 +209,7 @@ function casualties(b,dt){
   const x=p.x-p.side*(.42+1.49*p.launch)*drop
   if(age>=duration&&age-dt<duration)dust(x-p.side,p.z,.13,1.54+p.launch)
   if(age<1.17)shadow(x-p.side*drop,p.z,2+1.01*drop,1.09)
+  figure=Math.round((p.ram?98:255)*(1-drop))
   for(let k=0;k<p.count*10;k+=10){
    const a=p.parts,xx=a[k+2],yy=a[k+3]
    if(p.ram){
@@ -218,6 +222,7 @@ function casualties(b,dt){
    draw(a[k],a[k+1],x+xx*cs-yy*sn,base+xx*sn+yy*cs,a[k+4],a[k+5],a[k+6],a[k+7],a[k+8]+angle,a[k+9])
   }
  }
+ figure=0
  if(fallen.length)fallen=fallen.filter(p=>p.age<1.41)
 }
 function dust(x,z,y,size){
@@ -621,7 +626,8 @@ export function renderCamp(b,t){
  for(const m of pools)m.count=0
  for(const m of decals)m.count=0
  b.time=t
- const ctx={b,t,draw,light,still,focus:x,width:w,height:h,beginFighter(u,p){
+ const ctx={b,t,draw,light,still,focus:x,width:w,height:h,endFighter(){figure=0},beginFighter(u,p){
+  figure=155
   shadow(p.x,p.z,1.7,.92);shadow(p.x,p.z,.97,.59)
  }}
  landscape({...ctx,b:{stage:0,level:1},rise:y-h*.126})
@@ -633,7 +639,8 @@ export function renderCamp(b,t){
 function submit(camera){
  for(const m of [...pools,...decals]){
   if(!m.count)continue
-  for(const attr of [m.instanceMatrix,m.instanceColor]){
+  for(const attr of [m.instanceMatrix,m.instanceColor,m.figureWeight]){
+   if(!attr)continue
    attr.clearUpdateRanges()
    attr.addUpdateRange(0,m.count*attr.itemSize)
    attr.needsUpdate=true
@@ -662,7 +669,7 @@ export function renderDispatch(target,b){
  for(const m of pools)m.count=0
  for(const m of decals)m.count=0
  trails.begin();trails.end()
- const ctx={b,t,draw,light,still,portrait:true,focus:x,width:W,height:H,beginFighter(u,p){shadow(p.x,p.z,1.62,.87)}}
+ const ctx={b,t,draw,light,still,portrait:true,focus:x,width:W,height:H,endFighter(){figure=0},beginFighter(u,p){figure=155;shadow(p.x,p.z,1.62,.87)}}
  landscape({...ctx,rise:b.fitting?.43:y-H*.126})
  terrain(ctx)
  actors(ctx)

@@ -62,7 +62,7 @@ export function inkPass(renderer,pools){
      gl_FragColor=vec4(vec3(1.,.87,.55),.09);
     }else if(key>c){
      float weight=dot(step(vec4(c+.5),n),vec4(.25));
-     gl_FragColor=vec4(vec3(.032,.025,.065),high>c?.47+.36*weight:.17);
+     gl_FragColor=vec4(vec3(.032,.025,.065),high>c?.62+.30*weight:.25);
     }else if(c>0.){
      gl_FragColor=vec4(vec3(.062,.066,.148),.36*center.g*center.g);
     }else discard;
@@ -112,4 +112,31 @@ export function inkPass(renderer,pools){
    renderer.autoClear=true
   }
  }
+}
+
+// Units share draw calls with the keep and scenery. Tag only their pieces,
+// preserving the landscape's own lighting and the existing depth pass.
+export function figureLight(mesh){
+ const weight=new T.InstancedBufferAttribute(new Uint8Array(mesh.instanceMatrix.count),1,true)
+ weight.setUsage(T.DynamicDrawUsage)
+ mesh.geometry.setAttribute('figureWeight',weight)
+ mesh.material.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute float figureWeight; varying float figure;\n'+shader.vertexShader.replace(
+   '#include <begin_vertex>','#include <begin_vertex>\nfigure=figureWeight;')
+  shader.fragmentShader='varying float figure;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   if(figure>0.){
+    // Cool skylight on caps, warm reflected light on faces. The normal
+    // is in camera space, so the highlight stays on the readable edge.
+    float key=dot(normal,vec3(-.44,.72,.53));
+    float bounce=.105+.405*smoothstep(-.4,.42,key);
+    float edge=1.-abs(normal.z);
+    float rim=edge*edge*smoothstep(-.12,.64,normal.y-.35*normal.x);
+    vec3 dyed=diffuseColor.rgb;
+    float pigment=max(dyed.r,max(dyed.g,dyed.b))-min(dyed.r,min(dyed.g,dyed.b));
+    vec3 fill=dyed*vec3(1.,1.02,1.08)*(bounce+.20*smoothstep(.04,.26,pigment));
+    outgoingLight+=figure*(fill+vec3(.58,.42,.24)*rim);
+   }
+   #include <opaque_fragment>`)
+ }
+ return weight
 }

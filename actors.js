@@ -541,7 +541,7 @@ function batteringRam({draw,b,still},u,p){
  p.crown=2.98-z*.25
 }
 
-function fighter({draw,b,t,selected,still,after=0,shot},u,p){
+function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const {x,z,phase}=p,k=u.type,s=p.facing
   const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
@@ -624,9 +624,13 @@ function fighter({draw,b,t,selected,still,after=0,shot},u,p){
   const step=Math.cos(tau*gait)*pace
   const breath=Math.sin(t*3.1+phase)
   // Once safe, the miner turns to the archer and tips his cap.
-  const thanks=still||u.saluteAt==null?-1:b.time-u.saluteAt
+  // In camp the miner tips his cap, then the swordsman raises his blade
+  // to the standard. Map portraits and field poses keep their own clocks.
+  const camp=b.camp&&!portrait&&!still?t%12:-1
+  const reply=blade?smooth((camp-2.24)/.52)*(1-smooth((camp-3.68)/.65)):0
+  const thanks=miner&&camp>=0?camp-1:still||u.saluteAt==null?-1:b.time-u.saluteAt
   const salute=smooth((thanks-.23)/.33)*(1-smooth((thanks-1.22)/.4))
-  const nodDown=smooth((thanks-.53)/.28)*(1-smooth((thanks-.89)/.32))
+  const nodDown=reply*.35+smooth((thanks-.53)/.28)*(1-smooth((thanks-.89)/.32))
   const mining=miner&&!u.moving&&!u.load&&Math.abs(u.x+16)<.8
   // The delivery timer continues while walking. Strike just before loading,
   // even when a short walk leaves less than a full swing at the seam.
@@ -788,18 +792,27 @@ function fighter({draw,b,t,selected,still,after=0,shot},u,p){
     const nod=.024*step+.016*breath+.055*wind-.032*hit
     const cx=headX,cy=headY+nod
     const beard=axe||miner||style===1||style===3
-    part(1,skin,cx,cy,0,.496,.546,.489)
-    part(1,skin,cx+.228,cy-.024,.063,.154,.128,.145)
-    part(1,beard?hair:skin,cx+.05,cy-.159,.018,.391,beard?.306:.215,.414,.16)
-    part(0,black,cx+.138,cy+.025,.194,.06,.085,.043)
-    part(0,hair,cx+.128,cy+.089,.197,.145,.047,.044,-.23-wind*.16)
-    part(1,miner?hide:ranger?ink:hair,cx-.139,cy+.046,-.024,.329,.474,.497)
-    part(1,skin,cx-.086,cy-.027,.234,.119,.149,.092)
+    // Keep eyes legible at landscape height. Scale the head about
+    // the collar without moving the hands, the quiver or the backpack.
+    function face(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
+      const size=armored?1.09:1.16
+      part(i,c,cx+(a-cx)*size,cy+(y-cy+.23)*size-.23,l*size,w*size,h*size,d*size,r,turn)
+    }
+    face(1,skin,cx,cy,0,.496,.546,.489)
+    face(1,skin,cx+.228,cy-.024,.063,.154,.128,.145)
+    face(1,beard?hair:skin,cx+.05,cy-.159,.018,.391,beard?.306:.215,.414,.16)
+    const blink=!still&&(damage>.58||((t+phase*1.7)%4.13<.106&&wind<.12))
+    face(0,black,cx+.152,cy+.008,.218,.074,blink?.022:.093,.054,-.08)
+    if(!beard)face(0,0x52291f,cx+.194,cy-.106,.156,.109,cheer>.2?.064:.031,.049,.12+cheer*.22)
+    face(0,0x381e19,cx+.143,cy+.087+.037*cheer,.218,.165,.052,.054,-.23-wind*.21+.21*cheer)
+    face(1,miner?hide:ranger?ink:hair,cx-.139,cy+.046,-.024,.329,.474,.497)
+    face(1,skin,cx-.086,cy-.027,.234,.119,.149,.092)
     if(miner){
       const tip=salute*.31
-      if(salute>0)part(1,hair,cx-.032,cy+.17,0,.47,.216,.44)
-      part(1,0xe3c691,cx-.055-.08*tip,cy+.211+.32*tip,0,.579,.288,.527,.113+tip)
-      part(6,coat,cx-.023,cy+.16+.32*tip,0,.59,.109,.568,tip)
+      if(salute>0)face(1,hair,cx-.032,cy+.17,0,.47,.216,.44)
+      face(1,0xe3c691,cx-.055-.08*tip,cy+.211+.32*tip,0,.579,.288,.527,.113+tip)
+      face(6,coat,cx-.023,cy+.16+.32*tip,0,.59,.109,.568,tip)
+      face(6,0xb78850,cx+.035-.08*tip,cy+.113+.32*tip,0,.769,.06,.684,tip,.39)
       part(0,oak,-.227+lean*.53,shoulder-.128,-.036,.315,.478,.4,.166)
       for(const j of sides)part(0,bronze,-.227+lean*.53,shoulder-.141+j*.153,-.036,.35,.049,.427,.166)
       if(mine){
@@ -822,26 +835,26 @@ function fighter({draw,b,t,selected,still,after=0,shot},u,p){
       }
       if(u.load)for(const a of sides)part(1,a===1?brass:gilt,-.308+lean*.5+.059*a,shoulder+.169,.078*a,.187,.178,.187)
     }else if(ranger){
-      part(1,cloth,cx-.068,cy+.189,0,.633,.406,.594)
-      part(2,cloth,cx-.356,cy+.22,0,.399,.531,.455,1.289)
+      face(1,cloth,cx-.068,cy+.189,0,.633,.406,.594)
+      face(2,cloth,cx-.356,cy+.22,0,.399,.531,.455,1.289)
       part(6,hide,lean-.359,shoulder-.083,-.255,.217,.742,.234,.492)
       for(let i=0;i<3;i++)part(0,0xffe6ad,lean-.531-i*.085,shoulder+.351+i*.027,-.23,.061,.345,.056,.344+i*.119)
     }else if(armored){
       // Iron skullcaps leave the footmen's faces visible among the spears.
-      part(1,plate,cx-.046,cy+.153,0,.591,.454,.586)
-      part(6,silk,cx-.037,cy+.216,0,.626,.124,.612,0,.39)
-      part(6,stage>=13?gilt:trim,cx-.019,cy+.137,0,.628,.055,.614,0,.39)
-      part(1,plate,cx-.177,cy-.024,.184,.236,.319,.19,.28)
+      face(1,plate,cx-.046,cy+.153,0,.591,.454,.586)
+      face(6,silk,cx-.037,cy+.216,0,.626,.124,.612,0,.39)
+      face(6,stage>=13?gilt:trim,cx-.019,cy+.137,0,.628,.055,.614,0,.39)
+      face(1,plate,cx-.177,cy-.024,.184,.236,.319,.19,.28)
     }else{
-      part(1,hair,cx-.041,cy+.198,0,.558,.293,.534)
-      part(1,hair,cx+.108,cy+.233,0,.339,style===2?.324:.201,.445,.34)
+      face(1,hair,cx-.041,cy+.198,0,.558,.293,.534)
+      face(1,hair,cx+.108,cy+.233,0,.339,style===2?.324:.201,.445,.34)
       if(axe){
-        part(1,hair,cx+.106,cy-.267,0,.4,.373,.459,.27)
-        part(6,silk,cx-.035,cy+.154,0,.64,.116,.61)
+        face(1,hair,cx+.106,cy-.267,0,.4,.373,.459,.27)
+        face(6,silk,cx-.035,cy+.154,0,.64,.116,.61)
         link(0,silk,cx-.27,cy+.153,cx-.567,cy+.08+.065*step,.06,.12)
       }
       if(buckler){
-        part(6,cloth,cx-.031,cy+.143,0,.602,.103,.58,-.058,.39)
+        face(6,cloth,cx-.031,cy+.143,0,.602,.103,.58,-.058,.39)
         link(0,coat,cx-.244,cy+.146,cx-.497,cy+.078+.045*step,.06,.091)
       }
     }
@@ -856,12 +869,12 @@ function fighter({draw,b,t,selected,still,after=0,shot},u,p){
   const reach=extend+.21*distance
   const overhead=heavy&&(u.overhead||u.rushing)?wind:0
   const gx=(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
-  const gy=(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
+  const gy=.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
   const grip=miner?(mining?-.27+2.52*dig:.411):
     counter?.69+.87*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.536*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
-  const angle=grip+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
+  const angle=grip-.45*reply+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
   const dx=Math.sin(angle),dy=Math.cos(angle)
   const drawstring=(1-settle)*(aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045))
   const raised=(1-settle)*(aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit)
@@ -995,6 +1008,12 @@ function fighter({draw,b,t,selected,still,after=0,shot},u,p){
       part(6,iron,ax-.18*dx,ay-.18*dy,.28,.135,.179,.133,-angle)
       p.tipX=x+s*(ax+.51*dy)*f;p.tipY=(ay-.51*dx)*f
     }else if(blade){
+      if(reply>.9&&light){
+        const q=clamp((camp-2.75)/.6)
+        const along=length*(.23+.82*q)
+        const size=Math.sin(Math.PI*q)
+        if(size>.01)light(0xffe6a3,x+s*(gx+dx*along)*f,(gy+dy*along)*f,z+.41*f,.54*size)
+      }
       part(1,oldIron?oak:brass,gx-.214*dx,gy-.214*dy,.28,.126)
       part(3,cuttingEdge,ax,ay,.28,weapon?.181:.157,.333,.107,-angle)
       part(0,weapon>=2?gilt:armored?brass:iron,gx+.128*dx,gy+.128*dy,.287,weapon>=2?.585:.424,.086,.144,-angle)
