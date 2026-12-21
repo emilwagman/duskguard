@@ -368,7 +368,8 @@ function fighter({draw,b,t,selected,still},u,p){
   const mine=miner?kit?.[0]||0:0
   const armor=miner?0:kit?.[1]||0
   const weapon=miner?0:kit?.[2]||0
-  const cuttingEdge=weapon?0xf9f3dd:silver
+  const oldIron=blade&&u.side===1&&stage<3&&!weapon
+  const cuttingEdge=oldIron?0xa89880:weapon?0xf9f3dd:silver
   const style=Math.round(phase/2.39)%4
   const hair=axe?0x9b3b14:[0x3c2119,0x94421e,0x281e1a,0x784121][style]
   const f=(u.boss?1.23:axe?1.145:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
@@ -701,14 +702,14 @@ function fighter({draw,b,t,selected,still},u,p){
       part(2,iron,gx-.878*dx,gy-.878*dy,-.19,.105,.172,.105,Math.PI-angle)
     }
   }else{
-    const length=miner?.812:axe?1.275:heavy?1.161:.965,ax=gx+dx*length,ay=gy+dy*length
+    const length=miner?.812:axe?1.275:heavy?1.161:oldIron?.744:.965,ax=gx+dx*length,ay=gy+dy*length
     if(!miner){
       p.tipX=x+s*(blade?ax+.181*dx:ax+.295*dy)*f
       p.tipY=(blade?ay+.181*dy:ay-.295*dx)*f
       p.tipZ=z+.28*f
     }
     link(0,hide,gx-.214*dx,gy-.214*dy,gx,gy,.278,.078)
-    link(0,blade?(weapon?cuttingEdge:edge):oak,gx,gy,ax,ay,.28,blade?(weapon?.176:.145):.098)
+    link(0,blade?(oldIron?0x887568:weapon?cuttingEdge:edge):oak,gx,gy,ax,ay,.28,blade?(weapon?.176:.145):.098)
     if(miner){
       if(mining&&!still){
         const age=((stroke+tau*4-Math.PI/2)%tau)/6.8
@@ -731,11 +732,12 @@ function fighter({draw,b,t,selected,still},u,p){
       part(6,iron,ax-.18*dx,ay-.18*dy,.28,.135,.179,.133,-angle)
       p.tipX=x+s*(ax+.51*dy)*f;p.tipY=(ay-.51*dx)*f
     }else if(blade){
-      part(1,brass,gx-.214*dx,gy-.214*dy,.28,.126)
+      part(1,oldIron?oak:brass,gx-.214*dx,gy-.214*dy,.28,.126)
       part(3,cuttingEdge,ax,ay,.28,weapon?.181:.157,.333,.107,-angle)
       part(0,weapon>=2?gilt:armored?brass:iron,gx+.128*dx,gy+.128*dy,.287,weapon>=2?.585:.424,.086,.144,-angle)
       if(weapon===3)part(1,gilt,gx-.214*dx,gy-.214*dy,.28,.203)
-      if(armored)link(0,silver,gx+.17*dx,gy+.17*dy,ax,ay,.342,.035)
+      if(blade&&!oldIron&&u.side===1)link(0,0xfff8de,gx+.17*dx,gy+.17*dy,ax,ay,.358,.041)
+      else if(armored)link(0,silver,gx+.17*dx,gy+.17*dy,ax,ay,.342,.035)
     }else{
       part(0,iron,ax,ay,.278,.434,.218,.193,-angle)
       part(0,plate,ax+dy*.223,ay-dx*.223,.279,.114,.281,.244,-angle)

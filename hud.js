@@ -50,7 +50,7 @@ const sword = `   <g transform="rotate(22 72 48)">
    </g>`
 // The levy starts in a plain wool shirt. Its first campaign issue is a
 // cloth headband and buckler. The mail portrait comes with the skullcap.
-const levy = (buckler) => `
+const levy = (buckler,iron) => `
   <path fill="url(#cloth)" stroke="#0f1c32" stroke-width="1.5" d="M1 88Q3 62 17 56L30 49 48 53 60 51Q77 57 84 87Z"/>
   <path fill="#557cc1" d="M3 83Q6 58 26 55L36 62 25 61 19 67 21 86H15L15 67Z"/>
   <path fill="#112444" d="M25 86L20 65 34 86ZM47 60 53 72 64 54 49 57Z"/>
@@ -66,7 +66,7 @@ const levy = (buckler) => `
   <path fill="#8da7d9" d="M18 20Q41 13 61 19L60 20Q38 16 18 23Z"/>
   <circle cx="12" cy="79" r="22" fill="url(#steel)" stroke="#1b2435" stroke-width="2"/>
   <circle cx="12" cy="79" r="17" fill="url(#cloth)"/><circle cx="12" cy="79" r="9" fill="url(#steel)"/>`:''}
-  ${sword}
+  ${iron?`<g transform="rotate(22 72 48)"><path fill="#947157" stroke="#382718" d="M68 64V94H76V64Z"/><path fill="#84796c" stroke="#322c27" d="M65 64 66 30 77 19 79 64Z"/><path fill="#d0be9e" d="M66 63V30L77 19 70 34 69 63Z"/><path fill="#674b35" stroke="#382718" d="M56 61H87V67H56Z"/></g>`:sword}
 `
 const portraits = [
   // A leather cap, linen shirt and the long double-ended pick of a miner.
@@ -152,7 +152,7 @@ export function bust(i,stage=15) {
       '<stop offset="'+n/(shades.length-1)+'" stop-color="'+color+'"/>').join('')+'</linearGradient>'
   ).join('')
   const rings = '<pattern id="'+id+'links" width="5" height="4" patternUnits="userSpaceOnUse"><path d="M0 0Q2 4 5 0M-2 2Q0 5 2 2M2 2Q4 5 7 2" stroke="#bbc7cf" stroke-opacity=".52" stroke-width=".85" fill="none"/></pattern>'
-  const art=i===1&&stage<7?levy(stage>=4):portraits[i]
+  const art=i===1&&stage<7?levy(stage>=4,stage<3):portraits[i]
   return svg('100 86','portrait','<defs>'+gradients+rings+'</defs>'+art.replaceAll('url(#','url(#'+id))
 }
 

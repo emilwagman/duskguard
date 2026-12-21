@@ -8,6 +8,10 @@ export function recruitAfter(b){
  const next=stages[b.stage]?.[2]
  if(next>b.limit)return next-1
 }
+export function practiceAfter(b){
+ if(b?.stage===2&&b.result===1&&!b.oath&&!b.watch&&!b.daily)return 1
+ return recruitAfter(b)
+}
 const exercises={
  2:['Aim past the guard at the red archer.','Your shot reached the back line. Keep archers behind swords.'],
  3:['Throw a javelin at the knight.','A javelin hits knights especially hard. Keep spears in front.'],
@@ -105,5 +109,46 @@ export function rescue(arms=0){
   get message(){
    if(done)return success?'Miner saved! One aimed shot stops a Woodsman.':'The axe landed first. Shoot while he’s running.'
    return fired?'Arrow away!':'Stop the Woodsman before he hits the miner.'
+  }}
+}
+
+// Practice a real Hold transition against a single approaching swordsman.
+// A second tap after the approach begins is the player's timing decision.
+export function steelDrill(arms=0){
+ const state=battle(3,[0,0,0],1,false,false,113)
+ const hero=state.selected=state.units.find(u=>u.type===1&&u.side===1)
+ const foe=state.units.find(u=>u.type===1&&u.side===-1)
+ state.arms=arms;state.units=[hero,foe];state.veins=0
+ hero.x=-1.1;foe.x=4.2;hero.z=foe.z=0
+ state.command(2)
+ let started=false,fired=false,done=false,success=false
+ function fire(){
+  if(done||fired)return false
+  if(!started){started=true;return true}
+  state.command(1)
+  fired=true
+  return true
+ }
+ function step(dt){
+  state.events.length=0
+  state.time+=dt
+  if(done||!started)return
+  foe.moving=foe.x-hero.x>foe.range+.001
+  if(foe.moving){
+   foe.x=Math.max(hero.x+foe.range,foe.x-2.6*dt)
+   foe.walk+=10*dt
+  }else attack(state,foe,hero)
+  if(hero.hp<hero.max){
+   done=true
+   success=foe.hp<foe.max
+  }
+ }
+ return {state,fire,step,steel:true,get started(){return started},get fired(){return fired},
+  get skill(){return started?'Hold':'Face opponent'},get success(){return success},get done(){return done},
+  get message(){
+   if(done)return success?'Riposte! Your sword struck back.':fired?'Too early. Wait until he is closer.':'Too late. Tap Hold as he closes in.'
+   if(!started)return 'Your new blade strikes back after a close parry.'
+   if(fired)return 'Braced'
+   return foe.x-hero.x<2.66?'Hold now!':'Wait for him to come close.'
   }}
 }

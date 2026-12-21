@@ -97,6 +97,14 @@ export function attack(b,u,target){
   hurt(b,target,damage*.12,'parry')
   assist(b,'parry',target)
   u.cd+=.45
+  // Stonebridge steel grants one close counter per sword per parry window.
+  if(b.stage>=3&&target.type===1&&target.hp>0&&target.counterUntil!==b.guardUntil&&Math.abs(u.x-target.x)<=target.range){
+   target.counterUntil=b.guardUntil
+   target.directAt=target.hit=b.time
+   target.aimX=u.x
+   hurt(b,u,target.damage,'hit')
+   b.events.push(['riposte',u.x,u.z])
+  }
   b.parries++
   return
  }
