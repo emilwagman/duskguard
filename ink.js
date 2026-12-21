@@ -71,33 +71,37 @@ export function inkPass(renderer,pools){
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
  quad.frustumCulled=false
  edges.add(quad)
- let serial=0,id=0,active=false
+ let serial=0,id=0,full=false
  return {
   reset(enable){
-   active=enable;serial=0
-   if(active)for(const g of groups){g.start=g.src.count;g.mesh.count=0}
+   full=enable;serial=0
+   for(const g of groups)g.mesh.count=0
   },
   begin(u,b){
-   if(active)id=u===b.selected?255:u===(b.aim?.target??b.marked)?254:++serial
+   id=u===b.selected?255:u===(b.aim?.target??b.marked)?254:full?++serial:0
+   // Gatehouses and markers are also batched by actors(). Only include
+   // geometry emitted between this fighter's begin and end callbacks.
+   if(id)for(const g of groups)g.start=g.src.count
   },
   end(){
-   if(!active)return
-   for(const g of groups){
-    const end=g.src.count-g.start
-    g.attr.array.fill(id,g.mesh.count,end)
-    g.mesh.count=end
+   if(!id)return
+   for(const {src,mesh,attr,start} of groups){
+    const count=src.count-start
+    if(!count)continue
+    mesh.instanceMatrix.array.set(src.instanceMatrix.array.subarray(start*16,src.count*16),mesh.count*16)
+    attr.array.fill(id,mesh.count,mesh.count+count)
+    mesh.count+=count
    }
   },
   render(camera){
-   if(!active||!groups.some(g=>g.mesh.count))return
+   if(!groups.some(g=>g.mesh.count))return
    const w=renderer.domElement.width,h=Math.ceil(renderer.domElement.height*.625)
    mask.setSize(w,h)
    pixel.set(1/w,1/h)
-   for(const {src,mesh,attr,start} of groups){
+   for(const {mesh,attr} of groups){
     mesh.visible=mesh.count>0
     if(!mesh.visible)continue
     const m=mesh.instanceMatrix
-    m.array.set(src.instanceMatrix.array.subarray(start*16,(start+mesh.count)*16))
     for(const a of [m,attr]){
      a.clearUpdateRanges()
      a.addUpdateRange(0,mesh.count*a.itemSize)
@@ -139,4 +143,14 @@ export function figureLight(mesh){
    #include <opaque_fragment>`)
  }
  return weight
+}
+
+// Compose translation, Y then Z Euler rotation and scale directly into
+// a column-major instance buffer. The battlefield never rotates parts on X.
+export function partMatrix(m,k,x,y,z,w,h,d,r,a){
+ const c=Math.cos(r),s=Math.sin(r),ca=a?Math.cos(a):1,sa=a?Math.sin(a):0
+ m[k]=ca*c*w;m[k+1]=s*w;m[k+2]=-sa*c*w;m[k+3]=0
+ m[k+4]=-ca*s*h;m[k+5]=c*h;m[k+6]=sa*s*h;m[k+7]=0
+ m[k+8]=sa*d;m[k+9]=0;m[k+10]=ca*d;m[k+11]=0
+ m[k+12]=x;m[k+13]=y;m[k+14]=z;m[k+15]=1
 }

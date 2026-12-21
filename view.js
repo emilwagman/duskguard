@@ -1,4 +1,4 @@
-import {figureLight,inkPass} from './ink.js'
+import {figureLight,inkPass,partMatrix} from './ink.js'
 import {campFrame,campProps} from './camp.js'
 import {volleyRadius,fireTarget} from './battle.js'
 import {mineOrder,beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
@@ -55,13 +55,25 @@ const pools=shape.map((g,i)=>{
 })
 const ink=inkPass(R,pools)
 const obj=new T.Object3D(),color=new T.Color()
+// Thousands of kit parts share the same few pigments. Convert each sRGB
+// swatch once instead of repeating three gamma conversions per part.
+const swatches=new Map()
+function pigment(c){
+ if(typeof c!=='number')return color.set(c)
+ let tint=swatches.get(c)
+ if(!tint){
+  if(swatches.size>=512)return color.set(c)
+  tint=new T.Color(c);swatches.set(c,tint)
+ }
+ return tint
+}
 let pose,figure=0
 function draw(i,c,x,y,z,w,h=w,d=w,r=0,a=0){
  const m=pools[i]
  if(m.count>=capacities[i])return
- obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(0,a,r);obj.updateMatrix()
+ partMatrix(m.instanceMatrix.array,m.count*16,x,y,z,w,h,d,r,a)
  if(m.figureWeight)m.figureWeight.array[m.count]=figure
- m.setMatrixAt(m.count,obj.matrix);m.setColorAt(m.count++,color.set(c))
+ m.setColorAt(m.count++,pigment(c))
  // Retain only the most recent pose, without meters and selection highlights.
  if(pose&&i!==5&&y>.09&&pose.count*10<pose.parts.length){
   const k=pose.count++*10,parts=pose.parts
