@@ -17,6 +17,7 @@ export const captains=[
 ]
 // The briefing must describe the patrols that actually appear in Story.
 export function missionBrief(stage,brief,story){
+ if(!story&&stage===5)return 'Guard the wagon for 95s. Advance past the mine or use Long shot to silence the lookout.'
  if(!story&&stage===12)return 'Defend for 145s. Break the two rams with Knights or roll a log under their wheels.'
  if(!story&&stage===9)return 'Take the port in 155s. Hit the dock beacon with Volley to stop the landing.'
  if(!story&&stage===7)return 'Keep two troops past the flag for 4s to stop the tower shields. Swords and javelins break them.'
@@ -106,10 +107,29 @@ export function encounter(b,dt,add,power){
    b.events.push(['bridge',17,0])
   }
  }
+ // A lookout descends from the pass only if the road is unguarded.
+ // The player can take the road early, advance on him or use Long shot.
+ if(winterEscort(b)&&time>=52&&time-dt<52&&
+    !b.units.some(u=>u.side===1&&u.hp>0&&u.type&&u.x>=-6)&&
+    b.units.filter(u=>u.side<0).length<17){
+  const scout=add(-1,1,-5.3)
+  b.bases[1].lookoutSent=true
+  scout.lookout=true;scout.hp=scout.max=60
+  b.events.push(['lookout',scout.x,scout.z])
+ }
+ if(winterEscort(b)&&time>=60&&time-dt<60){
+  const scout=b.units.find(u=>u.lookout&&u.hp>0&&!u.callAt)
+  if(scout){
+   scout.callAt=time;b.bases[1].ambush=true
+   const slots=17-b.units.filter(u=>u.side<0).length
+   for(let i=0;i<Math.min(3,slots);i++)add(-1,1,scout.x+1+i*.82)
+   b.events.push(['ambush',scout.x,scout.z])
+  }
+ }
  if(stage===5&&!b.daily&&time>=61&&time-dt<61){
   // The final wagon is still exposed. The raiders send a column of
   // shields first, with bowmen and swords following close behind.
-  for(const [i,type] of [3,3,2,2,1].entries())add(-1,type,17+i*.75)
+  for(const [i,type] of (b.bases[1].lookoutSent?[3,3,2]:[3,3,2,2,1]).entries())add(-1,type,17+i*.75)
   b.events.push(['wagon',18,0])
  }
  if(stage===4&&b.duel&&!b.daily&&time>=5&&time-dt<5){
@@ -235,13 +255,13 @@ export function encounter(b,dt,add,power){
 }
 
 // A victory, an intact keep and a mission-specific feat earn separate stars.
-export function feat(n){
+export function feat(n,story=false){
  return [
   ['Lose at most eight soldiers',b=>b.losses<=8],
   ['Block one volley',b=>b.blocks>0],
   ['Take the mill within 2:30',b=>b.time<=150],
   ['Finish with three Spearmen',b=>count(b,3)>=3],
-  ['Keep the gate undamaged',b=>b.bases[0].hp>=1000],
+  story?['Keep the gate undamaged',b=>b.bases[0].hp>=1000]:['Prevent the ambush and avoid delays',b=>!b.bases[1].ambush&&!b.wagonWait],
   ['Block two volleys',b=>b.blocks>=2],
   ['Take the road within 2:10',b=>b.time<=130],
   ['Finish with two Knights',b=>count(b,4)>=2],

@@ -618,7 +618,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const axe=u.woodsman,miner=k===0,blade=k===1&&!axe,ranger=k===2,guard=k===3,heavy=k===4
   // Dress the levy by campaign chapter. Keep combat motion independent of kit.
   const stage=b.stage??15,melee=axe||blade||guard||heavy
-  const buckler=blade&&stage>=4,armored=guard||heavy||(blade&&stage>=7)
+  const buckler=blade&&stage>=4&&!u.lookout,armored=guard||heavy||(blade&&stage>=7)
   const veteran=blade&&stage>=10
   // Use the deployed company's forge ranks, including in checkpoints and replays.
   const kit=u.side>0?b.perks:null
@@ -957,7 +957,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   }
   // Paired grips on long tools, high string hand for a longbow draw.
   // Will carries the horn at his hip and lifts it to answer the rescue.
-  const horn=u.caller&&!b.daily
+  const horn=(u.caller||u.lookout)&&!b.daily
   const age=horn&&u.callAt!=null&&!still?b.time-u.callAt:-1
   const call=smooth(age/.24)*(1-smooth((age-1.23)/.33))
   const lift=call*(1-wind)*(1-hit)+.5*duck

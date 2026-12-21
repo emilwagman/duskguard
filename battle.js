@@ -35,7 +35,7 @@ function burn(u,dt){
  u.burnLeft=Math.max(0,u.burnLeft-dt)
 }
 export function troopName(u){
- return u?.pavise?'Tower shield':u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
+ return u?.lookout?'Lookout':u?.pavise?'Tower shield':u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
 }
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
 export const stages=[
@@ -92,7 +92,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
  initTerrain(b)
- if(winterEscort(b))b.brief='Defend the gate for 95s. Keep two fighters alive to guard the wagon at the mine or risk a delay of up to 10s.'
+ if(winterEscort(b))b.brief='Advance or use Long shot to stop the horn. Keep two guards alive as the wagon passes the mine.'
  b.rollLog=()=>rollLog(b)
  b.passReady=0;b.skillReady=0;b.guardUntil=0;b.guardReady=0;b.parries=0
  b.regroup=false
@@ -592,6 +592,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   }
   continue
  }
+ if(u.lookout&&(!u.callAt||b.time-u.callAt<1.5))continue
  if(u.staggerUntil>b.time)continue
  if(u.ram){
   const gate=b.bases[0]

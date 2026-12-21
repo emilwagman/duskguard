@@ -3,7 +3,7 @@ import {campFrame,campProps} from './camp.js'
 import {volleyRadius,fireTarget} from './battle.js'
 import {beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
-import {firstClash,bridgeShot,shieldShot,reach,ridgeGuard,shotRise} from './contact.js'
+import {firstClash,bridgeShot,lookoutShot,shieldShot,reach,ridgeGuard,shotRise} from './contact.js'
 import {convoy} from './convoy.js'
 import {weather} from './weather.js'
 import {blades} from './trails.js'
@@ -132,7 +132,7 @@ export function pick(e,b,padding=0,nearby=null){
  const seam=b.seam?.(),marked=richMiner(b)
  // The raised arrow above a helmet is also a target. Give the marker
  // a small touch area so it still works with a rear rank behind it.
- const guide=!b.selected&&((bridgeShot(b)||shieldShot(b))?.bow||firstClash(b)?.sword)
+ const guide=!b.selected&&((bridgeShot(b)||lookoutShot(b)||shieldShot(b))?.bow||firstClash(b)?.sword)
  let best=Infinity,unit
  for(let u of b.units){
  if(u.type===-1){
@@ -587,6 +587,10 @@ export function render(b,t,dt,after=0,shot=null){
   // Keep the rearmost bow in the inner 60% even on a narrow phone.
   if(!win&&b.selected?.type===2&&b.selected.x>0)
    goal=Math.min(goal,actorPosition(b.selected).x+width*.30)
+  if(!win&&shot?.lookout){
+   const bow=actorPosition(shot.bow).x,target=actorPosition(shot.target).x
+   goal=(bow+target)*.5
+  }
   focus+=(goal-focus)*(1-Math.exp(-dt*4.5))
  }
  const limit=Math.max(0,26-width/2)

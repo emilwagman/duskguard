@@ -392,7 +392,7 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
     if(report)record.textContent=charters[province][0]
     name.textContent=title
     objective.textContent=sworn?oaths[province][1]:missionBrief(selected,brief,story)
-    challenge.textContent=sworn||selected>cleared+1?'':'★ '+feat(selected)[0]
+    challenge.textContent=sworn||selected>cleared+1?'':'★ '+feat(selected,story)[0]
     oath.dataset.won=best[selected]?.oath?'yes':'no'
     oath.hidden=selected>cleared
     const elapsed=savedTime(selected,sworn)

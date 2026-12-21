@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {firstClash,hammerReady,hammerWindow,shieldShot,bridgeShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {firstClash,hammerReady,hammerWindow,shieldShot,bridgeShot,lookoutShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -332,7 +332,7 @@ function pause(){
  saveBattle()
  music(0)
  const home=b.watch||b.daily
- const detail=home?'':'<p class="feat">★ '+feat(b.stage)[0]+'</p>'
+ const detail=home?'':'<p class="feat">★ '+feat(b.stage,!winterEscort(b))[0]+'</p>'
  const captain=b.ally?'<p class="orders"><b>'+allies[b.ally.id].name+' · '+b.ally.left+' left</b> · '+allies[b.ally.id].tip+'</p>':b.stage>=2&&!home?'<p class="orders"><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':''
  const head='<div class="council">'+portrait(home?5:b.level-1)+'<div><small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1></div></div>'
  const text='<p>'+(b.oath?oaths[b.level-1][1]+' ':'')+b.brief+'</p>'+(b.terrain?'<p>'+terrainHint(b.stage)+(b.stage===6?' · '+Math.ceil(b.terrain.supply)+' healing left':'')+'</p>':'')+detail+captain
@@ -592,7 +592,7 @@ function finish(){
   b.record=b.time>save.records[b.difficulty]
   save.records[b.difficulty]=Math.max(b.time,save.records[b.difficulty]);persist();return
  }
- const stars=1+Number(b.bases[0].hp>=800)+Number(feat(b.stage)[1](b))
+ const stars=1+Number(b.bases[0].hp>=800)+Number(feat(b.stage,!winterEscort(b))[1](b))
  b.stars=stars;b.fresh=win&&b.stage>save.cleared
  if(win){
  save.cleared=Math.max(save.cleared,b.stage)
@@ -768,7 +768,7 @@ function results(){
  let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' Forge +1.':'Your keep survived.'):tips
  if(win&&b.fresh&&b.stage===10)msg='Fire arrows unlocked · Drag Volley onto a ram or gate once per battle.'
  if(win&&msg==='Your keep survived.'&&b.captured)msg='You cut off the patrol at the flag.'
- if(win&&!b.oath)msg+=(msg==='Your keep survived.'?' ':'<br>')+(b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health · '+(feat(b.stage)[1](b)?'★':'☆')+' '+feat(b.stage)[0]
+ if(win&&!b.oath)msg+=(msg==='Your keep survived.'?' ':'<br>')+(b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health · '+(feat(b.stage,!winterEscort(b))[1](b)?'★':'☆')+' '+feat(b.stage,!winterEscort(b))[0]
  if(b.oath)msg=win?'Oath kept · '+oaths[b.level-1][0]+' · Seal earned':oaths[b.level-1][1]
  if(b.oath&&b.level===5&&b.losses>18)heading='Oath broken'
  if(b.fresh&&win&&b.stage%3===0&&!final)msg+='<br><strong>'+allies[b.level-1].name+' joins your council</strong>'
@@ -813,7 +813,7 @@ function shieldBreak(){
 }
 let openingBow=null
 function aimStrike(index){
- const opening=openingShot()||index>=0&&(bridgeShot(b)||shieldShot(b,false,b.units[index]))?.target===b.units[index]
+ const opening=openingShot()||index>=0&&(bridgeShot(b)||lookoutShot(b)||shieldShot(b,false,b.units[index]))?.target===b.units[index]
  if(!commitAim(b,index))return
  if(b.guidedSword){b.coachSword=false;b.guidedSword=null}
  begin()
@@ -826,7 +826,7 @@ function aimStrike(index){
 }
 const aiming=aimControl($('#strike'),()=>b,pick,aimStrike,banner,true)
 $('#strike').onclick=()=>{
- const guide=bridgeShot(b)||shieldShot(b)
+ const guide=bridgeShot(b)||lookoutShot(b)||shieldShot(b)
  if(guide&&b.selected){aimStrike(b.units.indexOf(guide.target));return}
  if(openingShot()&&b.selected?.type===2){
   const target=b.marked||b.units.find(u=>u.outrider)
@@ -878,7 +878,7 @@ function chooseSoldier(nearby){
  const actions={resume}
  const cards=group.map(({u},i)=>{
   const ally=u.side===1
-  const verb=ally?'Lead':b.selected&&bridgeShot(b)?.target===u?'Long shot':b.selected&&shieldShot(b,false,u)?.target===u?'Javelin':b.selected?'Pursue':'View'
+  const verb=ally?'Lead':b.selected&&(bridgeShot(b)||lookoutShot(b))?.target===u?'Long shot':b.selected&&shieldShot(b,false,u)?.target===u?'Javelin':b.selected?'Pursue':'View'
   const name=troopName(u)
   actions['choose'+i]=()=>{resume();commitTap({unit:u})}
   return '<button id="choose'+i+'" class="'+(ally?'blue':'red')+'">'+
@@ -925,7 +925,7 @@ function commitTap({unit,x}){
   const duel=b.guidedSword&&firstClash(b)
   if(duel&&(duel.follow===unit||!b.skillReady&&duel.close.includes(unit))){$('#strike').click();return}
   if(openingBow&&unit===secondTarget(b)){$('#strike').click();return}
-  if(b.selected&&(unit===bridgeShot(b)?.target||unit===shieldShot(b,false,unit)?.target)){aimStrike(b.units.indexOf(unit));return}
+  if(b.selected&&(unit===bridgeShot(b)?.target||unit===lookoutShot(b)?.target||unit===shieldShot(b,false,unit)?.target)){aimStrike(b.units.indexOf(unit));return}
   const name=troopName(unit)
   if(b.selected){
    lead('mark',b.units.indexOf(unit));banner('Pursuing '+name,1.3)
@@ -1238,6 +1238,9 @@ function frame(now){
   if(!b.warning)banner('Flanked · Guard staggered',1)
   sound('block');vibrate(14);burst('block',x,z,value,victim);continue
  }
+ if(name==='lookout'){sound('watch');banner('Lookout · Stop his horn before the wagon',2);continue}
+ if(name==='ambush'){sound('fieldHorn');banner('The lookout called an ambush',2.4);continue}
+ if(name==='fall'&&victim?.lookout&&!victim.callAt){sound('upgrade');banner('Horn silenced · Ambush stopped',2.3)}
  if(name==='call'){sound('fieldHorn');banner('Will sounds the horn · An Archer joins you',3.3);continue}
  if(name==='bridge'){banner('Bridge patrol · Put swords in front of bows',3);continue}
  if(name==='fall'&&victim?.caller&&victim.callAt==null&&!b.warning&&!b.daily){
@@ -1348,11 +1351,12 @@ function frame(now){
   else if(clash.follow)banner('Tap Thrust for a second hit',.16)
   else if(!b.skillReady)banner(clash.close.length>1?'Tap Cleave · Both in reach':clash.close.length?(clash.approaching>1?'Wait a moment to hit both':'Tap Cleave · One in reach'):'Wait for the raiders to come closer',.16)
  }
- const shot=bridgeShot(b)||shieldShot(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
+ const shot=bridgeShot(b)||lookoutShot(b)||shieldShot(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
  if(playing&&shot?.shield&&!b.warning)banner(b.selected?'Tap the tower shield or Javelin':'Tap the marked Spearman to break a shield',.15)
- else if(playing&&shot&&!shot.shield&&!clash)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
+ else if(playing&&shot?.lookout&&!b.warning)banner((b.selected?'Tap Long shot to silence the horn':'Tap your Archer · Stop the horn')+' · '+Math.ceil(60-b.time)+'s',.15)
+ else if(playing&&shot&&!shot.shield&&!shot.lookout&&!clash)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
  if(playing&&!b.warning&&secondTarget(b)&&!b.units.some(u=>u.overhead))
-  banner(openingBow?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)
+  banner(b.stage===5&&openingBow?(b.bases[1].ambush?'Ambush · Tap Second shot':'Horn silenced · Tap Second shot'):openingBow?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)
  if(b.stage===2&&b.time>=2.6&&b.time<6&&!b.selected&&!b.result&&!b.daily&&!b.oath&&!b.watch&&
     b.units.some(u=>u.caller&&u.hp>0)&&!b.units.some(u=>u.outrider)){
   banner('Keep Will alive · Horn in '+Math.ceil(6-b.time)+'s',.15)
@@ -1375,6 +1379,9 @@ function frame(now){
   const waiting=b.queue.findIndex(q=>b.stage>=12?q.i===1||q.i===4:q.i&&q.i!==2)
   banner((waiting>1?'Tap gold · Move '+roster[b.queue[waiting].i][0]+' up':waiting===1?roster[b.queue[waiting].i][0]+' next · Scouts watching':'Stop tower shield · Train a Swordsman')+' · '+Math.ceil(b.shieldWarning())+'s',.2)
  }
+ if(playing&&b.stage===5&&!b.warning&&!b.aim&&!shot&&!b.selected&&b.time>=52&&b.time<60&&
+    b.units.some(u=>u.lookout&&!u.callAt&&u.hp>0)&&!b.shots.some(s=>s.to?.lookout&&s.aimed))
+  banner('Attack to stop the horn · '+Math.ceil(60-b.time)+'s',.15)
  if((b.stage===5||b.stage===8)&&playing&&!b.aim){
   if(!b.result&&b.capeRisk())banner('Stop charge · Train a Swordsman · '+Math.ceil(b.wave)+'s',.2)
   const knight=b.units.find(u=>u.rushing)

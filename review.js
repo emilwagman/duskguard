@@ -124,6 +124,12 @@ export function recorder(source){
     remember(4,x,'Ram at the gate',source.stage===12?'Save a log for each ram. Tap Break ram as it approaches the mine. If you have no logs, send a Knight.':'Lead a Knight and tap the ram. It rolls past your line even while under fire.')
    }
    if(kind==='fall'&&victim?.ram&&victim.logHit==null)note('Ram destroyed',x)
+   if(kind==='lookout')note('Lookout on the pass',x)
+   if(kind==='fall'&&victim?.lookout&&!victim.callAt)note('Horn silenced',x)
+   if(kind==='ambush'){
+    note('Ambush',x)
+    remember(3,x,'Ambush','At the lookout warning, tap your Archer and use Long shot before the horn. Advancing past the mine early can prevent the ambush.')
+   }
    if(kind==='stalled'){
     remember(3,x,'Wagon stopped','When raiders reach the mine, keep two fighters alive to cover the crossing. Queue replacements before the wagon arrives.')
     note('Wagon stopped',x)

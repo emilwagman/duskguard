@@ -229,7 +229,7 @@ export function liveRate(b,preferred){
   if(bow&&(bow.hit==null?b.units.some(v=>v.side===1&&v.type&&v.hp>0&&Math.abs(v.x-bow.x)<10.5):
      bow.swing===1&&b.time-bow.hit<.42))return 1
  }
- if(preferred===2&&(thrustTarget(b)||bridgeShot(b)||capeCharge(b)||b.capeRisk?.()))return 1
+ if(preferred===2&&(thrustTarget(b)||bridgeShot(b)||lookoutShot(b)||capeCharge(b)||b.capeRisk?.()))return 1
  if((b.stage===1||b.stage===3&&b.duel&&!b.daily)&&b.warning>0||b.stage===10&&(mineOrder(b)!=null||b.time-b.terrain?.cover<.85))return 1
  return preferred===2&&(b.stage===15||b.stage===4||b.stage===5||b.stage===8)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
 }
@@ -263,6 +263,16 @@ export function shieldShot(b,any=false,requested=null){
 
 // Stonebridge follows the first bow drill. A player can still take the
 // opening shot after buying a recruit. Respect movement and target orders.
+export function lookoutShot(b){
+ if(b.stage!==5||b.time<52||b.time>=60||b.result||b.aim||b.marked||b.time<b.skillReady||b.order===0)return
+ const target=b.units.find(u=>u.lookout&&!u.callAt&&u.hp>0)
+ if(!target)return
+ let bow=b.selected
+ if(!bow)for(const u of b.units){
+  if(u.type===2&&u.goal==null&&inReach(u,target)&&(!bow||Math.abs(u.x-target.x)<Math.abs(bow.x-target.x)))bow=u
+ }
+ if(bow?.type===2&&bow.goal==null&&inReach(bow,target))return {bow,target,lookout:true}
+}
 export function bridgeShot(b){
  if(b.stage!==2||b.time>=3||b.watch||b.daily||b.oath||b.result||b.rehearsing||
     b.order===0||b.line!=null||b.aim||b.time<b.skillReady||b.marked)return
