@@ -108,7 +108,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
   state:{barrage:b.barrage,regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
-  marked:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
+  marked:b.marked===b.bases[1]?-2:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
   const saved=data.state
   if(data.version!==2||stage!==data.stage||saved.units.length>44||saved.bases.length!==2||!Number.isFinite(saved.time))throw Error('Invalid battle')
@@ -123,7 +123,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.ally=saved.ally?{...saved.ally}:null
   b.skillReady=saved.skillReady??b.time+Math.max(0,...b.units.map(u=>u.special||0))
   b.selected=b.units[data.selected]||null
-  b.marked=b.selected&&b.units[data.marked]?.side===-1?b.units[data.marked]:null
+  const mark=data.marked===-2?b.bases[1]:b.units[data.marked]
+  b.marked=b.selected&&mark?.side===-1&&mark.hp>0?mark:null
  }
  function add(side,type,x){
  const [,,hp,damage,range,delay]=roster[type],factor=side===1?1:power
@@ -172,7 +173,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // same soldier when other units leave the field.
  b.lead=(action,arg)=>{
   if(b.result)return
-  const unit=b.units[arg]
+  const unit=action==='mark'&&arg===-2?b.bases[1]:b.units[arg]
   if(action==='select'){
    b.selected=unit?.side===1&&unit.type?unit:null
    b.marked=null
@@ -200,7 +201,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const u=b.selected
  if(b.result||!u||b.time<b.skillReady)return false
  const victims=[...b.units,b.bases[1]].filter(v=>v.hp>0&&v.side<0&&Math.abs(v.x-u.x)<u.range+1.6).sort((a,c)=>Math.abs(a.x-u.x)-Math.abs(c.x-u.x))
- if(!victims.length)return false
+ if(!victims.length||b.marked?.hp>0&&!victims.includes(b.marked))return false
  // A bow can pick off an opposing archer behind the front rank.
  if(u.type===2)victims.sort((a,c)=>Number(c.type===2)-Number(a.type===2))
  if(u.type===4)victims.sort((a,c)=>Number(c.type===-1)-Number(a.type===-1))
@@ -351,7 +352,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(target.type===-1)d-=1.5
  const manual=b.selected===u
  if(manual&&b.marked?.hp>0){
-  target=b.marked;d=Math.abs(target.x-u.x)
+  target=b.marked;d=Math.abs(target.x-u.x)-(target.type===-1?1.5:0)
   if(d>u.range){move(target.x);continue}
  }
  if(manual&&u.goal!=null&&Math.abs(u.x-u.goal)>.15){

@@ -340,6 +340,10 @@ function gatehouse({b,draw,t,still},u){
   }
   if(hp){
     const beamY=4.57
+    if(b.marked===u)for(const a of sides){
+      piece(5,0x331811,a*.19,beamY+.54,1.14,.58,.21,.08,a*.58)
+      piece(5,0xff7846,a*.19,beamY+.54,1.22,.49,.119,.06,a*.58)
+    }
     bar(draw,x,beamY,z+1.06,hp,meter,2.41,.138)
     for(const a of sides)piece(0,brass,a*1.268,beamY,1.076,.084,.263,.083)
     for(let j=0;j<18*(1-hp);j++){

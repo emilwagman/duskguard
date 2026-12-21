@@ -127,6 +127,15 @@ export function pick(e,b,padding=0,nearby=null){
  const marked=richMiner(b)
  let best=Infinity,unit
  for(let u of b.units){
+ if(u.type===-1){
+  // The wall stands behind the road. Project its face, including the health bar.
+  const p=new T.Vector3(u.x,2.52,-1.59).project(camera)
+  const dx=Math.abs((p.x+1)*innerWidth/2-e.clientX)
+  const dy=Math.abs((1-p.y)*innerHeight/2-e.clientY)
+  const scale=innerHeight/height
+  if(dx<=2.65*scale+padding&&dy<=2.42*scale+padding)unit=u
+  continue
+ }
  if(!u.type&&u!==marked)continue
  let at=actorPosition(u),p=new T.Vector3(at.x,!u.type?2.16:u.type===4?1.3:1.05,at.z).project(camera)
  let d=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
@@ -138,6 +147,8 @@ export function pick(e,b,padding=0,nearby=null){
  if(nearby&&u.type>0&&d<=radius+20)nearby.push({u,d})
  if(d<best&&d<radius+padding){best=d;unit=u}
  }
+ // Give defenders first refusal over any part of the gate they cover.
+ if(!unit&&b.selected&&b.bases[1].hp>0)unit=pick(e,{units:[b.bases[1]]}).unit
  return {unit,x:Math.max(-20,Math.min(20,focus+(e.clientX/innerWidth-.5)*width))}
 }
 // The simulation removes casualties immediately. A bounded collection of

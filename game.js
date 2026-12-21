@@ -242,7 +242,7 @@ function guide(back,section=0){
  ]
  let html='<section class="fieldbook"><div class="book-head"><small>Field guide</small><button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
-  html+='<p>Press and hold a crowd to choose a fighter. Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
+  html+='<p>Press and hold a crowd to choose a fighter. Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap the wall above defenders to focus the gate. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
   const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes.','Punishes swords. Drag Long shot to bring down a Woodsman or reach a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
@@ -651,7 +651,7 @@ const aiming=aimControl($('#strike'),()=>b,pick,index=>{
 },banner,true)
 $('#strike').onclick=()=>{
  const index=b.events.length
- if(!b.strike()){banner(b.selected?.type===2?'Drag Long shot for more range':'Move closer to a target',1.5);return}
+ if(!b.strike()){banner(b.marked?'Target out of reach · Keep pursuing':b.selected?.type===2?'Drag Long shot for more range':'Move closer to a target',1.5);return}
  if(!calm&&b.selected.type!==2)impactPause=.044
  vibrate(12)
  recording.command('strike')
@@ -706,6 +706,10 @@ canvas.onpointerup=e=>{
  commitTap(landing)
 }
 function commitTap({unit,x}){
+ if(unit===b.bases[1]){
+  if(b.selected&&unit.hp>0){lead('mark',-2);banner('Attacking the gate',1.3);hud()}
+  return
+ }
  if(unit&&(unit.hp<=0||!b.units.includes(unit)))return
  if(unit?.type===0){
   const i=b.units.indexOf(unit)
