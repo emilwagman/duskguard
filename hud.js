@@ -1,3 +1,4 @@
+import {crossingLost} from './orders.js'
 // Painted miniatures share a palette, but each SVG owns its paint servers so
 // portraits in the field guide also work when the battle HUD is hidden.
 const svg = (box, cls, art) => '<svg aria-hidden="true" focusable="false" class="'+cls+'" viewBox="0 0 '+box+'">'+art+'</svg>'
@@ -207,8 +208,9 @@ export function musterReport(b){
 // Salt Road's ordinary swords can each break a shield on contact.
 // Reserve a place for a queued recruit and discount a javelin in flight.
 export function saltLine(b){
- if(b.stage!==7||!b.duel||b.daily||b.result||!b.sent||b.captured)return null
- let shields=0,swords=0
+ if(b.stage!==7||!b.duel||b.daily||b.result||b.captured)return null
+ if(!b.sent&&!crossingLost(b))return null
+ let shields=b.sent?0:2,swords=0
  for(const u of b.units){
   if(u.hp<=0)continue
   if(u.side===1&&u.type===1)swords++

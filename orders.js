@@ -187,15 +187,15 @@ export function encounter(b,dt,add,power){
  const reserve=crossing?({4:[1,1,2],7:[3,3],11:[4,2],14:[4,3]})[stage]:[null,null,[1,1],[2,1],[3],[1,2],[4,1]][level+Number(stage===15)]
  if(crossing&&!b.sent&&time>=b.muster-18){
   if(time-dt<b.muster-18)b.events.push(['crossing',0,0])
-  if(b.units.filter(u=>u.type&&u.side===1&&u.hp>0&&u.x>=0).length>=2){
+  if(across(b)>=2){
    b.control+=dt
-   if(b.control>=4){
+   if(b.control+1e-8>=4){
     b.sent=true;b.captured=true
     b.events.push(['cutoff',0,0])
    }
   }else b.control=0
  }
- if(reserve&&!b.sent&&time>=b.muster){
+ if(reserve&&!b.sent&&time+(crossing?1e-8:0)>=b.muster){
   b.sent=true
   if(iron)ram()
   for(const [i,t] of reserve.entries()){
@@ -305,13 +305,28 @@ export function holdsFord(b){
  for(const u of b.units)if(u.side===1&&u.type>0&&u.hp>0&&u.x>=0&&++n===2)return true
  return false
 }
+function across(b){
+ let n=0
+ for(const u of b.units)if(u.side===1&&u.type>0&&u.hp>0&&u.x>=0&&++n===2)break
+ return n
+}
+// Count partial progress. The fourth second may land on the muster tick.
+export function crossingLost(b){
+ return !!b.crossing&&!b.sent&&!b.result&&b.muster-b.time+b.control<4-1e-8
+}
 // One countdown beside the flag. Keep the impact target fixed after launch.
 export function fieldObjective(b){
  if(b.result||b.watch)return null
  if(b.crossing&&!b.sent&&b.time>=b.muster-18){
-  const left=Math.ceil(b.muster-b.time)
-  const capture=Math.ceil(4-b.control)
-  return {label:b.control&&capture<=left?'Securing '+capture+'s':'Cross with 2 · '+left+'s',urgent:left<=6}
+  const left=Math.max(1,Math.ceil(b.muster-b.time-1e-8))
+  if(crossingLost(b)){
+   const special=b.duel&&!b.daily
+   const threat=special&&b.stage===7?'Tower shields':special&&b.stage===11?'Second ram':special&&b.stage===14?'Abbey Knight':'Patrol'
+   return {label:threat+' · '+left+'s',urgent:true}
+  }
+  const capture=Math.max(1,Math.ceil(4-b.control-1e-8))
+  const task=across(b)===1?'Across 1/2':'Cross with 2'
+  return {label:b.control?'Securing '+capture+'s':task+' · '+left+'s',urgent:left<=6}
  }
  const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
  if(!b.engine||(!early&&b.time<120)||b.time>=b.nextStone)return null

@@ -1439,9 +1439,9 @@ function frame(now){
   else if(!b.skillReady)banner(clash.close.length>1?'Tap Cleave · Both in reach':clash.close.length?(clash.approaching>1?'Wait a moment to hit both':'Tap Cleave · One in reach'):'Wait for the raiders to come closer',.16)
  }
  const shot=bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)||hornGuide(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
- if(playing&&b.stage===7&&b.sent&&!b.captured&&b.time<b.muster+4&&!b.warning&&!b.selected&&!shot){
+ if(playing&&b.stage===7&&!b.captured&&b.time>=b.muster-4&&b.time<b.muster+4&&!b.warning&&!b.selected&&!shot){
   const line=saltLine(b)
-  if(line)banner('Shields block arrows · '+line.prompt,.18)
+  if(line)banner(b.sent?'Shields block arrows · '+line.prompt:line.prompt,.18)
  }
  if(playing&&shot?.horn)banner('Tap the marked Knight to rally',.15)
  else if(playing&&shot?.axe)banner(b.selected?'Tap the Woodsman or Long shot':'Tap the marked Archer to stop the axe',.15)

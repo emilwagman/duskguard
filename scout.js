@@ -1,4 +1,4 @@
-import {fordSiege,wagonPosition} from './orders.js'
+import {crossingLost,fordSiege,wagonPosition} from './orders.js'
 // Allocate each marker once. The viewport and touch mapping both cover
 // the full 52 world units, including the space behind the two gates.
 export function scoutStrip(container){
@@ -33,6 +33,7 @@ export function scoutStrip(container){
    wagon.className=b.waiting?'wagon stalled':'wagon'
   }
   flag.hidden=!(fordSiege(b)||b.crossing&&!b.sent)
+  flag.className=crossingLost(b)?'flag lost':'flag'
   danger.hidden=!(b.warning>0)
   if(!danger.hidden)place(danger,b.targetX-5)
   const fight=offscreenClash(b,focus,width)

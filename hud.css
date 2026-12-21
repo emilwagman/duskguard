@@ -273,3 +273,4 @@
 #hud:has(#banner:not(:empty)) #callout{display:none}
 
 #hud #beacon.burn{left:auto;right:0}
+#hud #map .flag.lost{background:#ff7261}
