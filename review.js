@@ -9,7 +9,7 @@ const copy=value=>JSON.parse(JSON.stringify(value))
 export function recorder(source){
  let tick=0
  const clips=[],moments=[]
- let contact=false
+ let contact=false,minerLost=false
  function note(label,x){
   const last=moments.at(-1)
   if(last&&tick-last.tick<60&&!source.result)return
@@ -22,7 +22,11 @@ export function recorder(source){
  capture()
  function step(){
   tick++
-  for(const [kind,x,,value] of source.events){
+  for(const [kind,x,,value,victim] of source.events){
+   if(!minerLost&&kind==='fall'&&value===1&&victim?.type===0){
+    minerLost=true
+    moments.push({tick,x,label:'First miner lost'})
+   }
    if(!contact&&['hit','shaft','heavy'].includes(kind)){
     contact=true;note('First contact',x)
    }

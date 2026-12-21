@@ -108,6 +108,7 @@ export function daily(date=new Date()){
   const seed=((day+100000000)*48271+13613)%2147483646+1
   return {id,title,brief,stage,seed,perks:[...perks],setup(b){
     b.daily=id
+    if(stage===10)b.units=b.units.filter(u=>!u.raider)
     b.crossing=false
     b.name=title
     b.brief=brief

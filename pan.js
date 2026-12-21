@@ -99,3 +99,15 @@ export function keepDanger(b,{focus,width}){
  return b.time-home.flash<=3.5||b.units.some(u=>
   u.side===-1&&u.hp>0&&u.type>0&&Math.abs(u.x-home.x)<=Math.max(8,u.range+2))
 }
+
+// A raid can overwhelm the line several seconds before the first miner is hit.
+export function mineOutnumbered(b){
+ let workers=0,guards=0,raiders=0
+ for(const u of b.units){
+  if(u.hp<=0||u.x>-3)continue
+  if(u.side===-1)raiders++
+  else if(!u.type)workers++
+  else guards++
+ }
+ return workers>0&&raiders>=2&&raiders>guards
+}

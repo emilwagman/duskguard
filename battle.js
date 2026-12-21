@@ -92,6 +92,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  add(1,0,-16);add(1,1,-13);if(stage>1&&!b.banned(2))add(1,2,-15);else if(b.banned(2))add(1,1,-15);add(-1,1,16)
  add(-1,stage===10||stage===1?1:2,18)
  if(stage===10||stage===13)add(-1,1,stage===10?7:10)
+ if(stage===10&&difficulty>0&&!watch&&!oath){
+  // Keep the normal recruit lanes intact. The extra raider marches in the centre.
+  b.units.push({...b.units.at(-1),x:14,z:0,raider:true})
+  b.brief="Four swordsmen are marching on the mine. Train an Archer or Spearman before expanding."
+ }
  if(stage===15&&!watch)add(-1,1,16)
  b.count=()=>b.units.filter(u=>u.side===1).length+b.queue.length
  b.miners=()=>b.units.filter(u=>u.side===1&&!u.type).length+b.queue.filter(q=>!q.i).length
@@ -293,7 +298,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(s<0||b.order===2)move(target.x)
  else move(b.order===0?-19.2:(b.line??-12)-(u.type===2?3:0)+u.z*.68)}
  }
- b.units=b.units.filter(u=>{if(u.hp>0)return true;if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side]);if(b.selected===u)b.selected=null;return false})
+ b.units=b.units.filter(u=>{if(u.hp>0)return true;if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side,u]);if(b.selected===u)b.selected=null;return false})
  if(!b.selected||b.marked?.hp<=0)b.marked=null
  if(b.bases[0].hp<=0||b.oath&&level===5&&b.losses>18)b.result=-1
  else if(watch&&b.bases[1].hp<=0){

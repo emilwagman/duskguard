@@ -9,7 +9,7 @@ import {hint as terrainHint} from './terrainRules.js'
 import {recorder} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
-import {panCamera,returnDirection,distantFight,keepDanger} from './pan.js'
+import {panCamera,returnDirection,distantFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
 import {oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
@@ -348,7 +348,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  b.arms=armsIndex()
  recording=recorder(b)
  dress(b.stage)
- alarmAt=-Infinity;keepAlert.hidden=true;prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
+ alarmAt=mineAlertAt=-Infinity;keepAlert.hidden=true;prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
  $('#spell').hidden=n<6||b.banned(2)
  briefing();sound('start');hud();next=0
@@ -496,7 +496,7 @@ function results(){
  }
  let win=b.result===1,final=win&&b.stage===15
  let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
- let tips=b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
+ let tips=b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
  const dispatch={3:'The mill turns again. Night Watch unlocked.',6:'The last sleigh crosses the pass.',9:'The grain fleet catches the tide.',12:'Iron rims carry the carts to Kingsford.'}
  let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' Forge +1.':'Your keep survived.'):tips
  if(win&&msg==='Your keep survived.'&&b.captured)msg='You cut off the patrol at the flag.'
@@ -615,7 +615,7 @@ function caption(node,value){
 }
 const returnLine=$('#return-line')
 const keepAlert=$('#keep-alert')
-let alarmAt=-Infinity
+let alarmAt=-Infinity,mineAlertAt=-Infinity
 keepAlert.onclick=()=>{
  pan.cancel()
  scout(b.bases[0].x+5)
@@ -630,6 +630,10 @@ returnLine.onclick=()=>{
 }
 function hud(){
  const view=position()
+ if(playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)){
+  banner('Outnumbered at the mine · Send help',2.2)
+  mineAlertAt=b.time
+ }
  fightX=distantFight(b,view)
  const direction=fightX==null?returnDirection(b,view):Math.sign(fightX-view.focus)
  const danger=keepDanger(b,view)
@@ -703,6 +707,16 @@ function frame(now){
  const label=document.createElement('span')
  label.className='deposit';label.textContent='+'+value
  $('#hud').append(label);setTimeout(()=>label.remove(),900)
+ }
+ if(victim?.type===0&&victim.side===1&&!b.result&&!b.warning){
+  if(name==='fall'){
+   const crew=b.units.filter(u=>u.type===0&&u.side===1).length
+   banner(crew?'Miner lost · '+crew+' still working':b.miners()?'Mine empty · Replacement training':'Mine empty · Train a Miner',2)
+   mineAlertAt=b.time
+  }else if(b.time-mineAlertAt>10){
+   banner('Miners under attack · Protect the mine',1.8)
+   mineAlertAt=b.time
+  }
  }
  if(name==='firstBow'){
   banner(b.order===2?'Win Westford to recruit Archers':'Archer firing · Tap Attack to close the gap',2.8)
