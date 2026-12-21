@@ -83,13 +83,6 @@ function banner(msg,seconds=3){
 let recording,review
 const deck=$('#review'),slider=$('#seek')
 function buttons(html,actions){
- if(html.includes('class="stats"')&&!html.includes('First light')&&recording){
-  html=html.replace('class="stats">','class="stats"><button id="review-key">Review<br>▶</button>')
-  const setback=recording.setback()
-  if(setback)html=html.replace('Review<br>▶','Review<br>▶ '+clock(setback.time))
-  actions['review-key']=()=>openReview(results,setback)
- }
-
  panel.innerHTML=html
  for(let [id,fn] of Object.entries(actions)){
  let el=panel.querySelector('#'+id);if(el)el.onclick=()=>{sound('select');fn()}
@@ -135,7 +128,7 @@ function campaign(){
  if(!map.open)map.showModal()
 }
 map.oncancel=e=>{e.preventDefault();if(visible&&b&&!b.result){map.close();document.body.classList.add("fighting");if(playing)music(b.level)}}
-panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".controls-menu"))music(0);if(map.open||splash.open)panel.close();else if(!visible)title();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
+panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".battle-report")){results();return}if(panel.querySelector(".controls-menu"))music(0);if(map.open||splash.open)panel.close();else if(!visible)title();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
 let fittingView
 function fitGear(track,back=forge,type=track===2?2:1){
  const {pair,full,limit,type:role}=fitting(save.cleared,armsIndex(),save.perks,track,type)
@@ -381,6 +374,12 @@ function pause(){
   ['leave',home?'Main menu':'Campaign map',home?title:campaign]
  ])
 }
+function reviewPlayback(running){
+ const key=$('#play-log')
+ key.classList.toggle('running',running)
+ key.textContent=running?'':'▶'
+ key.setAttribute('aria-label',running?'Pause replay':'Play replay')
+}
 function openReview(back,highlight,raid=null){
  const r=recording.reader()
  const at=highlight?Math.max(r.first,highlight.tick-120):r.first
@@ -389,7 +388,7 @@ function openReview(back,highlight,raid=null){
  $('#try-orders').hidden=!!(b.daily||b.watch||b.oath)
  $('#moment').hidden=!r.moments.length
  slider.min=r.first;slider.max=r.last;slider.value=review.at
- $('#play-log').textContent='Ⅱ'
+ reviewPlayback(true)
  $('#log-rate').textContent='1×'
  $('#hud').hidden=true
  panel.close();deck.hidden=false
@@ -410,18 +409,18 @@ $('#moment').onclick=()=>{
  if(!r?.moments.length)return
  const m=r.moments.find(m=>m.tick>(r.highlight?.tick??r.at)+1)||r.moments[0]
  r.highlight=m;r.at=Math.max(r.first,m.tick-38);r.lastTick=-1;r.auto=true
- $('#play-log').textContent='Ⅱ'
+ reviewPlayback(true)
  sound('select')
 }
 slider.oninput=()=>{
  review.highlight=null
- review.at=+slider.value;review.auto=false;$('#play-log').textContent='▶'
+ review.at=+slider.value;review.auto=false;reviewPlayback(false)
  review.lastTick=-1
 }
 $('#play-log').onclick=()=>{
  if(review.at>=review.last){review.at=review.first;review.lastTick=-1}
  review.auto=!review.auto
- $('#play-log').textContent=review.auto?'Ⅱ':'▶'
+ reviewPlayback(review.auto)
 }
 $('#log-rate').onclick=()=>{
  review.rate=review.rate===1?2:review.rate===2?.5:1
@@ -436,7 +435,7 @@ function tryOrders(){
  if(!drill)return
  drill.state.arms=b.arms;drill.state.rehearsing=true
  r.lastRally=null;r.drill=drill;r.camera=null;r.fraction=0;r.auto=false
- $('#play-log').textContent='▶'
+ reviewPlayback(false)
  $('#try-orders').hidden=true
  tactics.hidden=false
  prepare(b.level)
@@ -593,7 +592,7 @@ function drawReview(dt){
  const r=review
  if(r.drill){drawPractice(r,dt);return}
  if(r.auto)r.at=Math.min(r.last,r.at+dt*r.rate*30)
- if(r.at>=r.last&&r.auto){r.auto=false;$('#play-log').textContent='▶'}
+ if(r.at>=r.last&&r.auto){r.auto=false;reviewPlayback(false)}
  const tick=Math.floor(r.at)
  const resized=r.viewport!==viewportRevision
  r.viewport=viewportRevision
@@ -615,7 +614,7 @@ function drawReview(dt){
  const event=r.highlight||r.moments.find(m=>tick>=m.tick&&tick<=m.tick+40)
  scout(state.result?finishFocus(state):r.highlight?.x??state.selected?.x??(front+Math.min(front+7,foe))*.5)
  $('#log-info').textContent=clock(state.time)+' / '+clock(b.time)+'  ·  '+['Fall back','Hold','Attack'][state.order]+'  ·  ◆ '+Math.floor(state.gold)
- $('#log-line').textContent=event?(tick<event.tick?'Coming up · ':'')+event.label:troops.length+' fighters  ·  '+state.losses+' lost  ·  '+state.kills+' defeated'
+ $('#log-line').textContent=event?(tick<event.tick?'Coming up · ':'')+event.label:troops.length+(troops.length===1?' fighter  ·  ':' fighters  ·  ')+state.losses+' lost  ·  '+state.kills+' defeated'
  render(state,state.time+r.tail,dt*r.rate,r.tail)
 }
 function resume(){panel.close();if(playing||shift)music(b.level)}
@@ -945,42 +944,103 @@ function lessonFrame(dt){
  render(state,state.time,dt)
 }
 
+// Keep the next action separate from the optional battle record.
+function resultPage(title,body,items,report=false){
+ const rows=items.filter(Boolean)
+ const actions=Object.fromEntries(rows.map(([id,label,fn])=>[id,fn]))
+ const keys=rows.map(([id,label],i)=>'<button id="'+id+'"'+(!report&&!i?' class="primary"':'')+'>'+label+'</button>').join('')
+ buttons('<section class="battle-result'+(report?' battle-report':'')+'"><h2 tabindex="-1">'+title+'</h2>'+body+keys+'</section>',actions)
+ panel.querySelector('h2').focus({preventScroll:true})
+}
+function resultStars(n){
+ const star='<path d="M12 2 15 8.6 22 9.5 16.8 14.5 18.2 21.6 12 18.2 5.8 21.6 7.2 14.5 2 9.5 9 8.6Z"/>'
+ return '<div class="won-stars" role="img" aria-label="'+n+' of 3 stars">'+[0,1,2].map(i=>'<svg aria-hidden="true" viewBox="0 0 24 24" class="'+(i<n?'earned':'')+'">'+star+'</svg>').join('')+'</div>'
+}
 function results(){
- if(b.daily){
-  const best=save.raids?.[b.daily]||0
-  const head=b.result!==1?'Skirmish lost':b.record?'New personal best':'Victory'
-  buttons('<small>'+b.daily+' · '+b.name+'</small><h1>'+head+'</h1><div class="stats"><span><b>'+clock(b.time)+'</b>Time</span><span><b>'+b.losses+'</b>Lost</span><span><b>'+(b.score||0)+'</b>Score</span><span><b>'+best+'</b>Best</span></div><p>'+(b.result===1?'Save time, protect the gate and bring more soldiers home to score higher.':b.brief)+'</p><div class="row"><button id="leave">Title</button><button id="again" class="primary">Try again</button></div>',{leave:title,again:()=>start(b.stage,null,false,false,b.daily)})
+ const win=b.result===1,final=win&&b.stage===15
+ const retry=()=>start(b.stage,null,b.watch,b.oath,b.daily)
+ const leave=()=>{visible=false;campaign()}
+ function show(title,summary,stats,notes,main,extra=[]){
+  const report=()=>{
+   const table='<dl>'+stats.map(([label,n])=>'<div><dt>'+label+'</dt><dd>'+n+'</dd></div>').join('')+'</dl>'
+   const setback=recording.setback()
+   resultPage(b.name,table+notes.map(line=>'<p>'+line+'</p>').join(''),[
+    ['back','Back to results',results],
+    ['review-key',setback?'Review at '+clock(setback.time):'Watch replay',()=>openReview(report,setback)],
+    ...extra
+   ],true)
+  }
+  resultPage(title,summary,[...main,['report','Battle report',report]])
+ }
+ const time=['Time',clock(b.time)]
+ if(b.daily||b.watch){
+  const best=b.watch?clock(save.records[b.difficulty]):save.raids?.[b.daily]||0
+  const head=b.watch?b.record?'New record':'Watch ended':!win?'Skirmish lost':b.record?'New personal best':'Victory'
+  const summary=b.watch?'Wave '+b.round+' in '+clock(b.time):'Score '+(b.score||0)
+  const stats=b.watch?[time,['Wave',b.round],['Defeated',b.kills],['Breaches',b.breaches]]:[time,['Lost',b.losses],['Score',b.score||0]]
+  show(head,'<p>'+summary+'</p>',[...stats,['Best',best]],b.watch?['Night Watch · '+difficulty[b.difficulty]]:[b.daily,win?'Finish faster and protect your gate for a higher score.':b.brief],[
+   ['again',b.watch?'Stand again':'Try again',retry],['leave','Main menu',title]
+  ])
   return
  }
- if(b.watch){
- buttons('<small>Night Watch · '+difficulty[b.difficulty]+'</small><h1>'+(b.record?'New record':'Watch ended')+'</h1><div class="stats"><span><b>'+clock(b.time)+'</b>Time</span><span><b>'+b.round+'</b>Wave</span><span><b>'+b.kills+'</b>Defeated</span><span><b>'+b.breaches+'</b>Breaches</span></div><p>Personal best · '+clock(save.records[b.difficulty])+'</p><div class="row"><button id="leave">Title</button><button id="again" class="primary">Stand again</button></div>',{leave:title,again:()=>start(15,null,true)})
- return
- }
- let win=b.result===1,final=win&&b.stage===15
  let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
- let tips=b.stage===11&&b.duel&&!b.daily?'Save Volley for Burn ram. After two hits, use Long shot on the Woodsman at the mine.':b.stage===14&&b.duel&&!b.daily&&b.sent&&!b.captured?'Cross with two before the patrol arrives. A Spearman on Hold can break the Abbey Knight’s charge and restore Volley.':b.stage===4&&b.duel?'Train a Spearman early. Hold near the Knight or drag Bash onto him to throw a javelin.':b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15&&b.bases[1].dawnAt!=null?'Hold before Aldren’s hammer lands. Time it in the final 0.9 seconds with a melee fighter to stagger him.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
+ let tips=b.stage===11&&b.duel&&!b.daily?'Save Volley for Burn ram. After two hits, use Long shot on the Woodsman at the mine.':b.stage===14&&b.duel&&!b.daily&&b.sent&&!b.captured?'Cross with two before the patrol arrives. A Spearman on Hold can break the Abbey Knight’s charge and restore Volley.':b.stage===4&&b.duel?'Train a Spearman early. Hold near the Knight or drag Bash onto him to throw a javelin.':b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15&&b.bases[1].dawnAt!=null?'Hold before Aldren’s hammer lands. Time it in the final 0.9 seconds with a melee fighter to stagger him.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train three swordsmen before you attack.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
  const setback=recording.setback()
  if(setback)tips=clock(setback.time)+' · '+setback.advice
  const signal=recording.dockRetry()
  if(signal)tips='Port gate at '+Math.ceil(100*b.bases[1].hp/b.bases[1].max)+'%. Rewind once to the last 75 seconds. Tap Hit beacon when Volley is ready to stop the landing.'
- const dispatch={3:'The mill turns again. Night Watch unlocked.',6:'The last sleigh crosses the pass.',9:'The grain fleet catches the tide.',12:'Iron rims carry the carts to Kingsford.'}
- let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' Forge +1.':'Your keep survived.'):tips
- if(win&&b.fresh&&b.stage===8)msg='War Horn unlocked · After Volley, charge through three soldiers to restore it once per battle.'
- if(win&&b.fresh&&b.stage===10)msg='Fire arrows unlocked · Drag Volley onto a ram or gate once per battle.'
- if(win&&msg==='Your keep survived.'&&b.captured)msg='You cut off the patrol at the flag.'
- if(win&&!b.oath)msg+=(msg==='Your keep survived.'?' ':'<br>')+(b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health · '+(feat(b.stage,!winterEscort(b))[1](b)?'★':'☆')+' '+feat(b.stage,!winterEscort(b))[0]
- if(b.oath)msg=win?'Oath kept · '+oaths[b.level-1][0]+' · Seal earned':oaths[b.level-1][1]
- if(b.oath&&b.level===5&&b.losses>18)heading='Oath broken'
- if(b.fresh&&win&&b.stage%3===0&&!final)msg+='<br><strong>'+allies[b.level-1].name+' joins your council</strong>'
- if(b.awards?.length)msg+=(b.fresh&&!final&&b.stage%3===0?' · ':'<br>')+'<strong>'+(b.awards.length>1?'Banners':'Banner')+' · '+b.awards.join(' & ')+'</strong>'
- const reward=practiceAfter(b)
  const raid=recording.hornLesson()||recording.raidLesson()||recording.hammerLesson()||recording.shieldLesson()||recording.ramLesson()
- const note=raid?'<button id="raid-lesson">Practice ' + (raid.horn?'Hold':raid.ram?'ram':raid.hammer?'hammer':raid.shield?'javelin':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
- buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':signal?'Restart':'Retry')+'</button><button class="'+(signal?'':'primary')+'" id="leave">Campaign map</button>'+(signal?'<button class="primary" id="dock-retry">Retry from beacon</button>':win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'dock-retry':()=>{
+ const reward=practiceAfter(b)
+ const earned={
+  1:'You can now train archers.',2:'Your swordsmen can now riposte.',
+  3:'You can now train spearmen.',5:'You can now fire a volley.',
+  7:'You can now train knights.',8:'War Horn unlocked.',10:'Fire arrows unlocked.'
+ }
+ const notes=[]
+ if(b.oath){
+  if(win)heading='Oath kept'
+  else if(b.level===5&&b.losses>18)heading='Oath broken'
+  notes.push(oaths[b.level-1][0],oaths[b.level-1][1])
+ }else if(win){
+  const [goal,met]=feat(b.stage,!winterEscort(b))
+  notes.push((b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health',(met(b)?'★':'☆')+' '+goal)
+  if(final)notes.push('Campaign best time '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0)))
+  if(b.fresh&&b.stage===3)notes.push('Night Watch unlocked.')
+  if(b.fresh&&b.stage%3===0&&!final)notes.push(allies[b.level-1].name+' joined your council. You earned a forge point.')
+  if(b.fresh&&b.stage===8)notes.push('After Volley, charge through three soldiers to restore it once per battle.')
+  if(b.fresh&&b.stage===10)notes.push('Drag Volley onto a ram or gate once per battle.')
+  if(b.captured)notes.push('You cut off the patrol at the flag.')
+ }else notes.push(tips)
+ if(b.awards?.length)notes.push('Banners earned · '+b.awards.join(', '))
+ let summary=''
+ if(b.oath)summary=win?'Seal earned':oaths[b.level-1][1]
+ else if(!win)summary=signal?'Rewind to the beacon and stop the landing.':setback?.advice||tips
+ else if(final)summary='The five provinces are united.'
+ else if(b.fresh)summary=earned[b.stage]||(b.stage%3===0?'You earned a forge point.':'')
+ const rewind=()=>{
   start(9,signal)
   if(b.selected){b.lead('select',-1);recording.command('select',-1)}
   scout(dockX);resume();hud()
- },'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>enterCampaign(b.stage+1);if(b.fresh&&b.stage%3===0){const meet=()=>council(march,b.level-1);if(points())fitGear(save.perks.findIndex(v=>v<3),meet);else meet()}else march()},epilogue,letter:()=>letters(b.stage,results)})
+
+ }
+ function advance(){
+  const march=()=>enterCampaign(b.stage+1)
+  if(!b.fresh||b.stage%3)return march()
+  const meet=()=>council(march,b.level-1)
+  if(points())fitGear(save.perks.findIndex(v=>v<3),meet)
+  else meet()
+ }
+ const forward=final?['epilogue','Epilogue',epilogue]:['advance',b.fresh&&b.stage%3===0&&points()?'Choose an upgrade':'Next battle',advance]
+ show(heading,(win&&!b.oath?resultStars(b.stars):'')+(summary?'<p>'+summary+'</p>':''),
+  [['Difficulty',difficulty[b.difficulty]],time,['Defeated',b.kills],['Lost',b.losses],['Gate health',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']],notes,[
+   win?forward:signal?['dock-retry','Retry from beacon',rewind]:['again','Try again',retry],
+   ['leave','Campaign map',leave]
+  ],[
+   raid&&['raid-lesson','Practice '+(raid.horn?'Hold':raid.ram?'ram':raid.hammer?'hammer':raid.shield?'javelin':'raid'),()=>openReview(results,null,raid)],
+   reward&&['drill','Practice '+(reward===1?'Riposte':roster[reward][0]),openLesson],
+   win&&['letter','Read letter',()=>letters(b.stage,results)],
+   (win||signal)&&['again','Restart battle',retry]
+  ])
 }
 const skills=['','Cleave','Long shot','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
@@ -1226,14 +1286,14 @@ plaque.onpointermove=e=>{if(plaque.hasPointerCapture(e.pointerId))scrub(e)}
 document.onvisibilitychange=()=>{if(document.hidden&&visible&&!splash.open&&(playing||shift)&&!panel.open&&!map.open&&!b.result)pause()}
 window.addEventListener('keydown',e=>{
  if(review){
-  if(e.key==='Escape')closeReview()
+  if(e.key==='Escape'){e.preventDefault();closeReview()}
   else if(review.drill&&!e.repeat&&['a','s','d'].includes(e.key))practiceOrders['asd'.indexOf(e.key)].click()
   return
  }
- if(lesson){if(e.key==='Escape')closeLesson();return}
- if(procession){if(e.key==='Escape')endFilm();return}
+ if(lesson){if(e.key==='Escape'){e.preventDefault();closeLesson()};return}
+ if(procession){if(e.key==='Escape'){e.preventDefault();endFilm()};return}
  if(splash.open||panel.open||map.open||!b||b.result||e.repeat)return
- if(e.key==='Escape')pause()
+ if(e.key==='Escape'){e.preventDefault();pause()}
  if(shift)return
  if(e.key>='1'&&e.key<='5')recruits[+e.key-1].click()
  if(['a','s','d'].includes(e.key))orders['asd'.indexOf(e.key)].click()
