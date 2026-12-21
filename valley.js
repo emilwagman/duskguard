@@ -34,7 +34,7 @@ export function valley(scene){
  function build(stage,level){
   for(const g of groups){scene.remove(g);g.geometry.dispose()}
   groups=[];mill=null;lamps.length=0
-  const [blue,haze,rock,grass,pine,water,gold]=regions[level-1].map(C)
+  const [blue,haze,rock,grass,pine,water,gold]=(stage===0?[0x455077,0xffb073,0x524660,0x807045,0x263832,0x826369,0xffce88]:regions[level-1]).map(C)
   const shade=C([0x56748c,0x6481a2,0x567088,0x605770,0x504e78][level-1])
   const snowLight=C(0xfaf8f1).lerp(gold,.11),snowBlue=C(0x9cb5d3).lerp(shade,.17)
   const dusk=level>=4
@@ -387,7 +387,7 @@ export function valley(scene){
    mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;groups.push(mesh);scene.add(mesh)
   }
  }
- return ({b,focus,width,height,light,t=0,still=false})=>{
+ return ({b,focus,width,height,light,rise=0,t=0,still=false})=>{
   if(previous!==b.stage){build(b.stage,b.level);previous=b.stage}
   const dawn=sunrise(b),u=sky.material.uniforms
   u.dawn.value=dawn??-1
@@ -440,7 +440,7 @@ export function valley(scene){
   groups.forEach((g,i)=>{
    const s=height/15
    // Preserve the camera pitch as the skyline opens up on portrait screens.
-   g.matrix.set(1,0,0,focus*[.93,.77,.48][i],0,s,(1-s)*.25,0,0,0,1,0,0,0,0,1)
+   g.matrix.set(1,0,0,focus*[.93,.77,.48][i],0,s,(1-s)*.25,rise,0,0,1,0,0,0,0,1)
    g.matrixWorldNeedsUpdate=true
   })
  }

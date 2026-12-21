@@ -3,7 +3,7 @@ body.fighting,#hud,body>canvas{touch-action:none;overscroll-behavior:none}
 body.fighting #hud *{touch-action:none}
 body.fighting:after{position:fixed;content:'';inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,transparent 52%,#09082030 92%),linear-gradient(transparent 62%,#0204179c 95%);z-index:1}
 #hud{z-index:2}#hud[hidden]{display:none}
-#splash{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;border:none;margin:0;color:#ffefb5;background:linear-gradient(90deg,#030920aa 0%,#080d21aa 24%,transparent 66%),linear-gradient(transparent 65%,#090b1c88),url(cover.jpg) center/cover no-repeat,#131a31}
+#splash{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;border:none;margin:0;color:#ffefb5;background:linear-gradient(90deg,#060d20f5,#0b1429e6 31%,#11192f88 47%,transparent 66%),linear-gradient(transparent 63%,#090b1cbd)}
 #splash:before{content:'';position:absolute;inset:12px;border:1px solid #f3de984a;outline:1px solid #f3de9826;outline-offset:3px;pointer-events:none}
 #mast{position:absolute;top:50%;left:5vw;width:48vw;text-align:center;transform:translateY(-50%);filter:drop-shadow(0 3px 12px #070d21a6)}
 #mast h1{font:800 6.62vw/1.1 Cinzel,Georgia,serif;letter-spacing:-.055em;margin:0;background:linear-gradient(#fff9c9 20%,#fddd8c 56%,#c48135 75%,#ffeeba 90%);background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #673116)}
@@ -18,7 +18,7 @@ body.fighting:after{position:fixed;content:'';inset:0;pointer-events:none;backgr
 #embers{position:absolute;inset:0;pointer-events:none}
 #embers span{position:absolute;width:3px;height:3px;box-shadow:0 0 6px 1px #ff8e28;background:#ffdd85;animation:lift 9s linear infinite;opacity:0}
 @keyframes lift{0%{transform:translate(0,0)}30%{opacity:.9}100%{opacity:0;transform:translate(10vw,-45vh)}}
-@media(max-aspect-ratio:1/1){#splash{background-image:linear-gradient(transparent 26%,#0b122435 42%,#081425f7 76%),url(cover.jpg);background-position:73% top;background-size:cover,auto 76%}#mast{top:auto;bottom:max(7%,env(safe-area-inset-bottom));transform:none;left:4%;width:92%}#mast h1{font-size:12vw}#mast #journey{margin:5vh auto 1vh}#mast .sub{font-size:clamp(10px,2.4vw,16px)}}
+@media(max-aspect-ratio:1/1){#splash{background:linear-gradient(transparent 32%,#0b122456 43%,#081425f7 55%,#050d1c)}#mast{top:auto;bottom:max(7%,env(safe-area-inset-bottom));transform:none;left:4%;width:92%}#mast h1{font-size:12vw}#mast #journey{margin:5vh auto 1vh}#mast .sub{font-size:clamp(10px,2.4vw,16px)}}
 @media(max-height:430px){#mast #journey{margin-top:5vh}#mast button{font-size:12px;padding:7px}}
 @media(prefers-reduced-motion:reduce){#embers{display:none}}
 #panel h1,#atlas .wordmark{font-family:Cinzel,Georgia,serif!important}
@@ -35,3 +35,5 @@ html,body{width:100%;max-width:100%;overflow:hidden}
 body{height:100vh;height:100dvh}
 body>canvas{display:block;width:100%;height:100%;max-width:100%;max-height:100%}
 #splash:not([open]),#atlas:not([open]),#panel:not([open]){display:none}
+
+#splash::backdrop{background:transparent}

@@ -1,3 +1,4 @@
+import {campFrame,campProps} from './camp.js'
 import {volleyRadius} from './battle.js'
 import {fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
@@ -529,6 +530,28 @@ export function render(b,t,dt){
  if(!still){casualties(b,dt);strikes(b)}
  projectiles(b,dt)
  debris(b,dt)
+ submit(camera)
+}
+const portraitCamera=new T.OrthographicCamera(-1,1,1,-1,.1,180)
+export function renderCamp(b,t){
+ const {width:w,height:h,x,y}=campFrame(b,width/height)
+ const lens=portraitCamera
+ Object.assign(lens,{left:-w/2,right:w/2,top:h/2,bottom:-h/2})
+ lens.updateProjectionMatrix()
+ lens.position.set(x,y+10,40);lens.lookAt(x,y,0)
+ for(const m of pools)m.count=0
+ for(const m of decals)m.count=0
+ b.time=t
+ const ctx={b,t,draw,light,still,focus:x,width:w,height:h,beginFighter(u,p){
+  shadow(p.x,p.z,1.7,.92);shadow(p.x,p.z,.97,.59)
+ }}
+ landscape({...ctx,b:{stage:0,level:1},rise:y-h*.126})
+ terrain(ctx)
+ campProps(ctx)
+ actors(ctx)
+ submit(lens)
+}
+function submit(camera){
  for(const m of [...pools,...decals]){
   if(!m.count)continue
   for(const attr of [m.instanceMatrix,m.instanceColor]){

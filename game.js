@@ -16,7 +16,8 @@ import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
 import {battle,roster,stages,troopName} from './battle.js'
-import {viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
+import {campsite} from './camp.js'
+import {renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
 import {unlock,sound,music,mute,mix} from './audio.js'
 const $=s=>document.querySelector(s),panel=$('#panel'),map=$('#atlas')
@@ -913,6 +914,13 @@ function frame(now){
  if(lesson){lessonFrame(dt);return}
  if(procession){filmFrame(dt);return}
  if(review){drawReview(dt);return}
+ if(splash.open&&!panel.open&&!document.hidden){
+  if(viewportRevision!==campSize||(!calm&&now-campLast>=39)){
+   campSize=viewportRevision;campTime+=Math.min(.1,(now-campLast)/1000);campLast=now
+   renderCamp(camp,calm?0:campTime)
+  }
+  return
+ }
  if(splash.open||map.open||panel.open||!visible)return
  if(!b.result)aiming.update()
  if(playing&&!b.result){
@@ -1062,7 +1070,13 @@ function frame(now){
  render(b,sceneTime,dt)
  if(now>=next){hud();next=now+95}
 }
+let camp,campSize=-1,campTime=0,campLast=0
+panel.addEventListener('close',()=>{
+ if(splash.open){camp=campsite(save.cleared,armsIndex(),save.perks);campSize=-1}
+})
 function title(){
+ camp=campsite(save.cleared,armsIndex(),save.perks)
+ prepare(1);campSize=-1
  music(0);visible=false;playing=false;map.close();panel.close();$('#hud').hidden=true
  document.body.classList.remove('fighting')
  const checkpoint=slots.get('campaign')
