@@ -243,6 +243,7 @@ function guide(back,section=0){
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
    ['Enemy scouts','On North Pass and Salt Road, three or more unsupported swords can draw two Woodsmen. Unsupported bows can bring an extra shield. Start training the highlighted recruit or a Spearman before the countdown ends to turn them back. Only the first training slot counts.'],
+   ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. A sword hit breaks one. You can also select a Spearman and drag Bash onto a shield to throw a javelin.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Ash Ridge','Train an Archer before expanding. If the mine is outnumbered, Fall back. With a miner behind the gate and raiders at the mine, tap Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
    ['Black Forge','Roll a log when raiders reach the mine. The first log is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
@@ -721,6 +722,10 @@ const volleyDrag=lineControl($('#spell'),()=>b,position,fireVolley,()=>pan.cance
 $('#spell').onclick=()=>fireVolley()
 $('#speed').onclick=e=>{rate=3-rate;e.target.textContent=rate+'×';sound('select')}
 $('#pause').onclick=()=>{if(!b.result)pause()}
+function shieldBreak(){
+ sound('shatter');vibrate(22)
+ if(!b.warning)banner('Tower shield broken',1.25)
+}
 function aimStrike(index){
  if(!commitAim(b,index))return
  const opening=openingShot()
@@ -743,7 +748,7 @@ $('#strike').onclick=()=>{
  vibrate(12)
  if(follow&&!b.warning)banner(follow.hp<=0?'Thrust · Finishing blow':'Thrust · Second hit',.9)
  recording.command('strike')
- for(const [name,x,z,side,victim] of b.events.slice(index)){sound(name);burst(name,x,z,side,victim)}
+ for(const [name,x,z,side,victim] of b.events.slice(index)){if(name==="shatter"){shieldBreak();continue}sound(name);burst(name,x,z,side,victim)}
  hud()
 }
 function lead(action,arg){
@@ -815,7 +820,7 @@ function commitTap({unit,x}){
   if(b.selected){
    lead('mark',b.units.indexOf(unit));banner('Pursuing '+name,1.3)
   }else{
-   const hint=unit.ram?'Use Knights to smash the ram':unit.woodsman?'Aim Long shot to fell him':['','Counter with bows','Close with swords','Counter with swords','Counter with spears'][unit.type]
+   const hint=unit.pavise?'Break with a sword or javelin':unit.ram?'Use Knights to smash the ram':unit.woodsman?'Aim Long shot to fell him':['','Counter with bows','Close with swords','Counter with swords','Counter with spears'][unit.type]
    banner(name+' · '+Math.ceil(unit.hp)+' HP · '+hint,2)
   }
  }else if(unit){
@@ -825,7 +830,8 @@ function commitTap({unit,x}){
    hud();return
   }
   begin()
-  if(unit.type===3&&b.units.some(v=>v.rushing))banner('Drag Bash to the Knight to throw a javelin',2.4)
+  if(unit.type===3&&b.units.some(v=>v.pavise))banner('Drag Bash onto a tower shield to break it',2.8)
+  else if(unit.type===3&&b.units.some(v=>v.rushing))banner('Drag Bash to the Knight to throw a javelin',2.4)
   else if(unit.type===2&&b.bases[1].signal&&unit.x>=8)banner('Drag Long shot to the red banner · Fewer arrows for 9s',2.8)
   else if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
   else if(unit.type===1)banner(b.stage===1?'Cleave up close · Tap again when it turns gold':'Tap past a nearby foe to flank · Drag Cleave to lunge',2.4)
@@ -958,7 +964,8 @@ function hud(){
  caption($('#gold'),(shelter?'Ⅱ ':'◆ ')+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  const commander=b.stage===15&&b.units.find(u=>u.marshal)
  caption($('#level'),commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
- const support=playing&&!b.result&&b.patrolCounter()
+ const wall=b.stage===7&&b.units.some(u=>u.pavise)
+ const support=playing&&!b.result&&(wall?1:b.patrolCounter())
  recruits.forEach((v,i)=>{
  v.classList.toggle("support",support>0&&support===i)
  v.disabled=!b.can(i)
@@ -995,7 +1002,7 @@ function hud(){
  const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
  const firing=b.engine&&(early||b.time>=120)&&b.time<b.nextStone
  const aim=holdsFord(b)
- caption($('#callout'),reload>0&&!b.selected&&!b.bases[1].empty?'Tower reloading · '+Math.ceil(reload)+'s':contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
+ caption($('#callout'),reload>0&&!b.selected&&!b.bases[1].empty?'Tower reloading · '+Math.ceil(reload)+'s':wall&&!b.selected?'Break shields · Swords or javelins':contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
  updateForts(b.bases)
 }
 function frame(now){
@@ -1064,7 +1071,7 @@ function frame(now){
  }
  if(name==='ally')continue
  if(name==='direct'){
-  if(value===3&&victim?.staggerUntil>b.time)continue
+  if(value===3&&(victim?.staggerUntil>b.time||victim?.shatteredAt===b.time))continue
   if(victim?.outrider&&victim.hp<=0){sound('upgrade');banner(b.units.some(u=>u.caller&&u.hp>0&&u.callAt==null)?'Archer down · Keep Will alive':'Archer down · Your line can advance',2.2)}
   else if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+(victim?.woodsman&&victim.hp<=0?' · Woodsman down':' · Hit'),1.1)
   if(!calm)impactPause=.05
@@ -1100,6 +1107,9 @@ function frame(now){
  if(name==='ram'){sound('watch');banner('Tap a Knight, then the ram to intercept',3.3);continue}
  if(name==='ramHit'){sound('breach');burst('heavy',x+2,0);vibrate(28);banner('Ram struck your gate · −'+value+' HP',1.8);continue}
  if(name==='fall'&&victim?.ram){sound('breach');burst('heavy',x,z);if(!b.warning)banner('Ram destroyed',1.6);continue}
+ if(name==='wall'){banner('Tower shields · Train Swordsmen',3.3);sound('watch');continue}
+ if(name==='deflected'){if(!b.warning)banner('Arrows blocked · Use swords or javelins',2);sound('block');continue}
+ if(name==='shatter'){shieldBreak();continue}
  if(name==='coast'){sound('watch');banner('Four swordsmen coming · Fire Volley when they group',3.6);continue}
  if(name==='woodsman'){sound('watch');if(!b.warning)banner('Woodsman coming · Aim Long shot at the axe',3.3);continue}
  if(name==='chop'){if(value>=2&&!b.warning)banner('Axe hit '+(value+1)+' · Train Archers',1.65);continue}
@@ -1126,7 +1136,7 @@ function frame(now){
  if(name==='escorted'){sound('bell');banner('Pass clear · The wagon is moving',2.4);continue}
  if(name==='detour'){sound('rally');banner('Wagon moving again · Hold the gate',3);continue}
  if(name==='wagon'){banner(winterEscort(b)?'Last wagon · Keep two fighters on the road':'Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
- if(name==='crossing'){banner(b.stage===11&&b.duel&&!b.daily?'Stop the next ram · Cross with two for 4s':'Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
+ if(name==='crossing'){banner(b.stage===7&&b.duel&&!b.daily?'Stop tower shields · Cross with two for 4s':b.stage===11&&b.duel&&!b.daily?'Stop the next ram · Cross with two for 4s':'Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
  if(name==='cutoff'){banner(b.stage===11&&b.duel&&!b.daily?'Road secured · Second ram cut off':'Road secured · Patrol cut off',3);sound('upgrade');continue}
  if(name==='ford'){sound('watch');banner('Enemy trebuchet · Send two past the flag in 19s',4);continue}
  if(name==='denied'){sound('upgrade');banner('Ford held · Enemy shot stopped',1.8);continue}

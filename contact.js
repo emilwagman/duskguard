@@ -10,6 +10,11 @@ export function impact(b,v,x){
  v.contactSide=Math.sign(x-v.x)||v.side
  v.contactAt=b.time
 }
+export function breakShield(b,v){
+ if(!v.pavise)return
+ v.pavise=false;v.shatteredAt=b.time;delete v.shieldArrow
+ b.events.push(['shatter',v.x,v.z,v.side,v])
+}
 function hurt(b,v,damage,kind,x){
  if(v.hp<=0)return
  impact(b,v,x)
@@ -41,6 +46,13 @@ export function flight(b,dt){
   a.t+=dt/(a.duration||.25)
   if(a.t<1)return true
   if(a.damage&&a.to.hp>0){
+   if(a.javelin)breakShield(b,a.to)
+   if(a.to.pavise){
+    a.to.blocked=a.to.shieldArrow=b.time
+    if(a.aimed||a.quick)b.events.push(['deflected',a.to.x,a.to.z])
+    b.events.push(['block',a.to.x,a.to.z,a.to.side,a.to])
+    return false
+   }
    hurt(b,a.to,a.damage,a.to.type===3?'block':'shaft',a.x)
    if(a.to.type===3&&!a.javelin)a.to.shieldArrow=b.time
    if(a.javelin&&a.to.rushing)stopRush(b,a.to,'throw')
@@ -160,6 +172,7 @@ export function attack(b,u,target){
    target.counterUntil=b.guardUntil
    target.directAt=target.hit=b.time
    target.aimX=u.x
+   breakShield(b,u)
    hurt(b,u,target.damage,'hit',target.x)
    b.events.push(['riposte',u.x,u.z])
   }
@@ -177,6 +190,8 @@ export function attack(b,u,target){
   b.events.push(['chop',target.x,target.z,extra])
   return
  }
+ if(u.type===1)breakShield(b,target)
+ if(target.pavise)damage*=.55
  hurt(b,target,damage,u.type===4?'heavy':'hit',u.x)
  if(u.type===4)for(const v of b.units){
   if(v!==target&&v.side!==u.side&&Math.abs(v.x-target.x)<1.9)hurt(b,v,damage*.35,'hit',u.x)
@@ -256,6 +271,7 @@ export function advanceCharge(b,u,dt){
  const victims=[...b.units,b.bases[1]].filter(v=>v.side===-1&&v.hp>0&&Math.abs(v.x-u.x)<=u.range+.55+(v.type===-1?1.5:0))
  victims.sort((a,c)=>Math.abs(a.x-u.aimX)-Math.abs(c.x-u.aimX))
  for(const v of victims.slice(0,u.type===4?4:3)){
+  if(u.type===1)breakShield(b,v)
   hurt(b,v,u.damage*(v.type===-1&&u.type===4?2.45:1.55),'heavy',u.x)
   openThrust(b,u,v)
   if(u.type===4&&v.type===-1&&u.chargeGate)assist(b,'charge',v)

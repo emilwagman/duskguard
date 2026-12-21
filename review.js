@@ -115,6 +115,11 @@ export function recorder(source){
    if(kind==='denied')note('Ford held',x)
    if(kind==='countershot')note('Your gate struck',x)
    if(kind==='stone')note(value?'Gate struck':'Road struck',x)
+   if(kind==='wall'){
+    note('Tower shields',x)
+    remember(3,x,'Tower shields','Cross with two soldiers for four seconds before the patrol arrives. If you miss it, train Swordsmen or drag Bash onto a shield to throw a javelin.')
+   }
+   if(kind==='shatter')note('Shield broken',x)
    if(kind==='cutoff')note('Patrol cut off',x)
    if(kind==='breach')note('Gate breached',x)
    if(kind==='terrain')note(value.split(' · ')[0],x)

@@ -110,6 +110,7 @@ export function daily(date=new Date()){
     b.daily=id
     if(stage===12)b.terrain=null
     if(stage===10)b.units=b.units.filter(u=>!u.raider)
+    if(stage===7)b.muster=56
     b.crossing=false
     b.name=title
     b.brief=brief

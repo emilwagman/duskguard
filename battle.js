@@ -1,5 +1,5 @@
 import {init as initTerrain,step as stepTerrain,rollLog} from './terrainRules.js'
-import {impact,openThrust,thrustTarget,advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
+import {breakShield,impact,openThrust,thrustTarget,advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
 export {equipWoodsman} from './orders.js'
 import {missionBrief,encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
@@ -18,7 +18,7 @@ export function volleyCenter(units){
  return center
 }
 export function troopName(u){
- return u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
+ return u?.pavise?'Tower shield':u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
 }
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
 export const stages=[
@@ -67,6 +67,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.duel=stage>=2&&!watch&&!b.defend&&!b.clock&&!b.oath&&difficulty>0
  if(stage===3&&b.duel)b.brief='At the horn, Hold until the arrows land. A hit brings a Woodsman. A second hit can bring an extra sword.'
  if(stage===4&&b.duel)b.brief='Train a Spearman. Hold against the charging Knight or throw a javelin before he strikes.'
+ // Separate the crossing signal from the first gate horn.
+ if(stage===7&&b.duel)b.muster=58
  if(stage===8&&b.duel)b.brief='Four swordsmen charge together. Use Volley on the group and send a Knight to break their line.'
  if(stage===11&&b.duel)b.brief='A ram is coming. Attack it with Knights. Hold the flag with two troops to stop the second ram.'
  if(stage===13&&b.duel)b.brief='At 1:00 their trebuchet fires every 20s. Keep two fighters across the ford to stop it.'
@@ -256,6 +258,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   cancel(u)
   v.piercedAt=u.hit=u.directAt=u.thrustAt=b.time;u.aimX=v.x
   u.cd=Math.max(.22,u.cd)
+  breakShield(b,v)
   v.hp-=u.damage*1.65;v.force=1;impact(b,v,u.x)
   b.events.push(['heavy',v.x,v.z,v.side,v])
   return true
@@ -280,6 +283,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    else shot.quick=true
    continue
   }
+  if(u.type===1)breakShield(b,v)
   v.force=1;v.hp-=u.damage*(u.type===4&&gate?2.45:1.35)
   openThrust(b,u,v)
   impact(b,v,u.x)
@@ -298,15 +302,16 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.time+=dt;b.gold+=(b.time>165?6:5)*dt;b.mana=Math.min(18,b.mana+dt)
  flight(b,dt)
  if(b.barrage&&b.time+1e-8>=b.barrage.at){
-  let hits=0
+  let hits=0,stopped=0
   for(const u of b.units){
    if(u.hp<=0||u.side!==-1||Math.abs(u.x-b.barrage.x)>volleyRadius)continue
+   if(u.pavise){u.blocked=u.shieldArrow=b.time;stopped++;continue}
    u.hp-=(u.type===3?.5:1)*(Math.abs(u.x-b.barrage.x)<=2.5?56:48)
    u.flash=b.time
    u.force=.55
    hits++
   }
-  b.events.push(['volley',b.barrage.x,0,hits])
+  b.events.push([stopped&&!hits?'deflected':'volley',b.barrage.x,0,hits])
   b.barrage=null
  }
  encounter(b,dt,add,power)

@@ -17,6 +17,7 @@ export const captains=[
 ]
 // The briefing must describe the patrols that actually appear in Story.
 export function missionBrief(stage,brief,story){
+ if(!story&&stage===7)return 'Keep two troops past the flag for 4s to stop the tower shields. Swords and javelins break them.'
  if(!story)return brief
  return ({
   3:'Keep swords in front of bows. Watch for reserves at half gate health.',
@@ -127,8 +128,11 @@ export function encounter(b,dt,add,power){
  if(reserve&&!b.sent&&time>=b.muster){
   b.sent=true
   if(iron)ram()
-  for(const [i,t] of reserve.entries())add(-1,t,20+i*.7)
-  b.events.push(['reserve',20,0,reserve.join('')])
+  for(const [i,t] of reserve.entries()){
+   const u=add(-1,t,20+i*.7)
+   if(stage===7&&b.duel&&!b.daily)u.pavise=true
+  }
+  b.events.push([stage===7&&b.duel&&!b.daily?'wall':'reserve',20,0,reserve.join('')])
  }
  if(b.warning>0){
   b.warning=Math.max(0,b.warning-dt)

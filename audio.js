@@ -384,6 +384,12 @@ export function sound(name, position=0) {
       wind(bus,at,43,.78,.163)
       wind(bus,at+.49,38,.78,.16)
       break
+    case 'shatter':
+      brush(bus,at,1830,.098,.26,.004,460)
+      brush(bus,at+.054,1140,.153,.17,.003,278)
+      tone(bus,at,161,.19,.19,'gut',70,.004)
+      metal(bus,at+.12,675,.063)
+      break
     case 'breach':
       drum(bus,at,.26)
       brush(bus,at,450,1.3,.32,.067,130)

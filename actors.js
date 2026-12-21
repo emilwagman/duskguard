@@ -965,7 +965,26 @@ function fighter({draw,b,t,selected,still},u,p){
   if(guard){
     // The levy raises a long heater shield on impact.
     const sx=shieldX+.013+.066*wind,sy=shieldY-.162+.121*brace,sz=.387,scale=1.047
-    for(let i=0;i<5;i++){
+    // A tall, iron-bound shield covers the ordinary heater until broken.
+    const broken=b.time-(u.shatteredAt??-10)
+    if(u.pavise||!still&&broken<.6){
+      const drop=clamp(broken/.59),sep=u.pavise?0:drop
+      for(const a of sides){
+        const angle=-a*sep*1.52
+        const px=sx+.12+a*(.23+sep*.59),py=sy-.06+sep*.19-sep*sep*1.18
+        const plank=(color,xx,yy,depth,w,h,d)=>part(0,color,
+          px+Math.cos(angle)*xx-Math.sin(angle)*yy,py+Math.cos(angle)*yy+Math.sin(angle)*xx,sz+depth,w,h,d,angle)
+        plank(iron,0,0,.18,.47,1.79,.16)
+        plank(a>0?0x992d34:0x752030,0,0,.27,.39,1.6,.044)
+        plank(gilt,-a*.18,0,.306,.07,1.55,.032)
+        for(const y of [-.61,.61]){
+          plank(brass,0,y,.31,.466,.106,.045)
+          plank(gilt,a*.144,y,.345,.061,.061,.04)
+        }
+        plank(gilt,0,.12,.32,.46,.115,.033)
+      }
+    }
+    if(!u.pavise)for(let i=0;i<5;i++){
       const n=[1,.98,.85,.67,.4][i],w=.726*n*scale
       const yy=sy+(.391-i*.193)*scale
       part(0,brass,sx,yy,sz,w,.214*scale,.151)
@@ -977,12 +996,12 @@ function fighter({draw,b,t,selected,still},u,p){
     if(age>=0&&age<3.6){
       const r=.34+(still?0:.19*Math.sin(age*69)*Math.exp(-age*9))
       const length=.91*(1-smooth((age-3.23)/.37))
-      const ax=sx+.155,ay=sy+.164,dx=length*Math.cos(r),dy=length*Math.sin(r)
+      const ax=sx+(u.pavise?.54:.155),ay=sy+.164,dx=length*Math.cos(r),dy=length*Math.sin(r)
       link(0,0x4b2b18,ax,ay,ax+dx,ay+dy,sz+.24,.062)
       link(0,0xffe6aa,ax+.77*dx,ay+.77*dy,ax+dx,ay+dy,sz+.245,.109)
     }
-    if(arms)embroider(part,arms,sx,sy+.06,sz+.115,.43*scale)
-    else{
+    if(!u.pavise&&arms)embroider(part,arms,sx,sy+.06,sz+.115,.43*scale)
+    else if(!u.pavise){
     part(0,gilt,sx,sy,sz+.105,.107*scale,.927*scale,.022)
     part(0,gilt,sx,sy+.162*scale,sz+.117,.579*scale,.113*scale,.024)
     for(const a of sides)part(1,brass,sx+.256*a*scale,sy+.363*scale,sz+.111,.048)
