@@ -84,7 +84,9 @@ const deck=$('#review'),slider=$('#seek')
 function buttons(html,actions){
  if(html.includes('class="stats"')&&!html.includes('First light')&&recording){
   html=html.replace('class="stats">','class="stats"><button id="review-key">Review<br>▶</button>')
-  actions['review-key']=()=>openReview(results)
+  const setback=recording.setback()
+  if(setback)html=html.replace('Review<br>▶','Review<br>▶ '+clock(setback.time))
+  actions['review-key']=()=>openReview(results,setback)
  }
 
  panel.innerHTML=html
@@ -268,11 +270,12 @@ function pause(){
  const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Controls</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
  buttons('<div class="pause-grid"><div>'+head+text+'</div><div>'+controls+'</div></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),home:title,leave:campaign,resume,guide:()=>guide(pause),audio:()=>controlsMenu(pause)})
 }
-function openReview(back){
+function openReview(back,highlight){
  const r=recording.reader()
- review={...r,back,at:r.first,rate:1,auto:true,lastTick:-1}
+ const at=highlight?Math.max(r.first,highlight.tick-120):r.first
+ review={...r,back,at,highlight,rate:1,auto:true,lastTick:-1}
  $('#moment').hidden=!r.moments.length
- slider.min=r.first;slider.max=r.last;slider.value=r.first
+ slider.min=r.first;slider.max=r.last;slider.value=at
  $('#play-log').textContent='Ⅱ'
  $('#log-rate').textContent='1×'
  $('#hud').hidden=true
@@ -331,7 +334,7 @@ function drawReview(dt){
  const event=r.highlight||r.moments.find(m=>tick>=m.tick&&tick<=m.tick+40)
  scout(r.highlight?.x??state.selected?.x??(front+Math.min(front+7,foe))*.5)
  $('#log-info').textContent=clock(state.time)+' / '+clock(b.time)+'  ·  '+['Fall back','Hold','Attack'][state.order]+'  ·  ◆ '+Math.floor(state.gold)
- $('#log-line').textContent=event?event.label:troops.length+' fighters  ·  '+state.losses+' lost  ·  '+state.kills+' defeated'
+ $('#log-line').textContent=event?(tick<event.tick?'Coming up · ':'')+event.label:troops.length+' fighters  ·  '+state.losses+' lost  ·  '+state.kills+' defeated'
  render(state,state.time+r.tail,dt*r.rate)
 }
 function resume(){panel.close();if(playing)music(b.level)}
@@ -497,6 +500,8 @@ function results(){
  let win=b.result===1,final=win&&b.stage===15
  let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
  let tips=b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
+ const setback=recording.setback()
+ if(setback)tips=clock(setback.time)+' · '+setback.advice
  const dispatch={3:'The mill turns again. Night Watch unlocked.',6:'The last sleigh crosses the pass.',9:'The grain fleet catches the tide.',12:'Iron rims carry the carts to Kingsford.'}
  let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' Forge +1.':'Your keep survived.'):tips
  if(win&&msg==='Your keep survived.'&&b.captured)msg='You cut off the patrol at the flag.'

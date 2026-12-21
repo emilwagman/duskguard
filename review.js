@@ -9,7 +9,17 @@ const copy=value=>JSON.parse(JSON.stringify(value))
 export function recorder(source){
  let tick=0
  const clips=[],moments=[]
- let contact=false,minerLost=false
+ let contact=false,minerLost=false,lesson=null
+ // Store the simulation time separately. A restored recording starts at tick
+ // zero even when the battle is already several minutes old.
+ function remember(priority,x,label,advice){
+  if(lesson&&priority<lesson.priority)return
+  lesson={priority,tick,time:source.time,x,label,advice}
+ }
+ function setback(){
+  return source.result===-1&&!source.daily&&!source.oath&&!source.watch&&
+   lesson&&lesson.tick>=clips[0].tick?lesson:null
+ }
  function note(label,x){
   const last=moments.at(-1)
   if(last&&tick-last.tick<60&&!source.result)return
@@ -25,6 +35,9 @@ export function recorder(source){
   for(const [kind,x,,value,victim] of source.events){
    if(!minerLost&&kind==='fall'&&value===1&&victim?.type===0){
     minerLost=true
+    if(source.time<=30)remember(3,x,'First miner lost',source.stage===1?
+     'A miner fell early. Train a Swordsman before expanding.':
+     'A miner fell early. Add an Archer and hold the mine.')
     moments.push({tick,x,label:'First miner lost'})
    }
    if(!contact&&['hit','shaft','heavy'].includes(kind)){
@@ -38,6 +51,12 @@ export function recorder(source){
     moments.push({tick,x,label:aimedSkills[value]})
    }
    if(kind==='firstBow')moments.push({tick,x,label:'First enemy arrow'})
+   if(kind==='countershot')remember(4,x,'Trebuchet hit','Your keep took a siege hit. Get two fighters across the centre before the shot.')
+   if(kind==='hammer'&&!value)remember(4,x,'Hammer strike','The hammer landed. Tap Hold just before impact with infantry in front.')
+   if(kind==='salvo'){
+    const hits=source.events.filter(e=>e[0]==='incoming').length
+    if(hits>=2)remember(2,x,'Arrows hit '+hits+' fighters',hits+' fighters took arrows. Tap Hold at the horn, then Attack after impact.')
+   }
    if(kind==='salvo')note(value.split(' · ')[0],x)
    if(kind==='parry')note(source.events.some(e=>e[0]==='repel')?'Aldren staggered':'Parry',x)
    if(kind==='hammer')note(value?'Hammer blocked':'Hammer strike',x)
@@ -89,5 +108,5 @@ export function recorder(source){
   }
   return {seek,first:clips[0].tick,last:tick,moments:moments.filter(m=>m.tick>=clips[0].tick)}
  }
- return {step,command,reader}
+ return {step,command,reader,setback}
 }
