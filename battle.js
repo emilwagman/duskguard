@@ -99,6 +99,9 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  if(stage===15&&!watch)add(-1,1,16)
  b.count=()=>b.units.filter(u=>u.side===1).length+b.queue.length
+ // A distant retreat still allows work. Once raiders approach, the keep
+ // stands between sheltered workers and the nearest attacker.
+ b.sheltering=()=>b.order===0&&b.units.some(v=>v.side<0&&v.hp>0&&v.x<=-3)
  b.miners=()=>b.units.filter(u=>u.side===1&&!u.type).length+b.queue.filter(q=>!q.i).length
  b.can=i=>!b.result&&i>=0&&i<limit&&b.gold>=roster[i][1]&&!b.banned(i)&&b.count()<b.cap&&(i!==0||b.miners()<b.minerCap)
  // One rich load in transit at a time. Cash is credited at the gate.
@@ -254,15 +257,27 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  loose(b,keep,nearest,hit*([1,1,1,.35,.55][nearest.type]),true)
  }
+ const shelter=b.sheltering()
  let miners=0
  for(let u of b.units){
  if(u.hp<=0)continue
  u.cd-=dt;if(u.special>0)u.special-=dt;u.moving=false
  if(u.charge!=null){advanceCharge(b,u,dt);continue}
  const move=x=>{cancel(u);let dx=x-u.x;if(Math.abs(dx)>.09){u.moving=true;u.walk+=dt*10;u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*[2.8,3,2.4,1.8,1.45][u.type])}}
- if(!u.type){let goal=u.load?-20:-16+u.z*.32;miners++
- if(Math.abs(goal-u.x)>.1)move(goal)
- else if(u.cd<=0){if(u.load){let amount=[0,34,28,17,9][miners]+perks[0]*1.5+(u.rich?12:0);u.rich=false;b.gold+=amount;b.earned+=amount;b.events.push(["gold",u.x,u.z,amount])}u.load=!u.load;u.cd=2.4}continue}
+ if(!u.type){
+  miners++
+  const goal=u.load?-20:shelter?-22.3+u.z*.28:-16+u.z*.32
+  if(Math.abs(goal-u.x)>.1)move(goal)
+  else if(u.cd<=0&&(u.load||!shelter)){
+   if(u.load){
+    const amount=[0,34,28,17,9][miners]+perks[0]*1.5+(u.rich?12:0)
+    u.rich=false;b.gold+=amount;b.earned+=amount
+    b.events.push(["gold",u.x,u.z,amount])
+   }
+   u.load=!u.load;u.cd=2.4
+  }
+  continue
+ }
  let s=u.side,target=b.bases[s===1?1:0],d=Math.abs(target.x-u.x)
  if(target.hp<=0)d=Infinity
  for(let v of b.units)if(v.hp>0&&v.side!==s&&Math.abs(v.x-u.x)<d){target=v;d=Math.abs(v.x-u.x)}

@@ -37,7 +37,7 @@ export function recorder(source){
     minerLost=true
     if(source.time<=30)remember(3,x,'First miner lost',source.stage===1?
      'A miner fell early. Train a Swordsman before expanding.':
-     'A miner fell early. Add an Archer and hold the mine.')
+     'Train an Archer first. Fall back during raids to bring miners home.')
     moments.push({tick,x,label:'First miner lost'})
    }
    if(!contact&&['hit','shaft','heavy'].includes(kind)){

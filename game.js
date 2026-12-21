@@ -227,7 +227,7 @@ function guide(back,section=0){
  const pages=[
   [
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
-   ['Command the line','Hold at the front. Fall back to the gate. Flick to scout. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
+   ['Command the line','Hold at the front. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
    ['Time a parry','Switch to Hold just before impact. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
   ],[],
@@ -686,8 +686,16 @@ returnLine.onclick=()=>{
 }
 function hud(){
  const view=position()
- if(playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)){
-  banner('Outnumbered at the mine · Send help',2.2)
+ const shelter=b.sheltering()&&b.units.some(u=>u.type===0&&u.side===1)
+ if(shelter!==training.classList.contains('shelter')){
+  training.classList.toggle('shelter',shelter)
+  if(shelter&&playing&&!b.warning&&!b.result){
+   banner('Miners retreating · Hold to resume work',2.4)
+   mineAlertAt=b.time
+  }
+ }
+ if(!shelter&&playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)){
+  banner('Mine under threat · Fall back to save miners',2.2)
   mineAlertAt=b.time
  }
  fightX=distantFight(b,view)
@@ -707,16 +715,16 @@ function hud(){
   caption(returnLine,fightX!=null?'⚔︎›':'➜')
  }
  const upcoming=b.queue[0]
- training.setAttribute('aria-label',Math.floor(b.gold)+' gold, '+b.count()+' of '+b.cap+' places used. '+musterReport(b)+'. Manage training')
+ training.setAttribute('aria-label',Math.floor(b.gold)+' gold, '+b.count()+' of '+b.cap+' places used. '+musterReport(b)+(shelter?'. Mining paused':'')+'. Manage training')
  training.classList.toggle('busy',!!upcoming)
- caption($('#gold'),'◆ '+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
+ caption($('#gold'),(shelter?'Ⅱ ':'◆ ')+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  caption($('#level'),b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
  recruits.forEach((v,i)=>{
  v.disabled=!b.can(i)
  const q=b.queue.filter(a=>a.i===i),a=b.queue[0]
  caption(v.querySelector('sup'),q.length||'')
  v.querySelector('em').style.width=(a&&a.i===i?100*(1-a.t/a.total):0)+'%'
- if(!i)caption(v.querySelector('b'),b.miners()===b.minerCap?'Full':'◆ 60')
+ if(!i)caption(v.querySelector('b'),b.miners()===b.minerCap?(shelter?'Paused':'Full'):'◆ 60')
  })
  orders.forEach((v,i)=>v.classList.toggle('on',b.order===i))
  const hold=orders[1],cooldown=Math.max(0,b.guardReady-b.time)
@@ -768,10 +776,10 @@ function frame(now){
  if(victim?.type===0&&victim.side===1&&!b.result&&!b.warning){
   if(name==='fall'){
    const crew=b.units.filter(u=>u.type===0&&u.side===1).length
-   banner(crew?'Miner lost · '+crew+' still working':b.miners()?'Mine empty · Replacement training':'Mine empty · Train a Miner',2)
+   banner(crew?'Miner lost · '+crew+' left':b.miners()?'Mine empty · Replacement training':'Mine empty · Train a Miner',2)
    mineAlertAt=b.time
-  }else if(b.time-mineAlertAt>10){
-   banner('Miners under attack · Protect the mine',1.8)
+  }else if(!b.sheltering()&&b.time-mineAlertAt>10){
+   banner('Miners hit · Fall back to call them home',1.8)
    mineAlertAt=b.time
   }
  }

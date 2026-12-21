@@ -59,13 +59,15 @@ export function panCamera(read,write,reduced=false){
 // Keep the return cue and the tracking camera pointed at the same group.
 export function followPoint(b,width){
  if(b.selected)return b.selected.x+1
- if(b.order===1&&b.line!=null)return b.line+2
  const home=width<17?-17:-15
- if(b.order===2||b.order===0){
-  let front=-21
+ if(b.order===2||b.order===0||b.line!=null&&b.order===1){
+  let front=-Infinity
   for(const u of b.units)if(u.side===1&&u.type>0&&u.hp>0)front=Math.max(front,u.x)
   // Keep the rearguard visible as it withdraws, with room ahead toward home.
   if(b.order===0)return Math.max(home,front-Math.min(2,width*.16))
+  // On a sortie the banner may be a whole phone screen ahead of the
+  // defenders. Keep them in view until they actually reach the line.
+  if(b.order===1)return Number.isFinite(front)?Math.min(front,b.line)+2:home
   if(front>-20)return front+2
  }
  return home
