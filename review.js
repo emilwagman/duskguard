@@ -77,6 +77,12 @@ export function recorder(source){
     remember(4,x,'Ram at the gate','Lead a Knight and tap the ram. It rolls past your line even while under fire.')
    }
    if(kind==='fall'&&victim?.ram)note('Ram destroyed',x)
+   if(kind==='stalled'){
+    remember(3,x,'Wagon stopped','When raiders reach the mine, keep two fighters alive to cover the crossing. Queue replacements before the wagon arrives.')
+    note('Wagon stopped',x)
+   }
+   if(kind==='escorted')note('Pass clear',x)
+   if(kind==='detour')note('Wagon moving again',x)
    if(kind==='cover')note('Covering fire',x)
    if(kind==='timber')note('Rolling log · '+value+' hit',-12)
    if(kind==='volley')note('Volley · '+value+' hit',x)

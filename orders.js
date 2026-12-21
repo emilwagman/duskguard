@@ -239,3 +239,44 @@ function countershot(b){
  keep.hp-=Math.round(keep.max*.25);keep.flash=b.time
  b.events.push(['countershot',keep.x,0])
 }
+
+// The wagon reaches the western turn above the mine at x = -12.
+// Its head start is measured on the same road as the minimap.
+const turn=61+26*34/40
+export function winterEscort(b){
+ return b.stage===5&&!!b.difficulty&&!b.watch&&!b.daily&&!b.oath
+}
+export function wagonPosition(b){
+ if(b.stage!==5||b.watch||b.time<50)return null
+ return 14-(b.time-(b.wagonWait||0)-61)*40/34
+}
+function escortSize(b){
+ let n=0
+ for(const u of b.units)if(u.side===1&&u.type>0&&u.hp>0)n++
+ return n
+}
+export function escortPrompt(b){
+ if(!winterEscort(b)||b.time<76||b.result||b.time>=turn-1e-8&&!b.waiting)return ''
+ const guards=escortSize(b)
+ if(!b.waiting&&guards>=2)return ''
+ const seconds=Math.max(1,Math.ceil((b.waiting?10-b.wagonWait:turn-b.time)-1e-8))
+ const status=b.waiting?'Wagon stopped':'Wagon approaching'
+ const action=guards+b.queue.filter(q=>q.i>0).length>=2?'Guards training':b.gold<75?'Need ◆75':'Train fighters'
+ return status+' · '+Math.min(2,guards)+'/2 · '+action+' · '+seconds+'s'
+}
+export function passEscort(b,dt){
+ if(!winterEscort(b)||b.time<turn-1e-8)return
+ const wait=b.wagonWait||0
+ if(b.time-wait-dt>=turn-1e-8)return
+ const threatened=b.units.some(u=>u.hp>0&&u.side<0&&u.x<=-12)
+ const guards=escortSize(b)
+ if(threatened&&guards<2&&wait<10-1e-8){
+  if(!wait)b.events.push(['stalled',-12,0])
+  b.wagonWait=Math.min(10,wait+dt)
+  b.clock=95+b.wagonWait
+  b.waiting=true
+ }else{
+  b.waiting=false
+  b.events.push([wait>=10-1e-8?'detour':'escorted',-12,0])
+ }
+}

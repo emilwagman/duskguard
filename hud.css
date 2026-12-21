@@ -286,3 +286,6 @@
 }
 #hud #timber:enabled{color:#fff3ce;background:linear-gradient(145deg,#9f4924,#59221b) padding-box,var(--cast) border-box}
 #hud:has(#timber:not([hidden])) #callout{max-width:calc(100% - 206px);white-space:normal;text-align:center}
+#hud #map .wagon{z-index:3;top:50%;width:13px;height:9px;transform:translate(-50%,-55%);background:#ffe5a0;border:1px solid #402915;border-radius:4px 4px 1px 1px}
+#hud #map .wagon.stalled{background:#ff743b;box-shadow:0 0 4px #ff712c}
+#hud #map .wagon::after{content:'';position:absolute;left:0;bottom:-4px;width:5px;height:5px;background:#312419;box-shadow:7px 0 #312419;border-radius:50%}

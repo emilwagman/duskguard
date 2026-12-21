@@ -11,7 +11,7 @@ import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
 import {scoutReturn,followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
-import {axeSortie,mineOrder,minePrompt,oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
+import {winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
@@ -953,7 +953,7 @@ function hud(){
  training.classList.toggle('busy',!!upcoming)
  caption($('#gold'),(shelter?'Ⅱ ':'◆ ')+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  const commander=b.stage===15&&b.units.find(u=>u.marshal)
- caption($('#level'),commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
+ caption($('#level'),commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
  recruits.forEach((v,i)=>{
  v.disabled=!b.can(i)
  const q=b.queue.filter(a=>a.i===i),a=b.queue[0]
@@ -1091,7 +1091,10 @@ function frame(now){
  }
  if(name==='riposte'){if(!b.warning)banner('Riposte · Sword strikes back',1.25);continue}
  if(name==='parry'){if(!b.warning&&!b.events.some(e=>e[0]==='riposte'))banner('Parried · Attacker staggered',1.25);if(!calm)impactPause=.059;vibrate(21)}
- if(name==='wagon'){banner('Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
+ if(name==='stalled'){sound('watch');vibrate(20);continue}
+ if(name==='escorted'){sound('bell');banner('Pass clear · The wagon is moving',2.4);continue}
+ if(name==='detour'){sound('rally');banner('Wagon moving again · Hold the gate',3);continue}
+ if(name==='wagon'){banner(winterEscort(b)?'Last wagon · Keep two fighters on the road':'Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
  if(name==='crossing'){banner(b.stage===11&&b.duel&&!b.daily?'Stop the next ram · Cross with two for 4s':'Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
  if(name==='cutoff'){banner(b.stage===11&&b.duel&&!b.daily?'Road secured · Second ram cut off':'Road secured · Patrol cut off',3);sound('upgrade');continue}
  if(name==='ford'){sound('watch');banner('Enemy trebuchet · Send two past the flag in 19s',4);continue}
@@ -1128,6 +1131,10 @@ function frame(now){
  if(!b.result&&b.duel&&!b.daily&&b.bases[1].hp>0&&(b.nextStone>=180||fordSiege(b))&&b.nextStone-b.time<=6){
   const ahead=holdsFord(b)
   banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
+ }
+ if(b.stage===5&&playing&&!b.aim){
+  const cue=escortPrompt(b)
+  if(cue)banner(cue,.2)
  }
  if(b.stage===10&&playing&&!b.aim&&!b.result){
   const cue=mineOrder(b)

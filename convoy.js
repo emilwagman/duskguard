@@ -1,3 +1,4 @@
+import {winterEscort,wagonPosition} from './orders.js'
 // The last wagon takes 34 seconds to reach the west gate after the horn.
 // Wheel rotation and foot placement depend on distance, including in review.
 const {sin,cos,PI}=Math
@@ -68,12 +69,12 @@ function wagon({draw,light},x,y,z,scale,dir,travel,pale=false,standing=null){
  const cord=.094*sin(step-.38)
  rod(iron,hand,lift,hand+cord,lift-.24,.25,.036)
  lamp(hand+cord,lift-.55,.25)
- if(standing)return
+ if(standing&&!standing.escort)return
  // The draft ox walks in diagonal pairs. A rigid yoke connects both shafts.
  const ox=-5.56
  for(const s of sides)for(const fore of sides){
   const ph=travel*2*PI/1.82+(fore<0?PI:0)+(s<0?PI*.77:0)
-  const a=ox+fore*.72,l=s*.33,foot=a+.439*cos(ph),up=.082+.145*Math.max(0,sin(ph))
+  const a=ox+fore*.72,l=s*.33,foot=a+(standing?.12*s:.439*cos(ph)),up=.082+(standing?0:.145*Math.max(0,sin(ph)))
   const joint=(a+foot)*.5+fore*.086
   rod(wood,a,1.14,joint,.56,l,.23)
   rod(0xe4c89e,joint,.56,foot,up,l,.147)
@@ -129,12 +130,20 @@ export function convoy(ctx){
   }
  }else if(b.stage===5&&!b.watch){
   pass(ctx)
-  const at=still?77:b.time
-  const x=14-(at-61)*40/34
+  if(winterEscort(b)&&Math.abs(-13.1-focus)<width*.5+1){
+   const paint=b.waiting?0xff6935:b.time-(b.wagonWait||0)>=83.1?0x467ada:0xe9b754
+   draw(0,wood,-13.1,2.52,-7.76,.083,2.17,.085)
+   draw(5,paint,-12.69,3.19,-7.75,.79,.51,.092)
+   draw(5,0xffefbf,-12.8,3.19,-7.68,.083,.51,.046)
+   draw(5,0xffefbf,-12.69,3.19,-7.68,.79,.083,.046)
+  }
+  const x=wagonPosition(b)
+  if(x==null)return
+  const at=still?0:b.time-(b.wagonWait||0)
   if(Math.abs(x+2-focus)>width*.5+4)return
   // Project a more distant trail onto the snow slope behind the battlefield.
   const y=1.44
-  wagon(ctx,x,y,-7.3,.49,-1,at*40/34/.49,true)
+  wagon(ctx,x,y,-7.3,.49,-1,at*40/34/.49,true,b.waiting?{escort:true,lift:1,breath:still?0:.02*sin(ctx.t*3)}:null)
  }
 }
 

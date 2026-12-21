@@ -1,7 +1,7 @@
 import {init as initTerrain,step as stepTerrain,rollLog} from './terrainRules.js'
 import {advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
 export {equipWoodsman} from './orders.js'
-import {encounter,command,siegeStep,equipWoodsman} from './orders.js'
+import {encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
 export const volleyRadius=5.25
 // A quick tap covers the densest group. If groups tie, protect home.
@@ -72,6 +72,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
  initTerrain(b)
+ if(winterEscort(b))b.brief='Defend the gate for 95s. Keep two fighters alive to guard the wagon at the mine or risk a delay of up to 10s.'
  b.rollLog=()=>rollLog(b)
  b.passReady=0;b.skillReady=0;b.guardUntil=0;b.guardReady=0;b.parries=0
  b.regroup=false
@@ -105,12 +106,17 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  let rally=false,serial=0,wave=0,rank=0
  b.flankSize=()=>wave%2===1?swordReserve(b):0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
-  state:{barrage:b.barrage,regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
+  state:{wagonWait:b.wagonWait,waiting:b.waiting,barrage:b.barrage,regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
   marked:b.marked===b.bases[1]?-2:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
   const saved=data.state
   if(data.version!==2||stage!==data.stage||saved.units.length>44||saved.bases.length!==2||!Number.isFinite(saved.time))throw Error('Invalid battle')
+  if(winterEscort(b)){
+   b.wagonWait=saved.wagonWait
+   b.waiting=saved.waiting
+   b.clock=95+(b.wagonWait||0)
+  }
   b.barrage=saved.barrage
   b.regroup=saved.regroup===true&&saved.order===1&&Number.isFinite(saved.line)
   seed=data.seed;rally=data.rally;serial=data.serial;wave=data.wave;rank=data.rank
@@ -267,6 +273,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.barrage=null
  }
  encounter(b,dt,add,power)
+ if(stage===5)passEscort(b,dt)
  stepTerrain(b,dt)
  siegeStep(b,dt)
  if(b.queue.length&&(b.queue[0].t-=dt)<=0){
