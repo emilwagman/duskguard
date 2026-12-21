@@ -16,7 +16,7 @@ import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
 import {battle,roster,stages,troopName} from './battle.js'
-import {fieldPortrait,portraitPose,campsite} from './camp.js'
+import {raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
 import {unlock,sound,music,mute,mix} from './audio.js'
@@ -118,7 +118,7 @@ function rewards(select,stars,seals){
  const list=$('.prize-list'),next=list.querySelector('[data-earned="false"]')
  if(next)list.scrollTop=next.offsetTop
 }
-let dispatchView
+let dispatchView,raidView
 function campaign(){
  music(0);panel.close();splash.close();document.body.classList.remove("fighting")
  let resume=visible&&b&&!b.result
@@ -146,7 +146,7 @@ function forge(){
  acts['perk'+i]=()=>{if(points()>0){save.perks[i]++;sound('upgrade');persist();forge()}}
  })
  html+='</div><div class="forge-actions"><div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Controls</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button>'+(save.cleared?'<button id="letters">Letters</button>':'')+'<button class="primary" id="done">Done</button></div>'
- if(!window.paintedRegions)html+='<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
+ if(!window.duskguardOffline)html+='<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
  buttons(html+'</div></section>',{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>controlsMenu(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge),letters:()=>letters(save.cleared,forge)})
 }
 function council(back=forge,initial=save.adviser){
@@ -1008,8 +1008,9 @@ function frame(now){
   }
   return
  }
- if(map.open&&dispatchView&&!panel.open&&!document.hidden){
-  const view=dispatchView,n=Number(view.target.dataset.stage)
+ if(!panel.open||!raidView?.target.isConnected)raidView=null
+ if((raidView||map.open&&dispatchView&&!panel.open)&&!document.hidden){
+  const view=raidView||dispatchView,n=Number(view.target.dataset.stage)
   if(view.b?.stage!==n||view.size!==viewportRevision||(!calm&&now-view.last>=80)){
    if(view.b?.stage!==n)view.b=fieldPortrait(n,armsIndex(),save.perks,save.difficulty===0)
    view.size=viewportRevision;view.last=now
@@ -1217,9 +1218,8 @@ $('#settings').onclick=forge
 $('#daily').onclick=()=>{
  const d=daily(),best=save.raids?.[d.id],stored=slots.get('daily')
  if(stored?.daily===d.id)return start(stored.stage,stored)
- const url=window.paintedRegions?.[Math.ceil(d.stage/3)-1]||'region'+Math.ceil(d.stage/3)+'.jpg'
- buttons('<div class="raid-art"><small>Daily battle · '+d.id+'</small><h1>'+d.title+'</h1></div><p>'+d.brief+'</p><small>'+(best?'Best score · '+best:'Standard · Fixed starting army')+'</small><p>Same field for everyone until midnight UTC.</p><div class="row"><button id="back">Back</button><button id="fight" class="primary">March out</button></div>',{back:()=>panel.close(),fight:()=>start(d.stage,null,false,false,d.id)})
- panel.querySelector('.raid-art').style.backgroundImage='linear-gradient(#080e1a60,#080e1acc),url("'+url+'")'
+ buttons('<div class="raid-art"><canvas aria-hidden="true" data-stage="'+d.stage+'"></canvas><div><small>Daily · '+d.id+'</small><h1>'+d.title+'</h1></div></div><p>'+d.brief+'</p><small>'+(best?'Best score · '+best:'Standard · Fixed starting army')+'</small><p>Same field for everyone until midnight UTC.</p><div class="row"><button id="back">Back</button><button id="fight" class="primary">March out</button></div>',{back:()=>panel.close(),fight:()=>start(d.stage,null,false,false,d.id)})
+ raidView={target:panel.querySelector(".raid-art canvas"),b:raidPortrait(d,armsIndex()),last:0}
 }
 $('#watch').onclick=()=>slots.get('watch')?start(15,slots.get('watch')):buttons('<small>'+difficulty[save.difficulty]+' · Best '+clock(save.records?.[save.difficulty]||0)+'</small><h1>Night Watch</h1><p>Survive as many waves as you can. All troops are available. Each fourth wave brings a captain. Breach the red gate to restore 200 keep health and earn 125 gold.</p><div class="row"><button id="back">Back</button><button id="fight" class="primary">Stand guard</button></div>',{back:()=>panel.close(),fight:()=>start(15,null,true)})
 for(let i=0;i<42;i++){
@@ -1237,7 +1237,7 @@ $('#error').textContent=''
 title()
 requestAnimationFrame(frame)
 
-if(location.protocol==='https:'&&'serviceWorker' in navigator&&!window.paintedRegions){
+if(location.protocol==='https:'&&'serviceWorker' in navigator&&!window.duskguardOffline){
  // Refresh a stale app only while the title is still untouched. Never
  // reload an active battle, an options dialog, or the offline file.
  const initial=navigator.serviceWorker.controller

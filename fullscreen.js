@@ -51,7 +51,7 @@ export function setupFullscreen() {
     } else if (installed()) {
       heading = 'Home Screen mode'
       copy = 'You’ve already opened the game without a browser toolbar. Your device manages the remaining system controls.'
-    } else if (location.protocol === 'file:' || window.paintedRegions) {
+    } else if (location.protocol === 'file:' || window.duskguardOffline) {
       copy = 'This viewer doesn’t offer full screen. Open the game’s website in Safari or Chrome and choose <strong>Add to Home Screen</strong>. Launch it from the new icon.'
     } else if (apple) {
       copy = 'Open this page in <strong>Safari</strong>. Tap <strong>Share</strong>, choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>. If you see <strong>Open as Web App</strong>, keep it on. Launch the new icon to play without the browser bars.'

@@ -172,9 +172,16 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
 #mast #skirmish{display:flex;align-items:center;justify-content:center;gap:12px}
 #mast #skirmish button:not([hidden]){margin:0;color:#ffdd94;border-radius:0;border-bottom:1px solid #f3cb7c55;min-height:40px}
 #mast #skirmish button[hidden]{display:none}
-#panel .raid-art{background-size:cover;background-position:center 45%;padding:30px 6px 6px;border:1px solid #bb9354;text-shadow:0 2px 3px #111}
-#panel .raid-art small{color:#fff3ce}
-@media(max-height:340px){#panel .raid-art{padding:9px 4px 0}#mast #skirmish button:not([hidden]){min-height:34px}}
+#panel .raid-art{position:relative;isolation:isolate;display:grid;align-items:center;text-align:left;min-height:120px;border:1px solid #bb9354;text-shadow:0 2px 3px #111}
+#panel .raid-art canvas,#panel .raid-art::before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+#panel .raid-art::before{content:'';background:linear-gradient(90deg,#081325f2,#081325b5 49%,transparent 77%);z-index:-1}
+#panel .raid-art>div{padding:8px 0 8px 12px;width:68%}
+#panel .raid-art small{color:#fff3ce;font-size:12px}
+#panel .raid-art h1{font-size:clamp(20px,5vw,26px);line-height:1.04;margin:5px 0 0;text-wrap:balance}
+#panel .raid-art h1::after{display:none}
+#panel:has(.raid-art)::backdrop{background:#070f1e}
+@media(max-height:420px){#panel .raid-art{min-height:76px}}
+@media(max-height:340px){#mast #skirmish button:not([hidden]){min-height:34px}}
 #panel .feat{color:#ffdc91}
 #panel .orders{color:#bbcadc}
 @media (orientation:landscape) and (max-height:430px) {
@@ -191,7 +198,7 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
 }
 @media (orientation:landscape) and (max-height:294px){
  #panel:has(.raid-art){padding:10px 14px}
- #panel .raid-art{padding:6px 6px}
+ #panel .raid-art{min-height:64px}
  #panel .raid-art h1{font-size:22px}
  #panel .raid-art h1::after,#panel .pause-grid h1::after{display:none}
  #panel:has(.raid-art) p{font-size:13px;margin:4px auto}

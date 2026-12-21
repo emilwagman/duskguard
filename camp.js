@@ -81,10 +81,23 @@ export function campProps({draw,light,b,t}){
 export function fieldPortrait(stage,arms,perks,story=false){
  const type=story&&[4,11].includes(stage)?3:[0,2,1,3,4,0,2,4,4,2,0,4,3,3,4,4][stage]
  const side=stage>=14||!story&&[4,11].includes(stage)?-1:1
- const hero={type,side,x:0,z:0,hp:1,max:1,range:roster[type][4],cd:0,walk:0}
+ const b=portrait(stage,arms,perks,type,side)
+ const hero=b.units[0]
  if(stage===2)hero.caller=true
  if(stage===5)hero.nell=true
  if(stage===11&&!story)hero.ram=true
+ return b
+}
+export function raidPortrait({stage,perks},arms){
+ // A daily can feature a different company from its campaign mission.
+ const role={4:3,5:2,6:2,7:0,8:1,9:4,10:1,11:4,12:3,13:3,14:4,15:4}[stage]
+ const b=portrait(stage,arms,perks,role,[8,10,11,15].includes(stage)?-1:1)
+ if(stage===8)b.units[0].boss=true
+ if(stage===7)b.units[0].load=true
+ return b
+}
+function portrait(stage,arms,perks,type,side){
+ const hero={type,side,x:0,z:0,hp:1,max:1,range:roster[type][4],cd:0,walk:0}
  if(stage===15)hero.marshal=hero.boss=true
  return {units:[hero],bases:[],stage,level:Math.ceil(stage/3),order:1,time:0,arms,perks:[...perks],camp:true}
 }

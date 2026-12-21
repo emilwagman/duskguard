@@ -562,6 +562,7 @@ export function render(b,t,dt){
 }
 const portraitCamera=new T.OrthographicCamera(-1,1,1,-1,.1,180)
 export function renderCamp(b,t){
+ setRoad(b.level)
  const {width:w,height:h,x,y}=campFrame(b,width/height)
  const lens=portraitCamera
  Object.assign(lens,{left:-w/2,right:w/2,top:h/2,bottom:-h/2})
