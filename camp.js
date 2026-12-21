@@ -3,7 +3,7 @@ import {stages,roster,minerLoad,outfitted} from './battle.js'
 const {cos,sin,PI}=Math
 // Use the very same progression and kit as the next campaign battle.
 // These poses are independent of any suspended battle or saved checkpoint.
-export function campsite(cleared,arms,perks,lamp=false){
+export function campsite(cleared,arms,perks,lamp=false,feather=false){
  const stage=Math.min(stages.length,cleared+1)
  const count=stages[stage-1][2]
  const units=[]
@@ -13,7 +13,7 @@ export function campsite(cleared,arms,perks,lamp=false){
   const z=[.45,-.75,-.16,-1.42,-.45][i]
   units.push({x,z,side:1,type,hp:1,max:1,range:roster[type][4],cd:0,walk:0})
  }
- return {units,bases:[],stage,level:1,order:1,time:0,arms,perks:[...perks],camp:true,lamp}
+ return {units,bases:[],stage,level:1,order:1,time:0,arms,perks:[...perks],camp:true,lamp,feather}
 }
 export function campFrame(b,ratio){
  const portrait=ratio<=1

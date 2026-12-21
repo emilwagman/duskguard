@@ -1,5 +1,5 @@
 import {battle,roster,stages,equipWoodsman} from './battle.js'
-import {commitAim,flight,advanceCharge,aimedSkills,attack} from './contact.js'
+import {secondTarget,commitAim,flight,advanceCharge,aimedSkills,attack} from './contact.js'
 
 // Use the campaign roster boundary so reordering battles cannot award a
 // recruit early. Only a first clear automatically opens the practice field.
@@ -71,6 +71,15 @@ export function drill(type,arms=0){
   fired=true
   return true
  }
+ // Leave the rescue available even if the player skips the bonus arrow.
+ function followUp(){
+  return done&&success&&type===2&&secondTarget(state)
+ }
+ function second(){
+  if(!followUp()||!state.strike())return false
+  delete state.practiceTarget
+  return true
+ }
  // No income, AI or reinforcements during a drill. Only advance the
  // committed attack and its impact, using the same physics as a battle.
  function step(dt){
@@ -88,9 +97,11 @@ export function drill(type,arms=0){
   if(done&&success&&type===2){
    // The guard recovers from his duck, looks back, then bolts for his gate.
    const guard=state.units[1],age=state.time-state.honourAt
+   flight(state,dt)
+   if(!followUp())delete state.practiceTarget
    if(age>.28&&guard.x<26){
     guard.moving=true
-    guard.x=Math.min(26,guard.x+dt*Math.min(4.4,14*(age-.28)))
+    guard.x=Math.min(26,guard.x+dt*Math.min(followUp()?2.45:4.4,14*(age-.28)))
     guard.walk+=dt*14
    }else guard.moving=false
    return
@@ -112,11 +123,16 @@ export function drill(type,arms=0){
   hitCount=hits.length
   success=type===4?hitCount===4:hits.includes(target)
   if(success)state.honourAt=state.time
+  if(followUp())state.practiceTarget=followUp()
   for(const u of hits)if(u.hp<=0)state.events.push(['fall',u.x,u.z,u.side,u])
   state.units=state.units.filter(u=>u.hp>0)
  }
- return {state,fire,draw,step,get success(){return success},skill:aimedSkills[type],get fired(){return fired},get done(){return done},
- get message(){return !done?type===2&&fired?'Arrow away!':exercises[type][0]:success?exercises[type][1]:type===2?'You hit the guard. Aim at the archer behind him.':hitCount+' of 4 · Aim farther back.'}}
+ return {state,fire,draw,step,followUp,second,get success(){return success},skill:aimedSkills[type],get fired(){return fired},get done(){return done},
+ get message(){
+  if(followUp())return 'Tap the guard for a free second shot.'
+  if(type===2&&success&&state.shots.length)return 'Second shot away!'
+  if(type===2&&success&&state.units[1].hp<state.units[1].max)return state.feather?'Two hits!':'Two hits! Repeat at Stonebridge for a gold feather.'
+  return !done?type===2&&fired?'Arrow away!':exercises[type][0]:success?exercises[type][1]:type===2?'You hit the guard. Aim at the archer behind him.':hitCount+' of 4 · Aim farther back.'}}
 }
 
 // A second, optional shot after Westford. Freeze the economy and recruits.

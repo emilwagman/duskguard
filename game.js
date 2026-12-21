@@ -110,6 +110,7 @@ function rewards(select,stars,seals){
   const art=horn?bust(4,9):steel?bust(1,3):type?bust(type,n+1):ally?portrait(n/3-1):fire||volley?arrowFan:emblem(armsIndex())
   const name=horn?'War Horn':steel?'Stonebridge steel':type?roster[type][0]+' · ◆ '+roster[type][1]:fire?'Fire arrows':volley?'Volley':ally?ally.name+' · '+ally.skill:'First light'
   const extras=[horn?'Charge through three soldiers to restore Volley once per battle':steel?'Swordsmen strike back on a close parry':type?skills[type]:fire?'Drag Volley onto a ram or gate once per battle':volley?'Call down arrows every 18s':ally?ally.tip.replace(/\.$/,''):'The convoy comes home',watch?'Night Watch':null,forge?'Forge +1':null].filter(Boolean)
+  if(steel)extras.push(save.feather?'Gold feather earned':'Gold feather · Long shot the red Archer, then use Second shot on the guard')
   if(type&&ally)extras.push(ally.name+' joins your council')
   actions['prize'+n]=()=>{panel.close();select(n)}
   return '<button id="prize'+n+'" data-earned="'+held+'"><span class="prize-art">'+art+'</span><span><small>'+(held?'✓ ':n===nextStage?'Next · ':'')+n+' · '+stages[n-1][0]+'</small><strong>'+name+'</strong>'+extras.join(' · ')+'</span><b>›</b></button>'
@@ -271,6 +272,7 @@ function guide(back,section=0){
    ['Tower shield patrol','From Black Forge through Abbey Road on Standard and Veteran, three or more Archers outnumbering your Spearmen can draw a tower shield. A Swordsman or Knight in the field or first in training deters it. Tap the marked Spearman, then Javelin to break it. A rolling log works too.'],
    ['Abbey Road','On Standard and Veteran, keep two soldiers across the flag for four seconds to stop the Abbey Knight. Otherwise brace a Spearman on Hold or hit him with a javelin before impact. Stopping his charge breaks his gold armour and restores Volley.'],
    ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls guards. The first brings a tower shield. Break it with a sword or javelin. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
+   ['Gold feather','At Stonebridge, take the opening Long shot at the red Archer. Tap the guard for a free second arrow within two seconds. Land both hits to earn gold feathers for your Archers.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['War Horn','After Cape Guard, spend Volley and lead a Knight. Tap Rally or drag a charge through three soldiers to restore Volley once per campaign battle. Gates and rams do not count.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. At Tidehaven, tap Hit beacon to spend Volley on the fire before the raiders land.'],
@@ -562,6 +564,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  else {enlist(b,save.adviser,save.cleared);slots.clear(b)}
  if(b.coachSword&&restore?.guidedSword&&b.selected?.type===1)b.guidedSword=b.selected
  b.arms=armsIndex()
+ b.feather=!!save.feather
  recording=recorder(b,restore?.history)
  dress(b.stage)
  alarmAt=mineAlertAt=-Infinity;lastMineOrder=null;keepAlert.hidden=true;prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
@@ -672,6 +675,7 @@ function openLesson(second=false){
  practiceAim.cancel()
  yard.removeAttribute('data-earned')
  lesson=type===1?steelDrill(armsIndex()):second===true&&type===2?rescue(armsIndex()):drill(type,armsIndex())
+ lesson.state.feather=!!save.feather
  lesson.state.perks=study?save.perks:b.perks
  $('#lesson-back').textContent=study?'Practice ›':'Results ›'
  const [name,cost]=roster[type]
@@ -718,6 +722,12 @@ function drawBow(index){
  vibrate(7)
 }
 yard.onclick=e=>{
+ const guard=lesson?.followUp?.()
+ if(guard&&e.target===yard){
+  const {unit}=pick(e,{units:[guard],practiceTarget:guard},10)
+  if(unit&&lesson.second()){sound('bow');vibrate(10)}
+  return
+ }
  if(!lesson||lesson.done||lesson.fired||lesson.state.aim||![2,3,4].includes(lesson.state.selected?.type)||e.target!==yard)return
  const state=lesson.state
  const {unit}=pick(e,{units:state.units.filter(v=>v.side===-1),practiceTarget:state.practiceTarget})
@@ -732,11 +742,13 @@ function lessonFrame(dt){
  if(document.hidden)return
  practiceAim.update()
  const wasDone=lesson.done,state=lesson.state
- const pace=lesson.steel&&!lesson.done?.46:lesson.rescue&&!lesson.done?(state.aim?.target ? .25 : calm ? .32 : .55):1
+ const bonus=lesson.followUp?.()
+ const pace=bonus?.55:lesson.steel&&!lesson.done?.46:lesson.rescue&&!lesson.done?(state.aim?.target ? .25 : calm ? .32 : .55):1
  lesson.step(Math.min(dt,.04)*(!lesson.steel&&lesson.fired&&!lesson.done&&!calm ? .45 : pace))
  for(const [name,x,z,side,victim] of state.events){
   if(name==='bow'){sound('bow');vibrate(10);continue}
   if(name==='ridge'){sound('parry');continue}
+  if(name==='second'){sound('upgrade');vibrate(14);continue}
   if(name==='direct'||name==='riposte')continue
   burst(name,x,z,side,victim)
   sound(name)
@@ -754,6 +766,8 @@ function lessonFrame(dt){
    sound('colours')
   }else if(lesson.success)sound('upgrade')
  }
+ if(lesson.done&&lesson.success&&state.selected.type===2&&!lesson.rescue)
+  caption($('#lesson-help'),lesson.followUp()?'Long shot kills give you two seconds.':'Save Rowan’s sister to light her lamp in camp.')
  if(!state.aim)caption(hint,lesson.message)
  render(state,state.time,dt)
 }
@@ -1266,8 +1280,15 @@ function frame(now){
   continue
  }
  if(name==='ally')continue
+ if(name==='feather'){
+  if(save.feather)continue
+  save.feather=b.feather=true;persist()
+  sound('upgrade');vibrate([16,32,16])
+  banner('Gold feather earned · Your Archers wear it',2.4)
+  continue
+ }
  if(name==='second'){
-  if(!b.warning)banner(victim.hp<=0?'Second shot · Enemy down':'Second shot · Hit',1.1)
+  if(!b.warning&&!b.events.some(e=>e[0]==='feather'))banner(victim.hp<=0?'Second shot · Enemy down':'Second shot · Hit',1.1)
   vibrate(14);continue
  }
  if(name==='direct'){
@@ -1415,7 +1436,7 @@ function frame(now){
  }
  else if(playing&&shot&&!shot.shield&&!shot.lookout&&!clash)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
  if(playing&&!b.warning&&secondTarget(b)&&!b.units.some(u=>u.overhead))
-  banner(b.selected?.axeBonus>b.time?'Axe down · Tap Second shot':b.stage===5&&openingBow?(b.bases[1].ambush?'Ambush · Tap Second shot':'Horn silenced · Tap Second shot'):openingBow&&b.time<6?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)
+  banner(b.selected?.axeBonus>b.time?'Axe down · Tap Second shot':b.stage===5&&openingBow?(b.bases[1].ambush?'Ambush · Tap Second shot':'Horn silenced · Tap Second shot'):openingBow&&b.time<6&&b.stage===2&&secondTarget(b).bridgeGuard&&!save.feather?'Tap the guard for a gold feather':openingBow&&b.time<6?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)
  if(b.stage===2&&b.time>=2.6&&b.time<6&&!b.selected&&!b.result&&!b.daily&&!b.oath&&!b.watch&&
     b.units.some(u=>u.caller&&u.hp>0)&&!b.units.some(u=>u.outrider)){
   banner('Keep Will alive · Horn in '+Math.ceil(6-b.time)+'s',.15)
@@ -1497,10 +1518,10 @@ function frame(now){
 }
 let camp,campSize=-1,campTime=0,campLast=0
 panel.addEventListener('close',()=>{
- if(splash.open){camp=campsite(save.cleared,armsIndex(),save.perks,save.lamp===true);campSize=-1}
+ if(splash.open){camp=campsite(save.cleared,armsIndex(),save.perks,save.lamp===true,save.feather===true);campSize=-1}
 })
 function title(){
- camp=campsite(save.cleared,armsIndex(),save.perks,save.lamp===true)
+ camp=campsite(save.cleared,armsIndex(),save.perks,save.lamp===true,save.feather===true)
  prepare(1);campSize=-1
  music(0);visible=false;playing=false;map.close();panel.close();$('#hud').hidden=true
  document.body.classList.remove('fighting')

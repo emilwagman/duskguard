@@ -247,7 +247,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.bases[1].signal=true
   b.units.find(u=>u.type===1&&u.side===1).caller=true
   // A forward patrol puts the first live Long shot within reach.
-  add(-1,1,-9.5)
+  add(-1,1,-9.5).bridgeGuard=true
   add(-1,2,-6.7).outrider=true
   b.brief='Tap your Archer, then the red Archer. Keep Will alive for 6s to earn another bow.'
  }
@@ -346,6 +346,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    u.hit=b.time;u.aimX=foe.x
    loose(b,u,foe,u.damage)
    b.shots.at(-1).second=true
+   if(u.bridgeKill===u.directAt&&u.bridgeKill!=null&&foe.bridgeGuard)b.shots.at(-1).feather=true
    return true
   }
   const v=thrustTarget(b)

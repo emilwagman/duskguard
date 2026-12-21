@@ -647,7 +647,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const settle=smooth(end/.33)
   const beat=end-.15-.18*(.5+.5*Math.sin(phase*1.7))
   const won=b.result===u.side
-  const awarded=b.honourAt!=null&&u===b.selected?b.time-b.honourAt:0
+  const awarded=b.honourAt!=null&&!b.practiceTarget&&u===b.selected&&!b.shots?.length?b.time-b.honourAt:0
   const cheer=won?smooth(beat/.3):awarded&&!still?smooth((awarded-.18)/.32)*(1-smooth((awarded-1.42)/.49)):0
   const slump=won?0:smooth(beat/.52)
   const pump=cheer*(.81+.19*Math.cos((beat-.3)*10+phase*.18))
@@ -953,7 +953,12 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       face(1,cloth,cx-.082,cy+.213,0,.68,.362,.58,.19)
       face(6,coat,cx-.03,cy+.139,0,.652,.099,.612,.048,.39)
       const flex=still?0:.042*Math.sin(5.6*t+phase)-.091*pace-.082*wind+.062*hit
-      face(1,0xffedbe,cx-.322,cy+.376+flex*.5,.202,.133,.505,.086,.91-flex)
+      const gilded=u.side===1&&(b.feather||b.bases?.[0]?.feather)
+      if(gilded){
+        face(1,0xd48116,cx-.353,cy+.357+flex*.5,.182,.194,.68,.104,1.18-flex)
+        face(1,0xffc333,cx-.336,cy+.422+flex*.5,.211,.183,.614,.095,.8-flex)
+        face(0,0xfff3a5,cx-.327,cy+.401+flex*.5,.26,.033,.51,.03,.8-flex)
+      }else face(1,0xffedbe,cx-.322,cy+.376+flex*.5,.202,.133,.505,.086,.91-flex)
       face(1,brass,cx-.164,cy+.207,.294,.117)
       part(6,hide,lean-.359,shoulder-.083,-.255,.217,.742,.234,.492)
       for(let i=0;i<3;i++)part(0,0xffe6ad,lean-.531-i*.085,shoulder+.351+i*.027,-.23,.061,.345,.056,.344+i*.119)

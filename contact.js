@@ -72,8 +72,13 @@ export function flight(b,dt){
     const archer=b.units.find(u=>u.type===2&&u.side===1&&u.hp>0&&u.directAt===a.drawAt)
     if(archer){
      archer.secondUntil=b.time+2
+     if(a.to.outrider)archer.bridgeKill=a.drawAt
      if(a.to.firstAxe)archer.axeBonus=archer.secondUntil
     }
+   }
+   if(a.feather&&b.stage===2&&!b.watch&&!b.daily&&!b.oath&&!b.bases[0].feather){
+    b.bases[0].feather=true
+    b.events.push(['feather',a.to.x,a.to.z])
    }
    if(a.second)b.events.push(['second',a.to.x,a.to.z,2,a.to])
    if(a.aimed&&!a.javelin)assist(b,'bow',a.to)
