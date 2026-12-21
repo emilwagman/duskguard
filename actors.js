@@ -252,7 +252,7 @@ function arrange(b,t){
     }else if(u.moving&&Math.abs(u.x-p.lastX)>.0001)p.facing=Math.sign(u.x-p.lastX)
     // Keep facing the target through recovery, even if it fell on contact.
     else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.saluteAt!=null&&time-u.saluteAt>.18?-1:u.side
-    const hold=order===1&&(line!=null||u.type===3&&(b.stage===4||b.stage===5||b.stage===8)&&b.units.some(v=>v.rushing&&v.impactAt&&Math.abs(v.x-u.x)<=4.4))&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
+    const hold=order===1&&(line!=null||u.type===3&&(b.stage===4||b.stage===5||b.stage===8||b.stage===14)&&b.units.some(v=>v.rushing&&v.impactAt&&Math.abs(v.x-u.x)<=4.4))&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
     p.brace+=((hold?1:0)-p.brace)*(1-Math.exp(-dt*12))
     const travel=u.x-p.lastX
     p.time=t;p.lastX=u.x
@@ -704,7 +704,8 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const sling=guard&&aimed?1:thrown?1-smooth(driven/.29):0
   const effort=melee?hit*(1-.45*p.brace):0
   const skin=phase%3<1?0xd39161:0xffbc83,hand=armored?iron:skin
-  const plate=u.boss?brass:heavy?0x919ba7:steel,trim=u.boss||armor>=2?gilt:edge,cloth=blade||ranger?silk:coat
+  const plated=u.abbeyKnight&&!u.staggerUntil
+  const plate=plated?gilt:u.boss?brass:heavy?0x919ba7:steel,trim=u.boss||armor>=2?gilt:edge,cloth=blade||ranger?silk:coat
   const {gait}=p,pace=p.pace*(1-settle),brace=p.brace*(1-settle)
   const step=Math.cos(tau*gait)*pace
   const breath=Math.sin(t*3.1+phase)

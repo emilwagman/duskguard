@@ -34,6 +34,13 @@ function stopRush(b,u,how){
  u.staggerUntil=b.time+2.35
  u.blocked=u.hit=b.time
  u.cd=2.35
+ if(u.abbeyKnight){
+  // The abbey watch turns its bows on a halted charge. Preserve any
+  // arrows already in flight and make a fresh volley available.
+  if(b.barrage)b.barrage.abbey=true
+  else b.mana=18
+  u.hp=Math.min(u.hp,u.max*.4)
+ }
  b.events.push(['ridge',u.x,u.z,how])
 }
 export function loose(b,from,to,damage,high=false){
@@ -242,7 +249,7 @@ export function liveRate(b,preferred){
  }
  if(preferred===2&&(thrustTarget(b)||bridgeShot(b)||axeShot(b)||lookoutShot(b)||capeCharge(b)||b.capeRisk?.()))return 1
  if((b.stage===1||b.stage===3&&b.duel&&!b.daily)&&b.warning>0||b.stage===10&&(mineOrder(b)!=null||b.time-b.terrain?.cover<.85))return 1
- return preferred===2&&(b.stage===15||b.stage===4||b.stage===5||b.stage===8)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
+ return preferred===2&&(b.stage===15||b.stage===4||b.stage===5||b.stage===8||b.stage===14)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
 }
 
 // A drag commits to one projectile or to a point on the road. Only the

@@ -44,7 +44,7 @@ function burn(u,dt){
  u.burnLeft=Math.max(0,u.burnLeft-dt)
 }
 export function troopName(u){
- return u?.lookout?'Lookout':u?.pavise?'Tower shield':u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
+ return u?.abbeyKnight?'Abbey Knight':u?.lookout?'Lookout':u?.pavise?'Tower shield':u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
 }
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
 export const stages=[
@@ -424,6 +424,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
     b.events.push(['ignite',target.x,target.z,target.ram?'ram':'gate'])
    }
   }
+  if(b.barrage.abbey)b.mana=18
   if(b.barrage.horn){
    b.mana=18
    b.events.push(['warHorn',b.barrage.x,0])

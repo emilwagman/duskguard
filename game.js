@@ -269,6 +269,7 @@ function guide(back,section=0){
    ['Cape Guard','A line of three or more Archers without melee support can draw a charge. Queue any melee fighter before the countdown ends. If the Knight rides out, brace a Spearman on Hold.'],
    ['Tidehaven and Ash Ridge','On Standard and Veteran, four Archers without melee cover can draw a tower shield. Get a melee fighter into the first training slot within nine seconds. If the shield arrives, send two Swordsmen or throw a javelin.'],
    ['Tower shield patrol','From Black Forge through Abbey Road on Standard and Veteran, three or more Archers outnumbering your Spearmen can draw a tower shield. A Swordsman or Knight in the field or first in training deters it. Tap the marked Spearman, then Javelin to break it. A rolling log works too.'],
+   ['Abbey Road','On Standard and Veteran, keep two soldiers across the flag for four seconds to stop the Abbey Knight. Otherwise brace a Spearman on Hold or hit him with a javelin before impact. Stopping his charge breaks his gold armour and restores Volley.'],
    ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls guards. The first brings a tower shield. Break it with a sword or javelin. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['War Horn','After Cape Guard, spend Volley and lead a Knight. Tap Rally or drag a charge through three soldiers to restore Volley once per campaign battle. Gates and rams do not count.'],
@@ -769,7 +770,7 @@ function results(){
  }
  let win=b.result===1,final=win&&b.stage===15
  let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
- let tips=b.stage===4&&b.duel?'Train a Spearman early. Hold near the Knight or drag Bash onto him to throw a javelin.':b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15&&b.bases[1].dawnAt!=null?'Hold before Aldren’s hammer lands. Time it in the final 0.9 seconds with a melee fighter to stagger him.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
+ let tips=b.stage===14&&b.duel&&!b.daily&&b.sent&&!b.captured?'Cross with two before the patrol arrives. A Spearman on Hold can break the Abbey Knight’s charge and restore Volley.':b.stage===4&&b.duel?'Train a Spearman early. Hold near the Knight or drag Bash onto him to throw a javelin.':b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15&&b.bases[1].dawnAt!=null?'Hold before Aldren’s hammer lands. Time it in the final 0.9 seconds with a melee fighter to stagger him.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
  const setback=recording.setback()
  if(setback)tips=clock(setback.time)+' · '+setback.advice
  const signal=recording.dockRetry()
@@ -1142,7 +1143,7 @@ function hud(){
  const wall=b.units.some(u=>u.pavise)
  const musterKnight=b.stage===8&&b.duel&&!b.daily&&b.time<16&&b.can(4)&&
   !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)
- const spearNeeded=b.stage===8&&(b.units.some(u=>u.rushing)&&!b.queue.some(q=>q.i===3)&&!b.units.some(u=>u.type===3&&u.side===1))
+ const spearNeeded=(b.stage===8||b.stage===14)&&(b.units.some(u=>u.rushing)&&!b.queue.some(q=>q.i===3)&&!b.units.some(u=>u.type===3&&u.side===1))
  const support=playing&&!b.result&&(b.shieldWarning()||b.capeRisk()?1:spearNeeded?3:musterKnight?4:counter?(counter.highlight?1:0):wall&&(b.stage!==7||b.daily)?1:b.patrolCounter())
  recruits.forEach((v,i)=>{
  v.classList.toggle("support",support>0&&support===i)
@@ -1294,7 +1295,7 @@ function frame(now){
  if(name==='ridgeRaise'){sound('chargeHorn');continue}
  if(name==='ridge'){
   const stopped=value!=='hit'
-  banner(value==='brace'?(b.stage===5?'Charge stopped · Guard the wagon':'Spears held · Attack now'):stopped?'Javelin stopped the charge':'Knight broke through',1.8)
+  banner(b.stage===14&&stopped?'Armour broken · Volley restored':value==='brace'?(b.stage===5?'Charge stopped · Guard the wagon':'Spears held · Attack now'):stopped?'Javelin stopped the charge':'Knight broke through',1.8)
   sound(stopped?'upgrade':'breach');vibrate(stopped?19:30)
   if(!calm)impactPause=.067
   continue
@@ -1348,7 +1349,7 @@ function frame(now){
  if(name==='escorted'){sound('bell');banner('Pass clear · The wagon is moving',2.4);continue}
  if(name==='detour'){sound('rally');banner('Wagon moving again · Hold the gate',3);continue}
  if(name==='wagon'){banner(winterEscort(b)?'Last wagon · Keep two fighters on the road':'Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
- if(name==='crossing'){banner(b.stage===7&&b.duel&&!b.daily?'Stop tower shields · Cross with two for 4s':b.stage===11&&b.duel&&!b.daily?'Stop the next ram · Cross with two for 4s':'Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
+ if(name==='crossing'){banner(b.stage===14&&b.duel&&!b.daily?'Stop the Abbey Knight · Cross with two for 4s':b.stage===7&&b.duel&&!b.daily?'Stop tower shields · Cross with two for 4s':b.stage===11&&b.duel&&!b.daily?'Stop the next ram · Cross with two for 4s':'Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
  if(name==='cutoff'){banner(b.stage===11&&b.duel&&!b.daily?'Road secured · Second ram cut off':'Road secured · Patrol cut off',3);sound('upgrade');continue}
  if(name==='ford'){sound('watch');banner('Enemy trebuchet · Send two past the flag in 19s',4);continue}
  if(name==='denied'){sound('upgrade');banner('Ford held · Enemy shot stopped',1.8);continue}
@@ -1363,7 +1364,7 @@ function frame(now){
  if(name==='horn'){sound('gateHorn');continue}
  if(name==='salvo'){if(victim)sound('watch');banner(value,2.1);continue}
  if(name==='reserve'&&b.stage<=3&&value==='21'){sound('watch');banner('Patrol incoming · Mix swords and bows',3);continue}
- if(name==='reserve'&&b.events.some(e=>e[0]==='ram'))continue
+ if(name==='reserve'&&b.events.some(e=>e[0]==='ram'||e[0]==='ridgeStart'&&b.stage===14))continue
  if(name==='reserve'){sound('watch');banner(captains[b.level-1][0]+' sends '+[...value].map(i=>roster[i][0]).join(' + '));continue}
  sound(name==='incoming'?'shaft':name,(x-position().focus)/position().width*2)
  burst(name,x,z,value,victim)
@@ -1438,13 +1439,13 @@ function frame(now){
  if(playing&&b.stage===5&&!b.warning&&!b.aim&&!shot&&!b.selected&&b.time>=52&&b.time<60&&
     b.units.some(u=>u.lookout&&!u.callAt&&u.hp>0)&&!b.shots.some(s=>s.to?.lookout&&s.aimed))
   banner('Attack to stop the horn · '+Math.ceil(60-b.time)+'s',.15)
- if((b.stage===5||b.stage===8)&&playing&&!b.aim){
+ if((b.stage===5||b.stage===8||b.stage===14)&&playing&&!b.aim){
   if(!b.result&&b.capeRisk())banner('Stop charge · Train a Swordsman · '+Math.ceil(b.wave)+'s',.2)
   const knight=b.units.find(u=>u.rushing)
   if(knight&&!knight.impactAt&&!b.result&&!b.selected){
    const ready=b.units.some(u=>u.side===1&&u.type===3)
    const tip=ready?(b.order===1?'Stay on Hold':'Tap Hold to brace'):b.queue.some(q=>q.i===3)?'Spearman training':b.gold<roster[3][1]?'Save ◆ '+roster[3][1]+' for a Spearman':'Train a Spearman now'
-   banner('Knight coming · '+tip,.2)
+   banner((b.stage===14?'Abbey Knight · ':'Knight coming · ')+tip,.2)
   }
   const cue=escortPrompt(b)
   if(cue)banner(cue,.2)
@@ -1464,8 +1465,9 @@ function frame(now){
   banner(target?(target.ram?'Release to burn ram':'Release to burn gate'):b.defend?'Aim at a ram for fire':'Aim at a ram or gate for fire',.16)
  }
  if(playing&&beaconLit(b)&&!b.warning)banner((b.time+.5+18-b.mana+1e-8>=dockEnd&&!b.barrage?'Raiders land in ':b.selected?'Release to aim Volley · ':'Volley the beacon · ')+Math.ceil(dockEnd-b.time)+'s',.2)
- if(b.warning>0&&!b.result)banner((b.order===1?'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Hold to stop a larger raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
- const rush=(b.stage===4||b.stage===5||b.stage===8)&&b.units.find(u=>u.rushing&&u.impactAt)
+ const broken=b.stage===14&&b.units.some(u=>u.abbeyKnight&&u.staggerUntil>b.time+.65)
+ if(b.warning>0&&!b.result)banner((b.order===1?broken?'Armour broken · Stay on Hold':'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Hold to stop a larger raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
+ const rush=(b.stage===4||b.stage===5||b.stage===8||b.stage===14)&&b.units.find(u=>u.rushing&&u.impactAt)
  if(rush&&!b.result&&!b.aim){
   const guard=ridgeGuard(b,rush)
   const prompt=guard?(b.order===1?'Spear braced':'Tap Hold to brace'):'No spear in front'
