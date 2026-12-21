@@ -1,5 +1,5 @@
 import {fordSiege,holdsFord} from './orders.js'
-import {skyline,turnMill,sailTide} from './skyline.js'
+import {skyline,turnMill,sailTide,workWheel} from './skyline.js'
 import * as T from './three.js'
 // Each crest is a height field in world space. Bake skylight and aerial
 // perspective into its vertices so no distant geometry needs a shadow pass.
@@ -37,6 +37,11 @@ export function valley(scene){
   for(const g of groups){scene.remove(g);g.geometry.dispose()}
   groups=[];landmark=null;lamps.length=0;flags.length=0;held=null
   const [blue,haze,rock,grass,pine,water,gold]=(stage===0?[0x455077,0xffb073,0x524660,0x807045,0x263832,0x826369,0xffce88]:regions[level-1]).map(C)
+  if(stage===11){
+   blue.set(0x465e72);haze.set(0xecd6b6);grass.set(0x857a55);gold.set(0xffe6ad)
+  }else if(stage===12){
+   blue.set(0x282e50);haze.set(0xe38668);rock.set(0x52415a);grass.set(0x845044);gold.set(0xffac55)
+  }
   const shade=C([0x56748c,0x6481a2,0x567088,0x605770,0x504e78][level-1])
   const snowLight=C(0xfaf8f1).lerp(gold,.11),snowBlue=C(0x9cb5d3).lerp(shade,.17)
   const dusk=level>=4
@@ -382,6 +387,7 @@ export function valley(scene){
     }else{
      const inland=level!==3
      for(const dir of [-1,1])for(let i=0;i<4;i++){
+      if(level===4&&(i===0||stage===12&&dir>0&&i<3))continue
       if(i===2&&dir===(stage%2?1:-1))continue
       const x=site+dir*((stage===8?1.29:level===3?.95:1.21)+.52*i+.082*sin(stage*dir+i))
       cottage(x,.406-.041*((i+dir+1)%3),.44+.085*cos(3*i+phase),.26+.055*sin(i+phase))
@@ -490,7 +496,7 @@ export function valley(scene){
    mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;groups.push(mesh);scene.add(mesh)
   }
  }
- return ({b,focus,width,height,light,rise=0,t=0,still=false})=>{
+ return ({b,focus,width,height,light,haze,rise=0,t=0,still=false})=>{
   if(previous!==b.stage){build(b.stage,b.level);previous=b.stage}
   const dawn=sunrise(b),u=sky.material.uniforms
   u.dawn.value=dawn??-1
@@ -526,6 +532,28 @@ export function valley(scene){
     const flame=still?1:1+.065*sin(t*9)
     light(0xff9f29,x,y,z,1.52*flame)
     light(0xffec94,x,y,z+.01,.5*flame)
+   }
+  }else if(landmark?.works){
+   workWheel(landmark,groups[1].geometry.attributes.position,still?0:b.time||0,height/15)
+   if(landmark.works===12&&light){
+    const s=height/15,z=-25.57,y=(4.61-26*.25)*s+.31+(1-s)*.25*z+rise
+    // Smoke shares the existing haze batch. Thin at the mouth, then
+    // widening downwind as each wisp dissipates into the ridge.
+    if(haze)for(const [dx,top] of [[-1.08,1.85],[-.54,2.41]]){
+     for(let i=0;i<13;i++){
+      const a=((still?0:b.time||0)*.24+i/13+dx+2)%1
+      const x=-1.85+focus*.77+dx-1.67*a*a+.093*sin(a*12+dx*4)*a
+      const w=(.31+1.23*a)*(1-sat((a-.64)/.36))
+      const h=(4.61-26*.25)*s+top+1.94*a+(1-s)*.25*(-26)+rise
+      if(w>.02)haze(a<.4?0x443447:0x66505b,x,h,-26.05,w,w*.88)
+     }
+    }
+    for(const dx of [-1.17,-.49,.14]){
+     const x=-1.85+focus*.77+dx
+     const f=still?1:.94+.08*sin(t*7+dx)+.05*cos(t*13+dx*4)
+     light(0xff8024,x,y,z,.88*f)
+     light(0xffcb65,x,y,z+.01,.29*f,.43*f)
+    }
    }
   }else if(landmark)turnMill(landmark,groups[1].geometry.attributes.position,still?0:t)
   sky.material.uniforms.drift.value=still?0:t*.021

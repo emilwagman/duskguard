@@ -108,6 +108,7 @@ function stamp(batch,c,x,y,z,w,h=w,flat=false){
  obj.updateMatrix()
  batch.setMatrixAt(batch.count,obj.matrix);batch.setColorAt(batch.count++,color.set(c))
 }
+const haze=(c,x,y,z,w,h)=>stamp(mist,c,x,y,z,w,h)
 const light=(c,x,y,z,w,h=w)=>stamp(lights,c,x,y,z,w,h)
 const shadow=(x,z,w,d)=>stamp(shadows,0x211c23,x,.018,z,w,d,true)
 let quality=1,frames=0,elapsed=0
@@ -669,7 +670,7 @@ export function render(b,t,dt,after=0,shot=null){
   }
   frames=elapsed=0
  }
- const ctx={draw,b,t,focus,width,height,after,shot,selected:b.result?null:b.selected,beginFighter,endFighter,light,still,quality}
+ const ctx={draw,b,t,focus,width,height,after,shot,selected:b.result?null:b.selected,beginFighter,endFighter,light,haze,still,quality}
  landscape(ctx)
  terrain({...ctx,t:still?0:t})
  weather(ctx)

@@ -176,12 +176,80 @@ export function skyline(stage,x,y,z,tri,pos,flags=[]){
    tri(q(-w),q(w),tip,i%5===0?foam:reflection,.24)
   }
   pivot.source=pos.slice(pivot.start)
- }else if(stage<=12){
-  hall(0,.64,1.72)
-  for(let i=0;i<stage-9;i++){
-   part(1,oak,-.6+i*.52,.79,0,.3,1.61-i*.19,.3)
-   part(1,stone,-.6+i*.52,1.56-i*.095,0,.34,.15,.34)
+ }else if(stage===10){
+  // Fire gutted the ridge watch. A split gable and exposed rafters
+  // frame the sky, with a different height on each side of the breach.
+  const ash=0x59464a,soot=0x31282d
+  tower(-1.17,-.22,1.52,.68,false)
+  for(const [cx,h,w] of [[-1.6,.4,.45],[-.64,1,.4],[-.32,1.84,.26],[-.05,2.25,.29],[.22,2.02,.27],[.51,1.38,.33],[.82,.81,.31],[1.09,.61,.26],[1.5,.4,.56]]){
+   part(0,ash,cx,h/2-.23,0,w,h+.46,.65)
+   part(0,stone,cx,h-.06,0,w+.02,.11,.68)
+   if(h>1.3)part(0,soot,cx,1.2,.339,.1,.38,.034)
   }
+  for(const d of [-1,1]){
+   part(0,soot,.06+d*.43,1.89,.38,.095,1.52,.12,d*.65)
+   part(0,soot,.47+d*.44,1.06,.39,.09,1,.09,-.4)
+  }
+  part(0,soot,.12,1.58,.44,1.42,.09,.08)
+  part(0,soot,-1.16,.47,.16,.28,.8,.08)
+  for(let i=0;i<8;i++)part(0,ash,.16+i*.18,.18+.13*Math.cos(i*1.6),.5,.22,.28,.21,.6*i)
+ }else if(stage===11||stage===12){
+  const forge=stage===12,beam=0x422c26,iron=0x35323b
+  function timber(ax,ay,bx,by,depth,width=.08,paint=beam){
+   part(0,paint,(ax+bx)/2,(ay+by)/2,depth,Math.hypot(ax-bx,ay-by),width,width,Math.atan2(by-ay,bx-ax))
+  }
+  const cx=forge?1.06:-.76,cy=forge?.67:.86,r=forge?.67:.61
+  pivot={works:stage,x:x+cx,y:y+cy,base:y,site:pos.length}
+  if(forge){
+   hall(-.47,.84,2.02)
+   for(const [dx,h] of [[-1.08,1.85],[-.54,2.41]]){
+    part(1,iron,dx,h*.5,0,.49,h,.49)
+    for(const dy of [h-.32,h-.08])part(1,beam,dx,dy,0,.52,.12,.52)
+    part(1,0xff8a30,dx,h,.0,.38,.035,.38)
+   }
+   for(const dx of [-1.17,-.49,.14]){
+    part(0,iron,dx,.37,.31,.48,.68,.08)
+    part(0,0xff7526,dx,.31,.363,.36,.52,.034)
+    for(const d of [-1,1])part(0,beam,dx+.075*d,.31,.39,.031,.54,.04)
+   }
+   timber(1.47,1.32,2.87,1.57,.14,.15)
+   for(const dx of [1.88,2.5])timber(dx,-.39,dx,1.38,.13,.11)
+   timber(1.88,.5,2.5,1.38,.13)
+   timber(2.5,.5,1.88,1.38,.13)
+  }else{
+   // A treadwheel winch lifts an ore basket on a separate line.
+   for(const d of [-1,1]){
+    timber(-.16+d*.67,-.16,-.16,1.97,-.1,.16)
+    timber(-.16+d*.39,.3,-.16,1.48,.06,.12)
+   }
+   timber(-1.46,1.48,1.52,2.44,0,.17)
+   timber(-.08,.42,1.46,2.42,0,.128)
+   timber(-.16,1.91,-.16,2.53,0,.16)
+   timber(-1.42,1.53,-.16,2.5,0,.045)
+   timber(-.16,2.5,1.54,2.44,0,.045)
+   timber(-1.35,.15,.65,.15,.18,.21)
+   part(0,stone,-1.39,1.29,-.06,.46,.43,.45)
+   for(let i=0;i<4;i++)part(0,stone,.34+i*.29,.09,-.12,.28,.26,.38)
+  }
+  timber(cx,cy,cx,-.18,.38,.128)
+  pivot.start=pos.length
+  pivot.fixed=pos.slice(pivot.site,pivot.start)
+  for(let i=0;i<16;i++){
+   const a=Math.PI*i/8,c=Math.cos(a),s=Math.sin(a)
+   part(0,beam,cx+c*r,cy+s*r,.51,.28,.082,.23,a+Math.PI/2)
+   if(i%2===0)timber(cx,cy,cx+c*r,cy+s*r,.5,.064)
+   if(forge)part(0,oak,cx+c*(r+.062),cy+s*(r+.062),.51,.19,.075,.36,a+.32)
+  }
+  part(0,iron,cx,cy,.62,.22,.22,.13)
+  pivot.rope=pos.length-pivot.start
+  if(!forge){
+   timber(1.49,.88,1.49,2.44,.13,.045)
+   pivot.load=pos.length-pivot.start
+   for(const d of [-1,1])timber(1.49,.88,1.49+d*.22,.57,.13,.036)
+   part(0,beam,1.49,.4,.13,.56,.37,.45)
+   part(0,stone,1.49,.57,.13,.43,.16,.36)
+  }
+  pivot.source=pos.slice(pivot.start)
  }else{
   hall(0,.96,2)
   tower(-.92,0,1.48,.57);tower(.92,0,1.48,.57)
@@ -218,4 +286,29 @@ export function sailTide(pivot,attr,time){
   attr.array[start+i+1]=glint?source[i+1]:y+bob+dx*s+dy*c
  }
  attr.clearUpdateRanges();attr.addUpdateRange(start,source.length);attr.needsUpdate=true
+}
+
+// Rotate the wheel from its rest pose and shorten the rope as the load
+// rises. Only the moving vertices share this upload with the hill mesh.
+export function workWheel(p,attr,time,scale=1){
+ const resize=p.scale!==scale
+ if(p.last===time&&!resize)return
+ // The terrain gains vertical relief in portrait. Keep the rig and wheel
+ // rigid about their foundations when the camera changes aspect.
+ p.scale=scale
+ if(resize)for(let i=1;i<p.fixed.length;i+=3)
+  attr.array[p.site+i]=p.base+(p.fixed[i]-p.base)/scale
+ p.last=time
+ const lift=.51*(1-Math.cos(time*.46))
+ const angle=p.works===12?time*.46:-lift*3.1
+ const c=Math.cos(angle),s=Math.sin(angle)
+ for(let i=0;i<p.source.length;i+=3){
+  const dx=p.source[i]-p.x,dy=p.source[i+1]-p.y
+  if(i<p.rope){
+   attr.array[p.start+i]=p.x+dx*c-dy*s
+   attr.array[p.start+i+1]=p.base+(p.y-p.base+dx*s+dy*c)/scale
+  }else attr.array[p.start+i+1]=p.base+(p.source[i+1]-p.base+(i>=p.load||dy<.1?lift:0))/scale
+ }
+ const start=resize?p.site:p.start
+ attr.clearUpdateRanges();attr.addUpdateRange(start,p.start+p.source.length-start);attr.needsUpdate=true
 }
