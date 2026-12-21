@@ -1,3 +1,4 @@
+import {forgeTarget} from './terrainRules.js'
 import {axeSortie,mineOrder} from './orders.js'
 import {commitAim,aimedSkills,shieldShot} from './contact.js'
 import {battle} from './battle.js'
@@ -13,6 +14,11 @@ export function recorder(source){
  // Capture the first alarm before the next player command, including an
  // order issued on that same tick. The usual review still shows the loss.
  let raid=null,windup=null,missed=null
+ let approach=null,breach=null
+ function ramLesson(){
+  if(!breach||source.result!==-1||breach.tick<clips[0].tick)return null
+  return {ram:true,tick:breach.tick,practice:()=>fromSnapshot(copy(breach.snapshot),source.arms,false,false,true)}
+ }
  let shield=null
  function shieldLesson(){
   if(!shield||source.result!==-1||shield.tick<clips[0].tick)return null
@@ -53,6 +59,13 @@ export function recorder(source){
  capture();alarm()
  function step(){
   tick++;alarm()
+  if(source.stage===12&&!breach){
+   const ram=forgeTarget(source)
+   if(approach&&source.events.some(e=>e[0]==='ramHit'))breach=approach
+   if(!ram)approach=null
+   else if(!approach&&source.terrain.logs&&source.time>=source.terrain.ready)
+    approach={tick,snapshot:copy(source.checkpoint())}
+  }
   if(!shield&&shieldShot(source,true))shield={tick,snapshot:copy(source.checkpoint())}
   for(const [kind,x,,value,victim] of source.events){
    if(!missed&&source.stage===15&&source.duel&&!source.daily){
@@ -97,12 +110,14 @@ export function recorder(source){
     note(value==='hit'?'Knight broke through':value==='brace'?'Spears held':'Charge stopped',x)
     if(value==='hit')remember(4,x,'Knight charge','Keep a Spearman at the front. Hold before the blow or drag Bash onto the Knight to throw a javelin.')
    }
+   if(kind==='axle')note('Axle broken',x)
+   if(kind==='forgeRam')note('Ram approaching',x)
    if(kind==='ram')note('Battering ram',x)
    if(kind==='ramHit'){
     note('Ram struck the gate',x)
-    remember(4,x,'Ram at the gate','Lead a Knight and tap the ram. It rolls past your line even while under fire.')
+    remember(4,x,'Ram at the gate',source.stage===12?'Save a log for each ram. Tap Break ram as it approaches the mine. If you have no logs, send a Knight.':'Lead a Knight and tap the ram. It rolls past your line even while under fire.')
    }
-   if(kind==='fall'&&victim?.ram)note('Ram destroyed',x)
+   if(kind==='fall'&&victim?.ram&&victim.logHit==null)note('Ram destroyed',x)
    if(kind==='stalled'){
     remember(3,x,'Wagon stopped','When raiders reach the mine, keep two fighters alive to cover the crossing. Queue replacements before the wagon arrives.')
     note('Wagon stopped',x)
@@ -190,7 +205,7 @@ export function recorder(source){
   }
   return {seek,first:clips[0].tick,last:tick,moments:moments.filter(m=>m.tick>=clips[0].tick)}
  }
- return {step,command,reader,setback,raidLesson,hammerLesson,shieldLesson}
+ return {step,command,reader,setback,raidLesson,hammerLesson,shieldLesson,ramLesson}
 }
 
 // A short, isolated rehearsal. The original reader retains its own live
@@ -199,7 +214,7 @@ export function rehearse(source){
  if(source.result||source.daily||source.oath||source.watch)return null
  return fromSnapshot(copy(source.checkpoint()),source.arms)
 }
-function fromSnapshot(c,arms,hammer=false,shield=false){
+function fromSnapshot(c,arms,hammer=false,shield=false,ram=false){
  const state=battle(c.stage,c.perks,c.difficulty,false,false,c.seed)
  state.restore(c)
  state.arms=arms
@@ -236,6 +251,12 @@ function fromSnapshot(c,arms,hammer=false,shield=false){
    if(!started||done())return
    state.step(1/30)
    for(const [kind,,,side,victim] of state.events)if(kind==='fall'&&side===1&&victim?.type===0)workersLost++
+   if(ram&&!outcome){
+    if(state.events.some(e=>e[0]==='axle'))outcome='Axle broken'
+    else if(!forgeTarget(state))outcome='Ram stopped'
+    else if(state.events.some(e=>e[0]==='ramHit'))outcome='Gate hit'
+    if(outcome)settledAt=ticks+32
+   }
    if(shield&&!outcome){
     if(state.events.some(e=>e[0]==='shatter'))outcome='Shield broken'
     else if(!state.shots.some(a=>a.javelin))outcome='Target fell'

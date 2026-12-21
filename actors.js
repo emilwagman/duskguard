@@ -1,6 +1,6 @@
 import {ridgeGuard,thrustTarget} from './contact.js'
 import {nell} from './convoy.js'
-import {logPosition} from './terrainRules.js'
+import {forgeTarget,logPosition} from './terrainRules.js'
 import {liveries,embroider} from './heraldry.js'
 const sides=[-1,1]
 const black=0x171617, iron=0x353942, steel=0x76808a, edge=0xb6bdbe, silver=0xd6d9d4
@@ -467,6 +467,7 @@ function batteringRam({draw,b,still},u,p){
  const box=(c,a,h,l,w,d,q,r=0)=>draw(0,c,x+a,h,z+l,w,d,q,r)
  const wood=0x87512c,oak=0xb17a48,dark=0x402c23,iron=0x34343b
  const phase=still?0:(18-x)/.43
+ const exposed=u.forgeRam&&forgeTarget(b)===u&&b.terrain.logs&&b.terrain.ready<=b.time
  const wind=u.impactAt?clamp((b.time-u.windAt)/1.15):0
  const back=wind<.78?smooth(wind/.78):1-1.6*smooth((wind-.78)/.22)
  const shift=still?0:.53*back-.318*(1-smooth((b.time-(u.hit??-1))/.4))
@@ -483,6 +484,10 @@ function batteringRam({draw,b,still},u,p){
    }
    box(iron,axle,.46,lane,.23,.23,.24,phase)
    box(brass,axle,.46,lane+side*.13,.11,.11,.04,phase)
+   if(exposed&&side>0)for(let j=0;j<4;j++){
+    const a=phase+j*Math.PI/2
+    draw(5,0xffd469,x+axle+.33*Math.cos(a),.46+.33*Math.sin(a),z+1,.094,.28,.05,a)
+   }
   }
   box(dark,0,.79,s*.56,2.93,.21,.23)
   for(const a of sides){

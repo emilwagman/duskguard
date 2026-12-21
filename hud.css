@@ -305,3 +305,7 @@
  background:linear-gradient(155deg,#614120,#271b14) padding-box,var(--cast) border-box
 }
 #hud nav button.support:enabled .unit-name{color:#ffdc81}
+#hud #timber.axle:enabled{
+ color:#301a09;background:linear-gradient(#fff4b8,#f5be56 65%,#c48632);
+ border-color:#ffe9ac;box-shadow:0 0 11px #ffbc5099,inset 0 0 0 1px #885129
+}

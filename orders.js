@@ -17,6 +17,7 @@ export const captains=[
 ]
 // The briefing must describe the patrols that actually appear in Story.
 export function missionBrief(stage,brief,story){
+ if(!story&&stage===12)return 'Defend for 145s. Break the two rams with Knights or roll a log under their wheels.'
  if(!story&&stage===9)return 'Take the port in 155s. Hit the dock beacon with Volley to stop the landing.'
  if(!story&&stage===7)return 'Keep two troops past the flag for 4s to stop the tower shields. Swords and javelins break them.'
  if(!story)return brief
@@ -136,12 +137,18 @@ export function encounter(b,dt,add,power){
   }
  }
  const iron=stage===11&&b.duel&&!b.daily
- function ram(){
+ function ram(forge=false){
   const u=add(-1,4,18)
   u.ram=true;u.z=-1.7;u.hp=u.max=680;u.damage=190
-  b.events.push(['ram',u.x,u.z])
+  if(forge)u.forgeRam=true
+  b.events.push([forge?'forgeRam':'ram',u.x,u.z])
  }
  if(iron&&time>=12&&time-dt<12)ram()
+ if(stage===12&&b.terrain&&b.difficulty&&!b.oath&&!b.daily){
+  for(const at of [36,92]){
+   if(time+1e-8>=at&&time-dt+1e-8<at&&b.units.filter(u=>u.side<0&&u.hp>0).length<17)ram(true)
+  }
+ }
  const crossing=b.crossing
  const reserve=crossing?({4:[1,1,2],7:[3,3],11:[4,2],14:[4,3]})[stage]:[null,null,[1,1],[2,1],[3],[1,2],[4,1]][level+Number(stage===15)]
  if(crossing&&!b.sent&&time>=b.muster-18){

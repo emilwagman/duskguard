@@ -5,7 +5,7 @@ import {hammerReady,hammerWindow,shieldShot,bridgeShot,capeCharge,secondTarget,t
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
-import {hint as terrainHint,logTargets} from './terrainRules.js'
+import {hint as terrainHint,forgeTarget,logTargets} from './terrainRules.js'
 import {recorder,rehearse} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
@@ -279,7 +279,7 @@ function guide(back,section=0){
    ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. A sword hit breaks one. Tap a marked Spearman, then a tower shield in reach. Throw again after seven seconds.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Ash Ridge','Train an Archer before expanding. If the mine is outnumbered, Fall back. With a miner behind the gate and raiders at the mine, tap Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
-   ['Black Forge','Roll a log when raiders reach the mine. The first log is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
+   ['Black Forge','On Standard and Veteran, tap Break ram to shatter a ram’s axle. The same logs can sweep away raiders. The first is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
    ['Stop the ram','On Iron Hill in Standard and Veteran, tap a Knight and then the ram. It rolls past soldiers and hits the gate for 190. Capture the flag to stop a second ram.'],
    ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
    ['Artillery duel','From stage 2, untimed Standard and Veteran assaults enter a duel at 3:00. Keep two across or lose 25% gate health. Kingsford comes under fire at 1:00. No duels in oaths or raids.']
@@ -425,6 +425,7 @@ $('#end-orders').onclick=()=>{
  prepare(b.level);sound('select')
 }
 practiceOrders.forEach((v,i)=>v.onclick=()=>{
+ if(review.raid?.ram)return
  if(review.raid?.hammer&&!review.drill.started)sound('hammerLift')
  review.drill.order(i)
  sound(['retreat','hold','attack'][i])
@@ -444,6 +445,7 @@ function drawPractice(r,dt){
    d.advance();r.fraction--
    if(hammerWindow(s,before))sound('braceNow')
    for(const [name,x,z,side,victim] of s.events){
+    if(name==='axle'){sound('breach');vibrate(24)}
     if(name==='shatter'){sound('shatter');vibrate(22)}
     if(['hit','parry','heavy','block','fall','shaft','bow'].includes(name)){
      sound(name);burst(name,x,z,side,victim)
@@ -457,13 +459,14 @@ function drawPractice(r,dt){
  const shields=r.raid?.shield
  const guide=shields&&shieldShot(s)
  if(guide)r.shieldX=(guide.bow.x+guide.target.x)/2
- const target=shields?r.shieldX:r.raid?.hammer?(s.units.find(u=>u.marshal)?.x??front)-1:r.raid?-16:(front+Math.min(front+7,foe))*.5
+ const axle=r.raid?.ram
+ const target=axle?Math.max(-17,(forgeTarget(s)?.x??s.terrain.axleX??-10)-1.5):shields?r.shieldX:r.raid?.hammer?(s.units.find(u=>u.marshal)?.x??front)-1:r.raid?-16:(front+Math.min(front+7,foe))*.5
  scout(r.camera==null?target:r.camera+(target-r.camera)*(1-Math.exp(-dt*5)))
  r.camera=position().focus
  const status=d.done?(s.result<0?'Keep lost':s.result>0?'Victory':'Practice complete'):d.started?'Practice · '+d.left+'s':'Practice · Choose an order'
  caption($('#log-info'),status)
  const practiceLog=$('#practice-log')
- practiceLog.hidden=d.done||s.stage!==12||!s.terrain?.logs
+ practiceLog.hidden=d.done||axle&&d.started||s.stage!==12||!s.terrain?.logs
  if(!practiceLog.hidden)logButton(practiceLog,s)
  const counts=trialSummary(d)
  caption($('#log-previous'),d.done&&r.previous?'Prior run · '+r.previous:'')
@@ -481,6 +484,9 @@ function drawPractice(r,dt){
   caption(shieldButton,s.selected?'Javelin':'Spearman')
   caption($('#log-info'),d.outcome||'Practice · Salt Road')
   caption($('#log-previous'),'')
+ }else if(axle){
+  caption($('#log-info'),d.outcome||'Practice · Black Forge')
+  caption($('#log-previous'),'')
  }else if(duel){
   caption($('#log-info'),d.outcome||(d.done?'Practice complete':d.started?'Hammer · '+Math.max(.1,remaining).toFixed(1)+'s':'Practice · Aldren'))
   caption($('#log-previous'),'')
@@ -490,11 +496,11 @@ function drawPractice(r,dt){
   caption($('#log-info'),headline)
   caption($('#log-previous'),d.done?'Miners lost · Battle '+r.raid.lost+' · Practice '+n:'')
  }
- const recap=shields?(d.outcome?s.units.some(u=>u.pavise)?'Throw again after 7s or send swords':'Now arrows can get through':d.started?'Javelin away':s.selected?'Tap the shield or Javelin':'Tap the marked Spearman'):duel?(d.outcome?({Hit:'Reset and Hold before impact',Blocked:'Shields held · No guards called',Parried:s.bases[1].hp>0?'Tower silenced · Aldren staggered':'Aldren staggered',Avoided:'Hammer avoided'})[d.outcome]:!d.started?'Tap Attack to start, then Hold':s.order===1?'Stay on Hold':parry?'Hold now to parry':'Hold to block the hammer'):r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null
+ const recap=axle?(d.outcome==='Gate hit'?'Reset and try again':d.outcome?s.time<92&&s.terrain.logs?'Save a log for the next ram':'The gate is safe from this ram':d.started?'Rolling log':'Roll a log under the wheels'):shields?(d.outcome?s.units.some(u=>u.pavise)?'Throw again after 7s or send swords':'Now arrows can get through':d.started?'Javelin away':s.selected?'Tap the shield or Javelin':'Tap the marked Spearman'):duel?(d.outcome?({Hit:'Reset and Hold before impact',Blocked:'Shields held · No guards called',Parried:s.bases[1].hp>0?'Tower silenced · Aldren staggered':'Aldren staggered',Avoided:'Hammer avoided'})[d.outcome]:!d.started?'Tap Attack to start, then Hold':s.order===1?'Stay on Hold':parry?'Hold now to parry':'Hold to block the hammer'):r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null
  caption($('#log-line'),recap??(!d.done&&rally!=null?minePrompt(rally):!d.done&&s.time-s.terrain?.cover<1.6?'Covering fire · Miners returning':!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts))
  retryRaid.hidden=!r.raid||!d.done
  for(const [i,v] of practiceOrders.entries()){
-  v.hidden=!!shields||!retryRaid.hidden
+  v.hidden=!!axle||!!shields||!retryRaid.hidden
   v.disabled=d.done||!!d.outcome
   v.classList.toggle('chosen',d.started&&s.order===i)
   v.classList.toggle('ready',duel?(!d.started?i===2:i===1&&parry):rally!=null?i===rally:i===1&&!!guardCue(s))
@@ -761,8 +767,8 @@ function results(){
  if(b.fresh&&win&&b.stage%3===0&&!final)msg+='<br><strong>'+allies[b.level-1].name+' joins your council</strong>'
  if(b.awards?.length)msg+=(b.fresh&&!final&&b.stage%3===0?' · ':'<br>')+'<strong>'+(b.awards.length>1?'Banners':'Banner')+' · '+b.awards.join(' & ')+'</strong>'
  const reward=practiceAfter(b)
- const raid=recording.raidLesson()||recording.hammerLesson()||recording.shieldLesson()
- const note=raid?'<button id="raid-lesson">Practice ' + (raid.hammer?'hammer':raid.shield?'javelin':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
+ const raid=recording.raidLesson()||recording.hammerLesson()||recording.shieldLesson()||recording.ramLesson()
+ const note=raid?'<button id="raid-lesson">Practice ' + (raid.ram?'ram':raid.hammer?'hammer':raid.shield?'javelin':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
  buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>enterCampaign(b.stage+1);if(b.fresh&&b.stage%3===0){const meet=()=>council(march,b.level-1);if(points())fitGear(save.perks.findIndex(v=>v<3),meet);else meet()}else march()},epilogue,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Long shot','Bash','Crush']
@@ -982,10 +988,11 @@ returnLine.onclick=()=>{
 }
 function logButton(el,s){
  const wait=Math.ceil(s.terrain.ready-s.time)
- const targets=logTargets(s)
+ const targets=logTargets(s),ram=forgeTarget(s)
+ el.classList.toggle('axle',!!ram&&wait<=0)
  el.disabled=wait>0||!targets
- caption(el,wait>0?'Log · '+wait+'s':targets?'Roll log ×'+s.terrain.logs:'Log · Wait')
- el.title=targets?'Roll through the front rank':'Wait for raiders to reach the mine'
+ caption(el,wait>0?'Log · '+wait+'s':ram?'Break ram':targets?'Roll log ×'+s.terrain.logs:'Log · Wait')
+ el.title=ram?'Roll a log to break the axle':targets?'Roll through the front rank':'Wait for raiders to reach the mine'
 }
 const beacon=$('#beacon')
 beacon.onclick=()=>{
@@ -1001,7 +1008,9 @@ timber.onclick=()=>{
  sound('breach');vibrate(21)
  if(!b.warning)banner('Rolling log',1)
  pan.cancel()
- if(Math.abs(position().focus+14)>position().width*.35)scout(-14)
+ const ram=forgeTarget(b)
+ if(ram)scout(Math.max(-17,ram.x-2.6))
+ else if(Math.abs(position().focus+14)>position().width*.35)scout(-14)
  hud()
 }
 function hud(){
@@ -1218,9 +1227,11 @@ function frame(now){
   if(!calm)impactPause=.066
   vibrate(30);sound('breach');continue
  }
+ if(name==='forgeRam'){sound('watch');banner(b.terrain.logs?'Ram coming · Save a log for its wheels':'Ram coming · Send a Knight',3);continue}
+ if(name==='axle'){vibrate([24,32,14]);if(!calm)impactPause=.065;banner('Axle broken · Ram stopped',2);continue}
  if(name==='ram'){sound('watch');banner('Tap a Knight, then the ram to intercept',3.3);continue}
  if(name==='ramHit'){sound('breach');burst('heavy',x+2,0);vibrate(28);banner('Ram struck your gate · −'+value+' HP',1.8);continue}
- if(name==='fall'&&victim?.ram){sound('breach');burst('heavy',x,z);if(!b.warning)banner('Ram destroyed',1.6);continue}
+ if(name==='fall'&&victim?.ram){sound('breach');burst('heavy',x,z);if(!b.warning&&victim.logHit==null)banner('Ram destroyed',1.6);continue}
  if(name==='wall'){banner(b.stage===9||b.stage===10?'Tower shield · Send two Swordsmen':'Tower shields · Train Swordsmen',3.3);sound('watch');continue}
  if(name==='deflected'){if(!b.warning)banner('Arrows blocked · Use swords or javelins',2);sound('block');continue}
  if(name==='shatter'){shieldBreak();continue}
@@ -1331,6 +1342,11 @@ function frame(now){
   const cue=mineOrder(b)
   if(cue!=null)banner(minePrompt(cue)+(b.time>=18?' · '+Math.ceil(22-b.time)+'s':''),.2)
   else if(b.time-b.terrain?.cover<1.6)banner(b.order===0?'Covering fire':'Covering fire · Miners returning',.2)
+ }
+ if(playing&&b.stage===12&&!b.warning&&!b.aim){
+  const ram=forgeTarget(b)
+  if(ram&&b.terrain.logs&&b.time>=b.terrain.ready)
+   banner(b.selected?'Release to roll a log':'Tap Break ram · Costs one log',.18)
  }
  if(playing&&beaconLit(b)&&!b.warning)banner((b.time+.5+18-b.mana+1e-8>=dockEnd&&!b.barrage?'Raiders land in ':b.selected?'Release to aim Volley · ':'Volley the beacon · ')+Math.ceil(dockEnd-b.time)+'s',.2)
  if(b.warning>0&&!b.result)banner((b.order===1?'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Hold to stop a larger raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)

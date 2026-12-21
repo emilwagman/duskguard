@@ -77,10 +77,17 @@ function abbey(b,dt){
 }
 // The forge has two iron-bound timbers. Roll from the gate past the
 // mine, striking each raider once, even across a checkpoint or a seek.
+// The forge ramp slopes far enough to catch an approaching ram. A log
+// meets it before the end of the run even at the earliest prompt.
+const ramp=-5
+export function forgeTarget(b){
+ if(b.stage!==12||b.daily||b.watch||b.oath||!b.terrain||b.result)return
+ return b.units.find(u=>u.forgeRam&&u.hp>0&&u.x<=ramp)
+}
 export function logTargets(b){
  if(b.stage!==12||b.daily||b.oath||b.watch||!b.terrain?.logs||b.result)return 0
  let n=0
- for(const u of b.units)if(u.side<0&&u.hp>0&&u.x<=-10.5)n++
+ for(const u of b.units)if(u.side<0&&u.hp>0&&u.x<=(u.forgeRam?ramp:-10.5))n++
  return n
 }
 export function rollLog(b){
@@ -99,12 +106,19 @@ function roll(b,dt){
   if(u.side>0||u.hp<=0||u.logHit===s.rolled||u.x>x+.5||u.x<logX(age-dt)-.8)continue
   u.logHit=s.rolled;s.hits++
   cancel(u)
+  if(u.forgeRam){
+   u.hp=0
+   s.broken=s.rolled
+   s.axleX=u.x
+   b.events.push(['axle',u.x,u.z])
+   continue
+  }
   u.hp-=u.type===4?48:78
   u.flash=b.time;u.force=1
   u.x+=1.35;u.cd=Math.max(u.cd,.97)
   b.events.push(['heavy',u.x,u.z,u.side,u])
  }
- if(age>=2){s.stopped=s.rolled;b.events.push(['timber',x,0,s.hits])}
+ if(age>=2){s.stopped=s.rolled;if(s.broken!==s.rolled)b.events.push(['timber',x,0,s.hits])}
 }
 export function step(b,dt){
  if(!b.terrain||b.daily||b.watch||b.result)return
@@ -186,6 +200,19 @@ export function logPosition(b){
  return logX(b.time-t)
 }
 function timber({b,draw,still}){
+ const age=b.time-b.terrain.broken
+ if(!still&&age>=0&&age<1.38){
+  // The shattered axle throws the near wheel clear of the wreck.
+  const roll=age*3.1,x=b.terrain.axleX+roll,z=1.94
+  const bounce=age<.67?5*age*(.67-age):age<1?3*(age-.67)*(1-age):0
+  const y=.48+bounce-Math.max(0,age-1)*1.6
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI/6-roll/.46
+   draw(0,iron,x+.44*Math.cos(a),y+.44*Math.sin(a),z,.09,.26,.12,a)
+   if(i<4)draw(0,wood,x,y,z,.82,.08,.08,a*1.5)
+  }
+  draw(1,brass,x,y,z+.08,.18)
+ }
  const x=logPosition(b)
  if(x==null)return
  const split=Math.max(0,(b.time-b.terrain.rolled-2)/.32)
