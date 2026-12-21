@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {firstClash,hammerReady,hammerWindow,shieldShot,bridgeShot,lookoutShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {firstClash,hammerReady,hammerWindow,shieldShot,bridgeShot,axeShot,lookoutShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -822,7 +822,7 @@ function shieldBreak(){
 }
 let openingBow=null
 function aimStrike(index){
- const opening=openingShot()||index>=0&&(bridgeShot(b)||lookoutShot(b)||shieldShot(b,false,b.units[index]))?.target===b.units[index]
+ const opening=openingShot()||index>=0&&(bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b,false,b.units[index]))?.target===b.units[index]
  if(!commitAim(b,index))return
  if(b.guidedSword){b.coachSword=false;b.guidedSword=null}
  begin()
@@ -835,7 +835,7 @@ function aimStrike(index){
 }
 const aiming=aimControl($('#strike'),()=>b,pick,aimStrike,banner,true)
 $('#strike').onclick=()=>{
- const guide=bridgeShot(b)||lookoutShot(b)||shieldShot(b)
+ const guide=bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)
  if(guide&&b.selected){aimStrike(b.units.indexOf(guide.target));return}
  if(openingShot()&&b.selected?.type===2){
   const target=b.marked||b.units.find(u=>u.outrider)
@@ -887,7 +887,7 @@ function chooseSoldier(nearby){
  const actions={resume}
  const cards=group.map(({u},i)=>{
   const ally=u.side===1
-  const verb=ally?'Lead':b.selected&&(bridgeShot(b)||lookoutShot(b))?.target===u?'Long shot':b.selected&&shieldShot(b,false,u)?.target===u?'Javelin':b.selected?'Pursue':'View'
+  const verb=ally?'Lead':b.selected&&(bridgeShot(b)||axeShot(b)||lookoutShot(b))?.target===u?'Long shot':b.selected&&shieldShot(b,false,u)?.target===u?'Javelin':b.selected?'Pursue':'View'
   const name=troopName(u)
   actions['choose'+i]=()=>{resume();commitTap({unit:u})}
   return '<button id="choose'+i+'" class="'+(ally?'blue':'red')+'">'+
@@ -934,7 +934,7 @@ function commitTap({unit,x}){
   const duel=b.guidedSword&&firstClash(b)
   if(duel&&(duel.follow===unit||!b.skillReady&&duel.close.includes(unit))){$('#strike').click();return}
   if(openingBow&&unit===secondTarget(b)){$('#strike').click();return}
-  if(b.selected&&(unit===bridgeShot(b)?.target||unit===lookoutShot(b)?.target||unit===shieldShot(b,false,unit)?.target)){aimStrike(b.units.indexOf(unit));return}
+  if(b.selected&&(unit===bridgeShot(b)?.target||unit===axeShot(b)?.target||unit===lookoutShot(b)?.target||unit===shieldShot(b,false,unit)?.target)){aimStrike(b.units.indexOf(unit));return}
   const name=troopName(unit)
   if(b.selected){
    lead('mark',b.units.indexOf(unit));banner('Pursuing '+name,1.3)
@@ -1299,7 +1299,7 @@ function frame(now){
  if(name==='deflected'){if(!b.warning)banner('Arrows blocked · Use swords or javelins',2);sound('block');continue}
  if(name==='shatter'){shieldBreak();continue}
  if(name==='coast'){sound('watch');banner('Four swords coming · Save ◆ 345 for a Knight',3.6);continue}
- if(name==='woodsman'){sound('watch');if(!b.warning)banner('Woodsman coming · Aim Long shot at the axe',3.3);continue}
+ if(name==='woodsman'){sound('watch');if(!b.warning&&!b.units.some(u=>u.type===2&&u.side===1&&u.hp>0))banner('Woodsman coming · Train an Archer',2.4);continue}
  if(name==='chop'){if(value>=2&&!b.warning)banner('Axe hit '+(value+1)+' · Train Archers',1.65);continue}
  if(name==='scouts'){sound('watch');continue}
  if(name==='withdraw'){if(!b.warning)banner('Scouts withdrew · Patrol stopped',1.6);continue}
@@ -1374,12 +1374,13 @@ function frame(now){
   else if(clash.follow)banner('Tap Thrust for a second hit',.16)
   else if(!b.skillReady)banner(clash.close.length>1?'Tap Cleave · Both in reach':clash.close.length?(clash.approaching>1?'Wait a moment to hit both':'Tap Cleave · One in reach'):'Wait for the raiders to come closer',.16)
  }
- const shot=bridgeShot(b)||lookoutShot(b)||shieldShot(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
+ const shot=bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
  if(playing&&b.stage===7&&b.sent&&!b.captured&&b.time<b.muster+4&&!b.warning&&!b.selected&&!shot){
   const line=saltLine(b)
   if(line)banner('Shields block arrows · '+line.prompt,.18)
  }
- if(playing&&shot?.shield&&!b.warning)banner(b.selected?'Tap the tower shield or Javelin':'Tap the marked Spearman to break a shield',.15)
+ if(playing&&shot?.axe)banner(b.selected?'Tap the Woodsman or Long shot':'Tap the marked Archer to stop the axe',.15)
+ else if(playing&&shot?.shield&&!b.warning)banner(b.selected?'Tap the tower shield or Javelin':'Tap the marked Spearman to break a shield',.15)
  else if(playing&&shot?.lookout&&!b.warning){
   if(shot.target.ambusher)banner(b.selected?'Long shot · Fell the Woodsman':'Ambush · Tap an Archer to stop the axe',.15)
   else{
@@ -1389,7 +1390,7 @@ function frame(now){
  }
  else if(playing&&shot&&!shot.shield&&!shot.lookout&&!clash)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
  if(playing&&!b.warning&&secondTarget(b)&&!b.units.some(u=>u.overhead))
-  banner(b.stage===5&&openingBow?(b.bases[1].ambush?'Ambush · Tap Second shot':'Horn silenced · Tap Second shot'):openingBow?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)
+  banner(b.selected?.axeBonus>b.time?'Axe down · Tap Second shot':b.stage===5&&openingBow?(b.bases[1].ambush?'Ambush · Tap Second shot':'Horn silenced · Tap Second shot'):openingBow&&b.time<6?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)
  if(b.stage===2&&b.time>=2.6&&b.time<6&&!b.selected&&!b.result&&!b.daily&&!b.oath&&!b.watch&&
     b.units.some(u=>u.caller&&u.hp>0)&&!b.units.some(u=>u.outrider)){
   banner('Keep Will alive · Horn in '+Math.ceil(6-b.time)+'s',.15)

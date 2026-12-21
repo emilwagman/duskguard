@@ -63,7 +63,10 @@ export function flight(b,dt){
    if(a.drawAt!=null&&a.to.hp<=0&&a.to.type>0){
     // Match the exact bow that released the arrow, even after a save.
     const archer=b.units.find(u=>u.type===2&&u.side===1&&u.hp>0&&u.directAt===a.drawAt)
-    if(archer)archer.secondUntil=b.time+2
+    if(archer){
+     archer.secondUntil=b.time+2
+     if(a.to.firstAxe)archer.axeBonus=archer.secondUntil
+    }
    }
    if(a.second)b.events.push(['second',a.to.x,a.to.z,2,a.to])
    if(a.aimed&&!a.javelin)assist(b,'bow',a.to)
@@ -223,6 +226,7 @@ export function firstClash(b){
 }
 export function liveRate(b,preferred){
  if(b.aim)return .35
+ if(b.selected&&axeShot(b))return .5
  if(b.stage===5&&b.time>=60&&b.time<62&&b.selected&&lookoutShot(b)?.target.ambusher)return .5
  if(b.guidedSword&&b.selected===b.guidedSword&&firstClash(b))return .5
  if(preferred===2&&b.stage===1&&b.time<22&&b.order!==0&&!b.daily&&!b.watch&&!b.oath&&!b.result){
@@ -230,7 +234,7 @@ export function liveRate(b,preferred){
   if(bow&&(bow.hit==null?b.units.some(v=>v.side===1&&v.type&&v.hp>0&&Math.abs(v.x-bow.x)<10.5):
      bow.swing===1&&b.time-bow.hit<.42))return 1
  }
- if(preferred===2&&(thrustTarget(b)||bridgeShot(b)||lookoutShot(b)||capeCharge(b)||b.capeRisk?.()))return 1
+ if(preferred===2&&(thrustTarget(b)||bridgeShot(b)||axeShot(b)||lookoutShot(b)||capeCharge(b)||b.capeRisk?.()))return 1
  if((b.stage===1||b.stage===3&&b.duel&&!b.daily)&&b.warning>0||b.stage===10&&(mineOrder(b)!=null||b.time-b.terrain?.cover<.85))return 1
  return preferred===2&&(b.stage===15||b.stage===4||b.stage===5||b.stage===8)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
 }
@@ -262,16 +266,32 @@ export function shieldShot(b,any=false,requested=null){
  if(target)return {bow,target,shield:true}
 }
 
+function readyBow(b,target){
+ let bow=b.selected
+ if(!bow)for(const u of b.units){
+  if(u.type===2&&u.goal==null&&inReach(u,target)&&(!bow||Math.abs(u.x-target.x)<Math.abs(bow.x-target.x)))bow=u
+ }
+ if(bow?.type===2&&bow.goal==null&&inReach(bow,target))return bow
+}
+
+// The first axe on each approach is the live counterpart of the rescue
+// drill. Respect explicit orders and leave the horn warning uncontested.
+export function axeShot(b){
+ if((b.stage!==2&&b.stage!==3)||!b.duel||b.daily||b.rehearsing||b.result||b.order===0||
+    b.warning>0||b.aim||b.marked||b.time<b.skillReady)return
+ const target=b.units.find(v=>v.firstAxe&&v.hp>0)
+ if(!target)return
+ const bow=readyBow(b,target)
+ if(bow)return {bow,target,axe:true}
+}
+
 // A missed horn leaves a short chance to shoot an axe before the swing.
 export function lookoutShot(b){
  if(b.stage!==5||b.time<52||b.time>=66||b.result||b.aim||b.marked||b.time<b.skillReady||b.order===0)return
  const target=b.units.find(u=>u.hp>0&&(b.time<60?u.lookout&&!u.callAt:u.ambusher))
  if(!target)return
- let bow=b.selected
- if(!bow)for(const u of b.units){
-  if(u.type===2&&u.goal==null&&inReach(u,target)&&(!bow||Math.abs(u.x-target.x)<Math.abs(bow.x-target.x)))bow=u
- }
- if(bow?.type===2&&bow.goal==null&&inReach(bow,target))return {bow,target,lookout:true}
+ const bow=readyBow(b,target)
+ if(bow)return {bow,target,lookout:true}
 }
 // Stonebridge follows the first bow drill. A player can still take the
 // opening shot after buying a recruit. Respect movement and target orders.

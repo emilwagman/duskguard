@@ -538,7 +538,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // Keep the original decks for challenges, including the no-bows oath.
  if((stage===2||stage===3)&&difficulty>0&&!b.daily&&!b.oath&&wave%(stage===2?7:6)===2&&b.units.filter(v=>v.side<0).length<16){
   const u=equipWoodsman(add(-1,1),power)
-  if(wave===2)b.events.push(['woodsman',u.x,u.z])
+  if(wave===2){u.firstAxe=true;b.events.push(['woodsman',u.x,u.z])}
  }
  const recruit=add(-1,support===2?1:k)
  if(support===2)equipWoodsman(recruit,Math.min(power,.81))

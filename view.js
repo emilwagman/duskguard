@@ -3,7 +3,7 @@ import {campFrame,campProps} from './camp.js'
 import {volleyRadius,fireTarget} from './battle.js'
 import {beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
-import {firstClash,bridgeShot,lookoutShot,shieldShot,reach,ridgeGuard,shotRise} from './contact.js'
+import {firstClash,bridgeShot,axeShot,secondTarget,lookoutShot,shieldShot,reach,ridgeGuard,shotRise} from './contact.js'
 import {convoy} from './convoy.js'
 import {weather} from './weather.js'
 import {blades} from './trails.js'
@@ -132,7 +132,8 @@ export function pick(e,b,padding=0,nearby=null){
  const seam=b.seam?.(),marked=richMiner(b)
  // The raised arrow above a helmet is also a target. Give the marker
  // a small touch area so it still works with a rear rank behind it.
- const guide=!b.selected&&((bridgeShot(b)||lookoutShot(b)||shieldShot(b))?.bow||firstClash(b)?.sword)
+ const axe=axeShot(b)
+ const guide=!b.selected&&((bridgeShot(b)||axe||lookoutShot(b)||shieldShot(b))?.bow||firstClash(b)?.sword)
  let best=Infinity,unit
  for(let u of b.units){
  if(u.type===-1){
@@ -147,6 +148,7 @@ export function pick(e,b,padding=0,nearby=null){
  if(!u.type&&u!==marked&&u!==seam)continue
  const at=actorPosition(u),p=new T.Vector3()
  let d=fighterDistance(u,p,camera,e,innerWidth,innerHeight,innerHeight/height)
+ if(b.selected&&u===axe?.target&&d<=17)d-=13
  if((u===b.practiceTarget||u===guide)&&Number.isFinite(at.crown)){
   p.set(at.x,at.crown+1.55,4.52).project(camera)
   const marker=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
@@ -607,7 +609,10 @@ export function render(b,t,dt,after=0,shot=null){
   // Keep the rearmost bow in the inner 60% even on a narrow phone.
   if(!win&&b.selected?.type===2&&b.selected.x>0)
    goal=Math.min(goal,actorPosition(b.selected).x+width*.30)
-  if(!win&&shot?.lookout){
+  const followUp=!win&&b.selected?.axeBonus>b.time&&secondTarget(b)
+  if(followUp){
+   goal=(actorPosition(b.selected).x+actorPosition(followUp).x)*.5
+  }else if(!win&&(shot?.lookout||shot?.axe)){
    const bow=actorPosition(shot.bow).x,target=actorPosition(shot.target).x
    goal=(bow+target)*.5
   }
