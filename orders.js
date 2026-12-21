@@ -265,6 +265,23 @@ export function holdsFord(b){
  for(const u of b.units)if(u.side===1&&u.type>0&&u.hp>0&&u.x>=0&&++n===2)return true
  return false
 }
+// One countdown beside the flag. Keep the impact target fixed after launch.
+export function fieldObjective(b){
+ if(b.result||b.watch)return null
+ if(b.crossing&&!b.sent&&b.time>=b.muster-18){
+  const left=Math.ceil(b.muster-b.time)
+  const capture=Math.ceil(4-b.control)
+  return {label:b.control&&capture<=left?'Securing '+capture+'s':'Cross with 2 · '+left+'s',urgent:left<=6}
+ }
+ const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
+ if(!b.engine||(!early&&b.time<120)||b.time>=b.nextStone)return null
+ const seconds=Math.ceil(b.nextStone-b.time)
+ const target=holdsFord(b)
+ const risk=b.duel&&!b.daily&&b.bases[1].hp>0&&(fordSiege(b)||b.nextStone>=180)
+ const label=early?(target?'Ford held':b.locked===b.nextStone?'Incoming':'Cross with 2'):
+  target?'Their gate':risk?'Our gate':'Road shot'
+ return {label:label+' · '+seconds+'s',urgent:!target&&risk&&seconds<=6}
+}
 export function siegeStep(b,dt){
  const ford=fordSiege(b)
  if(!b.engine||b.time<(ford?40:120))return

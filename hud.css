@@ -268,3 +268,6 @@
 #hud #timber.axle:enabled{
  color:#251e15;background:var(--gold)
 }
+
+#hud #level.urgent,#hud #count.full{color:var(--gold)}
+#hud:has(#banner:not(:empty)) #callout{display:none}

@@ -11,7 +11,7 @@ import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
 import {finishFocus,scoutReturn,followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
-import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
+import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fieldObjective,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
@@ -1038,6 +1038,10 @@ timber.onclick=()=>{
  else if(Math.abs(position().focus+14)>position().width*.35)scout(-14)
  hud()
 }
+function reloadLabel(b){
+ const tower=b.bases[1]
+ return tower.reloadUntil>b.time&&!tower.empty?'Reload · '+Math.ceil(tower.reloadUntil-b.time)+'s':''
+}
 function hud(){
  beacon.hidden=!playing||!!b.selected||!beaconLit(b)
  if(!beacon.hidden){
@@ -1089,7 +1093,10 @@ function hud(){
  training.classList.toggle('busy',!!upcoming)
  caption($('#gold'),(shelter?'Ⅱ ':'◆ ')+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  const commander=b.stage===15&&b.units.find(u=>u.marshal)
- caption($('#level'),commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
+ const objective=fieldObjective(b)
+ const level=$('#level')
+ level.classList.toggle('urgent',!!objective?.urgent&&!commander&&!b.clock)
+ caption(level,commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):objective?objective.label:reloadLabel(b)||(b.daily?'Daily':b.stage)+' · '+b.name)
  const wall=b.units.some(u=>u.pavise)
  const musterKnight=b.stage===8&&b.duel&&!b.daily&&b.time<16&&b.can(4)&&
   !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)
@@ -1129,11 +1136,13 @@ function hud(){
  $('#strike').disabled=wait>0&&!thrust&&!second
  caption($('#strike'),second?'Second shot':thrust?'Thrust':wait>0?Math.ceil(wait)+'s':shieldShot(b)?'Javelin':b.aim?aimedSkills[u.type]:skills[u.type])
  }
- const contest=b.crossing&&!b.sent&&b.time>=b.muster-18
- const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
- const firing=b.engine&&(early||b.time>=120)&&b.time<b.nextStone
- const aim=holdsFord(b)
- caption($('#callout'),reload>0&&!b.selected&&!b.bases[1].empty?'Tower reloading · '+Math.ceil(reload)+'s':wall&&!b.selected&&!shieldShot(b)?((b.stage===7||b.stage>=12&&b.stage<=14)&&b.skillReady>b.time?'Javelin in '+Math.ceil(b.skillReady-b.time)+'s · Send swords':b.stage>=12&&b.stage<=14?'Shield · Sword or javelin':b.stage===9||b.stage===10?'Shield · Two swords or a javelin':'Break shields · Swords or javelins'):contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
+ // Tactical instructions take precedence over persistent reminders.
+ const quiet=!b.selected&&!$('#banner').textContent
+ const reminder=wall&&!b.selected&&!shieldShot(b)?((b.stage===7||b.stage>=12&&b.stage<=14)&&b.skillReady>b.time?'Javelin in '+Math.ceil(b.skillReady-b.time)+'s · Send swords':b.stage>=12&&b.stage<=14?'Shield · Sword or javelin':b.stage===9||b.stage===10?'Shield · Two swords or a javelin':'Break shields · Swords or javelins'):
+  objective&&(b.clock||commander)?objective.label:
+  b.oath?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):''
+ caption($('#callout'),quiet?reminder:'')
+ $('#count').classList.toggle('full',b.count()===b.cap)
  updateForts(b.bases)
 }
 function frame(now){
@@ -1358,7 +1367,7 @@ function frame(now){
  if(!b.result&&b.wave<=4.5&&b.flankSize()){
   banner('Sword rush · Train bows · '+Math.ceil(b.wave)+'s',.2)
  }
- if(!b.result&&b.duel&&!b.daily&&b.bases[1].hp>0&&(b.nextStone>=180||fordSiege(b))&&b.nextStone-b.time<=6){
+ if((b.selected||b.stage===15)&&!b.result&&b.duel&&!b.daily&&b.bases[1].hp>0&&(b.nextStone>=180||fordSiege(b))&&b.nextStone-b.time<=6){
   const ahead=holdsFord(b)
   banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
