@@ -88,7 +88,7 @@ const style=`
 #atlas .brief{grid-area:brief;position:relative;margin:0 12px 12px;padding:17px 18px;align-self:center;border:1px solid #d5bb795e;border-radius:15px;background:linear-gradient(145deg,#193449f5,#091827 86%);box-shadow:inset 0 0 0 4px #0813235c,0 8px 40px #03142666;max-height:100%;overflow:auto}
 #atlas .province{font-size:11px;text-transform:uppercase;color:#ffd782;letter-spacing:.14em;font-weight:800}
 #atlas .mission{font:700 clamp(24px,4.7vw,34px)/1.12 Georgia,serif;color:#fffae9;margin:6px 0}
-#atlas .objective{font-size:15px;font-weight:450;line-height:1.4;color:#d4e4ee;min-height:2.8em;text-wrap:pretty}
+#atlas .objective{padding-top:5px;font-size:15px;font-weight:450;line-height:1.4;color:#d4e4ee;min-height:2.8em;text-wrap:pretty}
 #atlas .launch{width:100%;margin-top:14px;background:linear-gradient(#ffe49b,#eeb859);border:1px solid #ffedb9;color:#241e24;box-shadow:0 3px 0 #915326;font-size:16px;min-height:46px}
 #atlas .launch:disabled{background:#1e3448;box-shadow:none;color:#b9c7d7;border-color:#425669;cursor:default;font-size:14px}
 @media(min-aspect-ratio:6/5){
@@ -118,16 +118,10 @@ const style=`
  #atlas .brief{padding:14px}
 }
 @media(max-width:350px){#atlas .crest{display:none}#atlas .wordmark{font-size:16px}#atlas .objective{font-size:14px}}
-#atlas{
-  --gild:linear-gradient(115deg,#927045,#ffe3a2 25%,#af7641 48%,#67422d 65%,#f2ce86 88%,#96613b);
-  --slate:linear-gradient(145deg,#344459,#18273b 34%,#0a1422 82%,#21324a);
-  --cut:polygon(0 8px,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px))
-}
-#atlas .wordmark{background:linear-gradient(#fff7d4 10%,#ffdb93 57%,#c09052);background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 3px #000)}
-#atlas .atlas-top{background:linear-gradient(180deg,#040b17f5,#0e2032ed 85%,#08111df2);box-shadow:0 6px 25px #04122177}
-#atlas .atlas-top::after{content:'';height:2px;position:absolute;right:0;bottom:0;left:0;background:linear-gradient(90deg,transparent,#916039 10%,#edcb84 35%,#9c723e 55%,#deb97e 85%,transparent)}
-#atlas .atlas-top{position:relative}
-#atlas .atlas-top button,#atlas .brief{clip-path:var(--cut);border:1.5px solid transparent;border-radius:0;background:var(--slate) padding-box,var(--gild) border-box;box-shadow:inset 0 0 0 2px #09111d,inset 0 0 0 3px #ecc17240,inset 0 6px 6px #ffffff0f}
+#atlas .wordmark{color:#ffe0a6;text-shadow:none}
+#atlas .atlas-top{background:#141e2c;position:relative}
+#atlas .atlas-top button,#atlas .brief{border:0;border-radius:9px;background:#263547;box-shadow:none}
+#atlas .brief{background:#141e2c}
 #atlas .atlas-top button:focus-visible,#atlas .launch:focus-visible{outline-offset:-5px}
 #atlas button.home{width:44px;padding:10px}
 #atlas .spark{border-radius:50%;font:800 12px/18px system-ui;text-align:center;width:18px;height:18px;color:#422209;background:linear-gradient(#fff2c2,#ffc250);box-shadow:0 1px 2px #1f120a}
@@ -141,10 +135,8 @@ const style=`
 #atlas .province{color:#ffdc89}
 #atlas .record{margin:7px 0 0;font:700 13px system-ui;letter-spacing:.045em;color:#ffdc8c}
 #atlas .record:empty{display:none}
-#atlas .etch{height:13px;width:100%;margin:4px auto 9px}
-#atlas .launch{font:700 17px Georgia,serif;letter-spacing:.035em;background:linear-gradient(#fff1bd 1%,#f8d78e 34%,#eeb964 75%,#ce8b48);border-color:#f6dfa6;border-radius:0;clip-path:var(--cut);box-shadow:inset 0 0 0 2px #81502e,inset 0 0 0 3px #ffe6a1;color:#291727}
-#atlas .brief[data-sworn=yes] .launch:is(button)::before,#atlas .brief[data-sworn=yes] .launch:is(button)::after{display:none}
-#atlas .launch:not(:disabled)::before,#atlas .launch:not(:disabled)::after{content:'';width:5px;height:5px;border:1px solid #875024;transform:rotate(45deg);margin:0 3px}
+#atlas .etch{display:none}
+#atlas .launch{font:700 17px Georgia,serif;letter-spacing:.015em;background:#efc474;border:0;border-radius:8px;box-shadow:none;color:#251e15}
 #atlas .marker:hover span{filter:brightness(1.13)}
 @media(max-aspect-ratio:6/5){
   #atlas .brief{--gutter:15px;max-height:42dvh}

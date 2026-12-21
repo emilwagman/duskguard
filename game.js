@@ -556,6 +556,8 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  dress(b.stage)
  alarmAt=mineAlertAt=-Infinity;lastMineOrder=null;keepAlert.hidden=true;prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
+ // Keep the background flush with the last unlocked troop card.
+ $('#hud nav').style.maxWidth=recruits.filter(el=>!el.hidden).length*130+'px'
  $('#spell').hidden=n<6||b.banned(2)
  if(openingShot()){scout(followPoint(b,position().width));track()}
  briefing();sound('start');hud();next=0
@@ -1103,6 +1105,7 @@ function hud(){
  })
  orders.forEach((v,i)=>v.classList.toggle('on',b.order===i))
  const hold=orders[1],cooldown=Math.max(0,b.guardReady-b.time)
+ hold.classList.toggle('recovering',cooldown>0)
  hold.style.setProperty('--guard',Math.round(100*(1-cooldown/6))+'%')
  hold.classList.toggle('braced',b.order===1&&b.time<b.guardUntil)
  const volley=playing&&b.warning>0&&b.order!==1

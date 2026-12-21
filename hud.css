@@ -1,10 +1,7 @@
-/* Duskguard · burnished armour, parchment and royal livery */
+/* Shared surfaces. Gold marks currency and timed actions, blue marks orders. */
 #hud,#panel{
-  --brass:#dca764;--rim:#a77942;--ivory:#fff1cf;--gold:#ffda8b;
-  --cast:linear-gradient(112deg,#785439 0%,#f6d799 19%,#a67e48 45%,#705137 63%,#efc581 91%,#7b542c);
-  --slate:linear-gradient(152deg,#30425a,#1a293a 33%,#101927 72%,#142236);
-  --cut:polygon(0 7px,7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px));
-  --type:Georgia,'Times New Roman',serif;
+  --ivory:#f6eedc;--gold:#efc474;--soft:#bac5d2;--focus:#315b83;
+  --surface:#141e2cf5;--type:Georgia,'Times New Roman',serif;
   font-variant-numeric:tabular-nums;color:var(--ivory)
 }
 #hud{
@@ -12,62 +9,48 @@
   --card:clamp(88px,11.8dvh,112px);--order:56px;--top:54px;
   --rail:calc(var(--card) + var(--order) + 10px)
 }
-#hud::before,#hud::after{content:'';position:fixed;left:0;right:0;pointer-events:none;z-index:-1}
 #hud{isolation:isolate}
-#hud::before{top:0;height:calc(var(--top) + 70px);background:linear-gradient(#040a1a85,transparent)}
-#hud::after{bottom:0;height:calc(var(--rail) + 68px);background:linear-gradient(transparent,#070f1c96 42%,#060c18f5)}
-#hud button,#panel button,#hud .pill,#hud #manual,#hud #title{
-  border-radius:0;border:1.5px solid transparent;
-  background:var(--slate) padding-box,var(--cast) border-box;
-  box-shadow:inset 0 0 0 2px #070d18,inset 0 0 0 3px #8f825e4d,inset 0 6px 6px #ffffff0f;
-  color:var(--ivory);clip-path:var(--cut);
-  text-shadow:0 2px 2px #060e1e;letter-spacing:.015em;
+#hud button,#panel button,#hud #manual,#hud #title{
+  border-radius:8px;border:0;background:#263547;box-shadow:none;
+  color:var(--ivory);text-shadow:none;letter-spacing:0;
   font-weight:700;touch-action:manipulation
 }
-#hud button,#panel button{padding:7px;line-height:1.14;transition:filter .12s,transform .12s}
-#hud button:disabled,#panel button:disabled{
-  color:#b6c1ca;
-  background:linear-gradient(#1d2939,#0c131f) padding-box,linear-gradient(130deg,#8f8b80,#465261 50%,#797568) border-box
+#hud .pill,#hud #manual,#hud #title,#hud .controls,#hud nav,#hud #orders{
+  background:var(--surface);border-radius:9px
 }
+#hud .controls button,#hud nav button,#hud #orders button,#hud #manual button{background:transparent}
+#hud button,#panel button{padding:7px;line-height:1.14;transition:filter .12s,transform .12s}
+#hud button:disabled,#panel button:disabled{color:#a7b3bf}
 #hud button:focus-visible,#panel button:focus-visible{outline:2px solid white;outline-offset:-5px}
 @media(hover:hover){
   #hud button:enabled:hover,#panel button:enabled:hover{filter:brightness(1.22)}
 }
 #hud button:enabled:active,#panel button:enabled:active{transform:translateY(2px) scale(.96);filter:brightness(1.35)}
-#hud header,#hud footer{filter:drop-shadow(0 3px 1px #0007)}
+
 #hud header{
   display:grid;grid-template-columns:1fr minmax(0,min(40vw,460px)) 1fr;gap:6px;align-items:start;
   width:100%;margin-inline:auto
 }
 #hud .pill,#hud .controls{justify-self:start;display:flex;gap:6px}
 #hud .pill{min-height:46px;padding:8px 14px;pointer-events:none;white-space:nowrap;font-size:16px}
-#hud #gold{font-weight:800;letter-spacing:.015em;color:#ffdc76;text-shadow:0 1px 5px #f7a4324d,0 1px 2px black;padding-right:10px;border-right:1px solid #d2ad625c}
+#hud #gold{font-weight:800;letter-spacing:.015em;color:var(--gold);padding-right:10px;border-right:1px solid #d2ad625c}
 #hud svg.helm{width:21px;height:21px;stroke:none;margin:0}
-#hud .controls{justify-self:end}
+#hud .controls{justify-self:end;gap:0;align-items:center}
 #hud .controls button{padding:4px;width:46px;height:46px;font-size:17px}
-#hud #pause{color:#f3d9a1;font-family:var(--type);font-size:19px}
+#hud #pause{color:var(--ivory);font-family:var(--type);font-size:19px}
 #hud #title{width:100%;position:relative;padding:4px 11px 6px;height:var(--top);display:flex;flex-direction:column;justify-content:center;align-items:stretch}
-#hud #level{display:block;color:#ffedc8;font:700 14px/1.1 var(--type);letter-spacing:.09em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding-block:2px}
-#hud #level::before,#hud #level::after{content:'◆';font-size:9px;vertical-align:2px;color:var(--brass);margin:0 12px}
-#hud #map{
-  width:100%;margin:2px auto 0;height:21px;overflow:hidden;
-  background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#869db72e calc(10% - 1px) 10%),linear-gradient(90deg,#2958a4a8,transparent 30% 70%,#8c202da8),#060d18;
-  box-shadow:0 0 0 1px #7f734e,inset 0 2px 4px #0009;border-radius:1px
-}
+#hud #level{display:block;color:var(--ivory);font:600 14px/1.1 system-ui,sans-serif;letter-spacing:.01em;text-transform:none;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding-block:2px}
+#hud #map{width:100%;margin:2px auto 0;height:21px;overflow:hidden;background:#0a111c;border-radius:3px}
 #hud #map::before{display:none}
-#hud #map::after{content:'';position:absolute;inset:49% 0;height:1px;background:#ffe49e50;pointer-events:none}
-#hud #map i{top:17%;height:66%;width:3px;box-shadow:0 0 3px #e6fff744}
+#hud #map i{top:17%;height:66%;width:3px}
 #hud #map i[style*="62ffe2"],#hud #map i[style*="98, 255, 226"]{background:#6ea6ff!important}
 #hud #map i[style*="ff5166"],#hud #map i[style*="255, 81, 102"]{background:#f0564f!important}
 #hud #map i:last-child{top:0;height:100%;background:#c9eeff15;clip-path:inset(0);max-width:100%}
 #hud #title{pointer-events:auto;touch-action:none}
 #hud #banner,#hud #callout{
-  border-radius:0;max-width:min(97%,575px);padding:7px 19px;
-  font:600 14px/1.3 system-ui,sans-serif;letter-spacing:.005em;color:#fff4d8;
-  text-shadow:0 1px 3px #06090f;text-wrap:balance;
-  background:linear-gradient(90deg,transparent,#0b1528ed 5% 95%,transparent),
-    linear-gradient(90deg,transparent 8%,#31405590 40% 60%,transparent 92%);
-  border-block:1px solid;border-image:linear-gradient(90deg,transparent,#ac844a 20%,#fce2a3,#ac844a 80%,transparent) 1
+  border-radius:7px;max-width:min(97%,575px);padding:7px 16px;
+  font:600 14px/1.3 system-ui,sans-serif;letter-spacing:0;color:var(--ivory);
+  text-shadow:none;text-wrap:balance;background:var(--surface)
 }
 #hud #banner{top:calc(var(--top) + 10px)}
 #hud #callout,#hud #manual{bottom:calc(var(--rail) + 8px)}
@@ -75,7 +58,9 @@
 #hud #manual button{padding:6px 12px;min-height:42px}
 #hud #manual span{margin-right:5px}
 #hud footer{gap:9px;justify-content:center;align-items:center;margin-inline:auto;width:100%;position:relative}
-#hud nav,#hud #orders{gap:6px;flex-shrink:1;align-items:stretch}
+#hud nav,#hud #orders{gap:0;flex-shrink:1;align-items:stretch}
+#hud #orders{max-width:360px}
+#hud #orders:has(#spell:not([hidden])){max-width:460px}
 #hud nav{width:min(100%,575px);height:var(--card)}
 #hud #orders{width:min(100%,425px);height:var(--order)}
 #hud #orders button{
@@ -83,28 +68,22 @@
   height:100%;min-height:0;max-width:120px;flex:1 1 0;white-space:nowrap;padding:3px 2px;min-width:0;font:700 15px/1.1 var(--type)
 }
 #hud button[hidden],#hud #manual[hidden]{display:none}
-#hud #orders svg.sigil{stroke:none;width:24px;height:24px;margin:0;color:#eac48b;filter:drop-shadow(0 1px 2px #0006)}
-#hud #orders .on,#hud #strike:enabled{
-  background:radial-gradient(ellipse at 50% 15%,#3e6ba9,#1c407a 62%,#0e203d) padding-box,linear-gradient(140deg,#fff3c9,#ebb663 55%,#987244) border-box;
-  box-shadow:inset 0 0 0 2px #101a33,inset 0 0 0 3px #deb06591,inset 0 -7px 12px #598de12b;
-  color:#ffedcd
-}
-#hud #orders .on svg{color:#ffdf95;filter:drop-shadow(0 0 4px #1c2036)}
+#hud #orders svg.sigil{stroke:none;width:24px;height:24px;margin:0;color:var(--soft)}
+#hud #orders button.on,#hud #manual #strike:enabled{background:var(--focus);color:#fff}
+#hud #orders button.on svg{color:#fff}
 #hud #orders #spell::before{
   --volley:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M5%206V3L9%206V9L17%2017L18%2014L21%2022L13%2019L16%2018L8%2010H5L2%207H5ZM14%202V1L17%204V6L23%2012L24%2010L26%2016L20%2014L22%2013L16%207H14L11%204H14ZM3%2015V13L6%2016V18L12%2024L13%2022L15%2028L9%2026L11%2025L5%2019H3L0%2016H3Z'/%3E%3C/svg%3E") center/contain no-repeat;
   content:'';width:24px;height:24px;
-  background:linear-gradient(145deg,#fff1bf,#edb65f);
+  background:var(--gold);
   -webkit-mask:var(--volley);mask:var(--volley)
 }
-#hud #orders #spell:enabled{color:#fff3dd;background:linear-gradient(165deg,#80442c,#552822 70%,#371921) padding-box,var(--cast) border-box}
+#hud #orders #spell:enabled{color:var(--gold)}
 #hud #orders #spell:disabled{color:#b6bcc6}
 #hud #orders #spell:disabled::before{background:#a6adb7}
 #hud nav button{
   position:relative;max-width:130px;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 0 6px;
   container-type:inline-size;font:700 16px/1.04 var(--type);color:#fff4db;letter-spacing:.02em;
-  background:radial-gradient(ellipse at 50% 25%,#294673,transparent 60%),
-    linear-gradient(150deg,#27374a,#111d2a 50%,#090f1d 60%) padding-box,var(--cast) border-box;
 }
 #hud nav .unit-name{display:block;white-space:nowrap;letter-spacing:0}
 #hud nav button:nth-child(2) .unit-name{letter-spacing:-.03em}
@@ -119,51 +98,38 @@
   #hud nav button:nth-child(2) .unit-name{transform:scaleX(.76)}
   #hud nav button:nth-child(4) .unit-name{transform:scaleX(.84)}
 }
-#hud nav button::before,#hud nav button::after{content:'';position:absolute;top:6px;height:4px;width:4px;transform:rotate(45deg);background:linear-gradient(130deg,#fbd389,#916337);box-shadow:1px 1px 1px #0008}
-#hud nav button::before{left:6px}
-#hud nav button::after{right:6px}
-#hud nav button:has(sup:not(:empty))::after{display:none}
-#hud nav button:disabled{color:#acbad0;background:linear-gradient(#243043,#0c1320) padding-box,#555e6a border-box}
 #hud nav button:disabled .portrait,#panel button:disabled .portrait{filter:saturate(.55) brightness(.78)}
 #hud nav button:disabled b{color:#a1afc5}
-#hud nav .portrait,#panel .wide .portrait{margin:0;display:block;stroke:none;fill:none;filter:drop-shadow(0 1px 2px #0007)}
-#hud nav .portrait{height:calc(var(--card) - 48px);min-height:0;width:95%;border-bottom:1px solid;border-image:linear-gradient(90deg,transparent,#dbad62aa,transparent) 1;margin-bottom:2px}
-#hud nav b{color:#ffdc81;font:750 13px/1.15 system-ui,sans-serif;letter-spacing:.015em}
-#hud nav sup:not(:empty){position:absolute;top:3px;right:4px;display:grid;place-items:center;min-width:18px;height:18px;padding:0 3px;color:#282016;background:var(--gold);font:800 12px/1 system-ui,sans-serif;border:1px solid #fff5d5;box-shadow:0 1px 4px black;border-radius:50%;text-shadow:none}
-#hud nav em{bottom:1px;height:4px;background:linear-gradient(#fff2bf,#d39940);box-shadow:0 -1px 8px #cf8d29}
+#hud nav .portrait,#panel .wide .portrait{margin:0;display:block;stroke:none;fill:none;filter:none}
+#hud nav .portrait{height:calc(var(--card) - 48px);min-height:0;width:95%;margin-bottom:2px}
+#hud nav b{color:var(--gold);font:700 13px/1.15 system-ui,sans-serif;letter-spacing:.015em}
+#hud nav sup:not(:empty){position:absolute;top:3px;right:4px;display:grid;place-items:center;min-width:18px;height:18px;padding:0 3px;color:#282016;background:var(--gold);font:800 12px/1 system-ui,sans-serif;border-radius:50%;text-shadow:none}
+#hud nav button em{bottom:1px;height:3px;background:var(--gold)}
 #hud #orders button[hidden]{display:none}
 #panel{
-  --inlay:linear-gradient(135deg,#d9af72 0 15%,transparent 15% 23%,#d9af72 24% 26%,transparent 27%);
-  border:2px solid transparent;border-radius:4px;
-  background:var(--inlay) left top/30px 30px no-repeat padding-box,
-    linear-gradient(225deg,#d9af72 0 15%,transparent 15% 23%,#d9af72 24% 26%,transparent 27%) right top/30px 30px no-repeat padding-box,
-    linear-gradient(45deg,#d9af72 0 15%,transparent 15% 23%,#d9af72 24% 26%,transparent 27%) left bottom/30px 30px no-repeat padding-box,
-    linear-gradient(315deg,#d9af72 0 15%,transparent 15% 23%,#d9af72 24% 26%,transparent 27%) right bottom/30px 30px no-repeat padding-box,
-    radial-gradient(ellipse at 50% 0%,#1e365d,transparent 55%) padding-box,
-    linear-gradient(#162438,#0a1422) padding-box,var(--cast) border-box;
+  border:0;border-radius:13px;background:#141e2c;
   width:min(94vw,480px);padding:24px;
   max-height:calc(100dvh - max(24px,env(safe-area-inset-top)) - max(20px,env(safe-area-inset-bottom)));
-  box-shadow:inset 0 0 0 4px #07111b,inset 0 0 0 5px #9f865977,0 14px 80px #040612bd;
+  box-shadow:0 12px 40px #04061255;
   scrollbar-color:#a98d61 #0a1623;scrollbar-width:thin;overscroll-behavior:contain
 }
 #panel::backdrop{background:#040b17ae;backdrop-filter:blur(4px)}
 #panel small{font:700 12px/1.3 system-ui,sans-serif;letter-spacing:.15em;color:#eec984}
 #panel h1{font:700 clamp(27px,4.4vw,36px)/1.08 var(--type);color:#fff3d4;text-shadow:0 2px 3px #010817;letter-spacing:.02em;margin:8px 0}
-#panel h1::after{content:'';display:block;margin:11px auto 0;height:10px;width:75%;background:linear-gradient(90deg,transparent,#b38044,#fff0b0,#b38044,transparent);clip-path:polygon(0 45%,44% 45%,46% 25%,47% 45%,48% 45%,50% 0,52% 45%,53% 45%,54% 25%,56% 45%,100% 45%,100% 55%,56% 55%,54% 75%,53% 55%,52% 55%,50% 100%,48% 55%,47% 55%,46% 75%,44% 55%,0 55%)}
 #panel p{font-size:15px;line-height:1.45;color:#dfe6ef;margin:12px 0}
 #panel .row{gap:7px;margin:12px auto 0}
 #panel button{min-height:44px;padding:8px 13px;font:700 16px/1.1 var(--type);letter-spacing:.015em}
-#panel button.primary{color:#362611;background:linear-gradient(172deg,#fff1ad,#eeb968 57%,#c5904f) padding-box,var(--cast) border-box;box-shadow:inset 0 0 0 2px #553820,inset 0 0 0 3px #fff3bf8a;text-shadow:0 1px 1px #fff7cd80}
+#panel button.primary{color:#251e15;background:var(--gold)}
 #panel .wide{padding:7px 10px;margin:7px auto;gap:12px;color:#d8d6ca;font:500 14px/1.3 system-ui,sans-serif}
 #panel div.wide{border-bottom:1px solid #d5b37533}
 #panel .wide strong{font:700 17px/1.2 var(--type);color:#fff1cc}
 #panel .wide .portrait{width:62px;height:52px;flex-shrink:0}
 #panel .wide b{white-space:nowrap}
-#panel .stats{padding:12px 0;background:linear-gradient(90deg,transparent,#050c1b96 20% 80%,transparent);margin:14px auto;border-block:1px solid;border-image:linear-gradient(90deg,transparent,#b39767,transparent) 1}
+#panel .stats{padding:12px 0;background:#0d1622;margin:14px auto;border-radius:7px}
 #panel .stats span{flex:1;color:#d7e2ee;font-size:13px;border-right:1px solid #a48d6155}
 #panel .stats span:last-child{border:0}
 #panel .stats b{font:700 22px/1.2 var(--type);color:#ffdc91;margin-bottom:3px}
-#panel .stars{font-size:30px;text-shadow:0 2px 0 #8b5a21,0 0 14px #f7b34766}
+#panel .stars{font-size:30px;text-shadow:none}
 @media(min-width:940px),(orientation:landscape) and (max-height:600px){
   #hud{--rail:var(--card);--order:calc(var(--card) - 6px)}
   #hud footer{flex-flow:row nowrap;gap:clamp(7px,1.4vw,21px)}
@@ -175,7 +141,6 @@
 @media(max-height:600px){
   #hud{--card:clamp(66px,20dvh,88px);--top:46px;inset:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
   #hud #banner{font-size:13px;top:calc(var(--top) + 6px);padding:4px 17px;max-width:min(90%,620px)}
-  #hud nav,#hud #orders{gap:4px}
   #hud nav button{font-size:14px;padding:3px 0 4px;gap:0}
   #hud nav .portrait{height:calc(var(--card) - 40px);margin-bottom:1px}
   #hud nav b{font-size:12px}
@@ -188,7 +153,7 @@
   #hud #manual button{padding:5px 10px;min-height:37px}
   #panel{padding:14px 18px;max-height:calc(100dvh - max(14px,env(safe-area-inset-bottom)) - max(8px,env(safe-area-inset-top)));width:min(95vw,560px)}
   #panel h1{font-size:26px;margin:3px 0}
-  #panel h1::after{margin-top:5px}
+
   #panel p{margin:7px 0;font-size:14px;line-height:1.32}
   #panel .stats{margin:6px auto;padding:6px 0}
   #panel .stars{font-size:22px}
@@ -200,14 +165,13 @@
   #hud #gold{padding-right:5px}
   #hud svg.helm{width:16px;height:16px}
   #hud #level{font-size:12px;letter-spacing:.04em}
-  #hud #level::before,#hud #level::after{display:none}
+
   #hud #orders button{font-size:13px;letter-spacing:0}
   #hud nav button{font-size:14px;letter-spacing:0}
 }
 @media(max-width:540px){
   #hud{inset-inline:max(7px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-right));--top:56px}
   #hud header{grid-template-columns:90px minmax(0,1fr) 90px;gap:5px}
-  #hud .controls{gap:3px}
   #hud .controls button{width:43px;height:48px}
   #hud .pill{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;column-gap:4px;row-gap:1px;padding:4px 6px;min-width:76px;height:var(--top)}
   #hud #gold{grid-column:span 2;text-align:center;padding:0;border:0;font-size:15px}
@@ -216,7 +180,6 @@
   #hud #title{padding-inline:7px}
   #hud #map{height:25px}
   #hud #manual{font-size:13px}
-  #hud nav,#hud #orders{gap:4px}
   #panel{padding:17px 14px}
   #panel button{font-size:15px;padding-inline:10px}
   #panel .row{gap:5px}
@@ -232,7 +195,6 @@
 @media(orientation:landscape) and (max-width:700px){
   #hud #orders{width:42%}
   #hud nav{width:56%}
-  #hud nav,#hud #orders{gap:3px}
   #hud #orders button,#hud nav button{font-size:12px}
   #hud #orders button{white-space:normal;line-height:1.05;gap:1px}
   #hud #orders .sigil,#hud #orders #spell::before{width:20px;height:20px}
@@ -257,8 +219,8 @@
 #hud #map .miner{height:30%;top:53%;background:#e9bb60}
 #hud #map .leader{height:95%;top:2%;width:5px;box-shadow:0 0 0 1px #ffda84}
 #hud #manual #strike{touch-action:none;min-width:5.25em;user-select:none;-webkit-touch-callout:none}
-#hud #manual #strike[data-aim=locked]{color:#ffebaf;background:linear-gradient(#2c5844,#152f27)}
-#hud #manual #strike[data-aim=free]{color:#ffe7c7;background:linear-gradient(#84402c,#491710)}
+#hud #manual #strike[data-aim=locked]{color:#ffebaf;background:#266348}
+#hud #manual #strike[data-aim=free]{color:#ffe7c7;background:#873d28}
 #hud #return-line{position:absolute;top:calc(var(--top) + 10px);left:0;width:46px;height:44px;font:24px/1 system-ui;color:var(--gold);transform:rotate(180deg);transition:none}
 #hud #return-line.east{left:auto;right:0;transform:none}
 #hud #map .clash{
@@ -272,7 +234,7 @@
 
 /* Keep health shares the scout strip's touch surface. Both bars drain inward from their free end. */
 #hud #forts:not([hidden]){display:flex;gap:6px;pointer-events:none;flex:none;height:4px;margin-top:3px}
-#hud #forts span{flex:1;background:#090e18;box-shadow:0 0 0 1px #605641;position:relative}
+#hud #forts span{flex:1;background:#090e18;position:relative}
 #hud #forts span::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--remaining);background:#78bbff}
 #hud #forts span+span::before{left:auto;right:0;background:#ff7462}
 #hud #title:has(#forts:not([hidden])) #level{flex:none;padding-block:0}
@@ -284,14 +246,13 @@
  position:absolute;bottom:calc(var(--rail) + 6px);left:0;min-height:44px;
  font:700 14px/1.1 Georgia,serif;min-width:94px
 }
-#hud :is(#timber,#beacon):enabled{color:#fff3ce;background:linear-gradient(145deg,#9f4924,#59221b) padding-box,var(--cast) border-box}
+#hud :is(#timber,#beacon):enabled{color:#fff3ce;background:#863e29}
 #hud:has(:is(#timber,#beacon):not([hidden])) #callout{max-width:calc(100% - 206px);white-space:normal;text-align:center}
 #hud #map .wagon{z-index:3;top:50%;width:13px;height:9px;transform:translate(-50%,-55%);background:#ffe5a0;border:1px solid #402915;border-radius:4px 4px 1px 1px}
 #hud #map .wagon.stalled{background:#ff743b;box-shadow:0 0 4px #ff712c}
 #hud #map .wagon::after{content:'';position:absolute;left:0;bottom:-4px;width:5px;height:5px;background:#312419;box-shadow:7px 0 #312419;border-radius:50%}
 #hud #manual #strike.thrust{
- color:#301a09;background:linear-gradient(#fff4b8,#f5be56 65%,#c48632);
- border-color:#ffe9ac;box-shadow:0 0 11px #ffbc5099,inset 0 0 0 1px #885129
+ color:#251e15;background:var(--gold)
 }
 #hud #manual #strike.thrust{position:relative}
 #hud #manual #strike.thrust::after{
@@ -301,11 +262,9 @@
 
 /* The scout warning picks out the missing recruit, even during a horn. */
 #hud nav button.support{
- box-shadow:inset 0 0 0 2px #fed879,inset 0 0 19px #ed9c3699;
- background:linear-gradient(155deg,#614120,#271b14) padding-box,var(--cast) border-box
+ box-shadow:inset 0 -3px var(--gold);background:#493b28
 }
 #hud nav button.support:enabled .unit-name{color:#ffdc81}
 #hud #timber.axle:enabled{
- color:#301a09;background:linear-gradient(#fff4b8,#f5be56 65%,#c48632);
- border-color:#ffe9ac;box-shadow:0 0 11px #ffbc5099,inset 0 0 0 1px #885129
+ color:#251e15;background:var(--gold)
 }
