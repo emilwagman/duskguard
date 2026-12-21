@@ -131,3 +131,28 @@ export function aimFocus(from,focus,width,reach,pointer,dt){
  const left=travel-(focus-from)*dir
  return focus+dir*Math.max(0,Math.min(left,edge*dt*12))
 }
+
+// When scouting, use the same recent impact as the map. A tap near
+// the moving front should resume tracking so the fight doesn't run away.
+export function fightCue(b,view,clash){
+ if(b.selected)return distantFight(b,view)
+ if(b.result||view.follow||clash==null||view.width>=52)return null
+ return Math.abs(clash-view.focus)>view.width*.5?clash:null
+}
+
+// A volley can light up both ends of a ranged exchange. Frame both
+// casualties when they fit, so the button doesn't immediately point back.
+export function fightCenter(b,width,x){
+ if(b.selected)return x
+ let left=x,right=x
+ for(const u of b.units){
+  if(u.hp<=0||!(b.time-u.flash<=1.5))continue
+  const lo=Math.min(left,u.x),hi=Math.max(right,u.x)
+  if(hi-lo<=width*.78){left=lo;right=hi}
+ }
+ return (left+right)/2
+}
+
+export function tracksFight(b,width,x){
+ return x==null||(!b.selected&&Math.abs(followPoint(b,width)-x)<width*.35)
+}

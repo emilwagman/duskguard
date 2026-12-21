@@ -9,7 +9,7 @@ import {hint as terrainHint} from './terrainRules.js'
 import {recorder} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
-import {panCamera,returnDirection,distantFight,keepDanger,mineOutnumbered} from './pan.js'
+import {panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
 import {oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
@@ -687,7 +687,12 @@ keepAlert.onclick=()=>{
 }
 let fightX=null
 returnLine.onclick=()=>{
- if(fightX==null)track()
+ const width=position().width
+ if(fightX!=null)fightX=fightCenter(b,width,fightX)
+ if(tracksFight(b,width,fightX)){
+  if(fightX!=null)scout(fightX)
+  track()
+ }
  else{pan.cancel();scout(fightX)}
  returnLine.hidden=true
 }
@@ -705,7 +710,8 @@ function hud(){
   banner('Mine under threat · Fall back to save miners',2.2)
   mineAlertAt=b.time
  }
- fightX=distantFight(b,view)
+ clashX=updateStrip(b,view)
+ fightX=fightCue(b,view,clashX)
  const direction=fightX==null?returnDirection(b,view):Math.sign(fightX-view.focus)
  const danger=keepDanger(b,view)
  if(danger){
@@ -752,7 +758,6 @@ function hud(){
  const firing=b.engine&&(early||b.time>=120)&&b.time<b.nextStone
  const aim=holdsFord(b)
  caption($('#callout'),contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
- clashX=updateStrip(b,position())
  updateForts(b.bases)
 }
 function frame(now){
