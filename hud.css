@@ -269,3 +269,11 @@
 #hud #map .clash::after{
  content:'⚔︎';display:block;text-align:center;font:700 14px/16px Georgia,serif
 }
+
+/* Keep health shares the scout strip's touch surface. Both bars drain inward from their free end. */
+#hud #forts:not([hidden]){display:flex;gap:6px;pointer-events:none;flex:none;height:4px;margin-top:3px}
+#hud #forts span{flex:1;background:#090e18;box-shadow:0 0 0 1px #605641;position:relative}
+#hud #forts span::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--remaining);background:#78bbff}
+#hud #forts span+span::before{left:auto;right:0;background:#ff7462}
+#hud #title:has(#forts:not([hidden])) #level{flex:none;padding-block:0}
+#hud #title:has(#forts:not([hidden])) #map{flex:1}

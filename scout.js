@@ -66,3 +66,25 @@ export function offscreenClash(b,focus,width){
  }
  return best?.x??null
 }
+
+// Both bars share one scale even when the enemy keep gains strength in Night Watch.
+export function fortPercent({hp,max}){
+ return hp<=0?0:hp>=max?100:Math.max(1,Math.floor(hp*100/max))
+}
+export function fortMeters(row){
+ const values=[-1,-1]
+ return bases=>{
+  let changed=false
+  for(let i=0;i<2;i++){
+   const value=fortPercent(bases[i])
+   if(values[i]===value)continue
+   values[i]=value
+   row.children[i].style.setProperty('--remaining',value+'%')
+   changed=true
+  }
+  if(changed){
+   row.hidden=values[0]===100&&values[1]===100
+   row.setAttribute('aria-label','Your keep '+values[0]+'%, enemy keep '+values[1]+'%')
+  }
+ }
+}

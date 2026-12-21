@@ -606,3 +606,9 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel .prizes p{display:none}
  .prize-list{max-height:calc(var(--game-height,100dvh) - 102px);margin-top:5px}
 }
+
+/* Preserve the full scout strip on short landscape displays. */
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #title:has(#forts:not([hidden])) #level{margin-inline:21%;padding-block:1px}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #level::before,html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #level::after{display:none}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts:not([hidden]){position:absolute;inset:8px 9px auto;justify-content:space-between;margin:0}
+html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{flex:0 0 19%}
