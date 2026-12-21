@@ -295,7 +295,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.units.push(u);return u}
  b.bases=[1,-1].map(side=>{const max=side===1?1000:1550+stage*115;return {side,x:-21*side,z:0,hp:max,max,arrows:1.75,type:-1}})
  add(1,0,-16);add(1,1,-13);if(stage>1&&!b.banned(2))add(1,2,-15);else if(b.banned(2))add(1,1,-15);add(-1,1,16)
- add(-1,stage===10||stage===1||stage===2&&!watch&&!oath?1:2,18)
+ const rearGuard=add(-1,stage===10||stage===1||stage===2&&!watch&&!oath?1:2,18)
+ // Stagger the road patrol behind the opening duel. Leave the first
+ // swordsman on his original march and give the second a short watch.
+ if(stage===2&&!watch&&!oath&&difficulty===1)rearGuard.marchAt=3
  if(stage===2&&!watch&&!oath){
   b.bases[1].signal=true
   b.units.find(u=>u.type===1&&u.side===1).caller=true
@@ -881,6 +884,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  else if(d<=u.range)attack(b,u,target)
  else if(manual)cancel(u)
  else if(!manual){
+ if(u.marchAt>b.time&&!b.daily)continue
  if(s<0||b.order===2)move(target.x)
  else move(b.order===0?-19.2:(b.line??-12)-(u.type===2?3:0)+u.z*.68)}
  }

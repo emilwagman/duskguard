@@ -14,7 +14,7 @@ import {installTouchGuard} from './touch.js'
 import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fieldObjective,marchCue,crossingOpen} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
-import {dress,bust,musterReport,saltLine,westfordCue,patrolPrompt} from './hud.js'
+import {dress,bust,musterReport,saltLine,westfordCue,musterCue,patrolPrompt} from './hud.js'
 import {battle,firstShift,volleyCenter,minerLoad,mineReport,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
 import {fitting,forgePoints,equipRank,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
@@ -73,7 +73,7 @@ function icon(i){return '<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>
 const portrait=i=>'<span class="portrait-medal commander-'+i+'" aria-hidden="true"></span>'
 function briefing(){
  const intro=$('#banner')
- const orders=b.stage===1&&b.seam()?'Train swordsmen and take the red gate.':b.oath?oaths[b.level-1][1]:b.brief
+ const orders=musterCue(b)?.label||(b.stage===1&&b.seam()?'Train swordsmen and take the red gate.':b.oath?oaths[b.level-1][1]:b.brief)
  intro.textContent=orders
  timer=Infinity
 }
@@ -803,7 +803,7 @@ function openingShot(){
  return !playing&&b.stage===2&&!b.time&&!b.oath&&!b.watch&&!b.daily
 }
 function begin(){
- if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Keep swords in front of your Archers.':b.stage===4&&b.duel&&!b.daily?(b.queue.some(q=>q.i===3)?'Your spearman braces on Hold.':'Save 165 gold for a spearman.'):b.stage===3?'Tap Hold when the shield turns gold to strike back.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
+ if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Keep swords in front of your Archers.':b.stage===4&&b.duel&&!b.daily?(b.queue.some(q=>q.i===3)?'Your spearman braces on Hold.':'Save 165 gold for a spearman.'):b.stage===3?'At the horn, Hold until the arrows land.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
 }
 function finish(){
  volleyDrag.cancel();lineDrag.cancel();aiming.cancel()
@@ -1497,7 +1497,10 @@ function hud(){
   if(rally===0||rally===1){sound('bell');vibrate(16);mineAlertAt=b.time}
   lastMineOrder=rally
  }
- if(!(b.stage===10&&b.time<13&&b.terrain&&b.difficulty&&!b.oath&&!b.daily)&&!shelter&&playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)&&!b.units.some(u=>u.rushing&&u.impactAt)){
+ // The road patrol is visible long before it can hit a miner. Warn
+ // only when it has reached the defensive line, not at the bridge.
+ const bridgeApproach=b.stage===2&&b.time<15&&!b.units.some(v=>v.side<0&&v.hp>0&&v.x<=-11&&v.type===1)
+ if(!bridgeApproach&&!(b.stage===10&&b.time<13&&b.terrain&&b.difficulty&&!b.oath&&!b.daily)&&!shelter&&playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)&&!b.units.some(u=>u.rushing&&u.impactAt)){
   banner(defend?'Gate volley hits all marked enemies':!timber.hidden&&!timber.disabled?'Mine under threat · Roll a log':'Mine under threat · Fall back to save miners',2.2)
   mineAlertAt=b.time
  }
@@ -1543,9 +1546,10 @@ function hud(){
   !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)
  const spearNeeded=(b.stage===4&&b.duel&&!b.daily||b.stage===8||b.stage===14)&&(b.units.some(u=>u.rushing)&&!b.queue.some(q=>q.i===3)&&!b.units.some(u=>u.type===3&&u.side===1))
  const opening=playing&&westfordCue(b)
+ const muster=musterCue(b)
  const support=opening==='hire'?1:!playing&&b.stage===4&&b.duel&&!b.daily?3:playing&&!b.result&&(b.shieldWarning()||b.capeRisk()?1:spearNeeded?3:musterKnight?4:counter?(counter.highlight?1:0):wall&&(b.stage!==7||b.daily)?1:b.patrolCounter())
  recruits.forEach((v,i)=>{
- v.classList.toggle("support",support>0&&support===i&&(!(b.stage===2||b.stage===3)||!b.warning&&!b.selected&&!b.aim))
+ v.classList.toggle("support",(muster?.hire===i||support>0&&support===i)&&(!(b.stage===2||b.stage===3)||!b.warning&&!b.selected&&!b.aim))
  v.disabled=!b.can(i)
  const q=b.queue.filter(a=>a.i===i),a=b.queue[0]
  caption(v.querySelector('sup'),q.length||'')
@@ -1563,7 +1567,7 @@ function hud(){
  const pushing=b.stage===7&&b.duel&&!b.daily&&crossingOpen(b)&&!b.selected
  const imminent=rally===1||volley||rally==null&&playing&&!pushing&&!ridgeShot(b)&&guardCue(b)
  const reload=b.bases[1].reloadUntil-b.time
- orders[2].classList.toggle('incoming',!imminent&&(opening==='advance'||reload>0&&b.order===1||playing&&marchCue(b)))
+ orders[2].classList.toggle('incoming',!imminent&&(opening==='advance'||muster?.advance||reload>0&&b.order===1||playing&&marchCue(b)))
  hold.classList.toggle('incoming',!!imminent)
  hold.setAttribute('aria-label',rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':'Hold')
  hold.title=rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
@@ -1587,7 +1591,7 @@ function hud(){
  const quiet=!b.selected&&!$('#banner').textContent
  const reminder=b.stage===7&&wall&&!b.daily?'':wall&&!b.selected&&!shieldShot(b)?((b.stage===7||b.stage>=12&&b.stage<=14)&&b.skillReady>b.time?'Javelin in '+Math.ceil(b.skillReady-b.time)+'s · Send swords':b.stage>=12&&b.stage<=14?'Shield · Sword or javelin':b.stage===9||b.stage===10?'Shield · Two swords or a javelin':'Break shields · Swords or javelins'):
   b.oath?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):''
- caption($('#callout'),quiet?reminder:'')
+ caption($('#callout'),quiet?(muster?.label||reminder):'')
  $('#count').classList.toggle('full',b.count()===b.cap)
  updateForts(b.bases)
 }
@@ -1706,7 +1710,7 @@ function frame(now){
  if(name==='call'){sound('fieldHorn');banner('Your swordsman called an archer.',3.3);continue}
  if(name==='bridge'){banner('Bridge patrol · Put swords in front of bows',3);continue}
  if(name==='fall'&&victim?.caller&&victim.callAt==null&&!b.warning&&!b.daily){
-  banner('Swordsman lost. Train another archer.',2.4)
+  banner('Swordsman lost · No extra archer',1.25)
  }
  if(name==='capeScout'||name==='shieldScout'){sound('watch');continue}
  if(name==='ridgeStart'){

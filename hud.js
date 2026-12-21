@@ -1,3 +1,4 @@
+import {axeShot} from './contact.js'
 import {crossingLost} from './orders.js'
 // Painted miniatures share a palette, but each SVG owns its paint servers so
 // portraits in the field guide also work when the battle HUD is hidden.
@@ -255,4 +256,36 @@ export function saltLine(b){
    first>=0?'Swords in training':
    b.order===2?'Swords advancing':'Attack to send your swords'
  return {need,label,prompt,highlight:need>0&&!full}
+}
+// Teach a mixed line before its first advance. Count paid recruits when
+// suggesting a purchase, but only fielded troops can lead the march.
+export function musterCue(b){
+ if((b.stage!==2&&b.stage!==3)||b.oath||b.daily||b.watch||b.result||
+    b.warning||b.regroup||b.selected||b.aim||b.order!==1||b.patrolCounter()||
+    b.previewVolley!=null||b.previewLine!=null||axeShot(b))return
+ let swords=0,bows=0
+ for(const u of b.units){
+  if(u.side!==1||u.hp<=0)continue
+  if(u.type===1)swords++
+  if(u.type===2)bows++
+ }
+ if(b.line!=null){
+  // A block should lead back to Attack without moving a custom rally.
+  if(b.blocks&&b.salvo-b.time>26&&swords&&bows)return {advance:true,label:'Volley over · Tap Attack'}
+  return
+ }
+ if(b.time+1e-8<(b.stage===2?3:0)||b.time>75)return
+ if(b.time>=22&&swords>=2&&bows&&swords+bows>=4)
+  return {advance:true,label:'Swords and bows ready · Tap Attack'}
+ if(b.queue.length>=2)return
+ for(const q of b.queue){
+  if(q.i===1)swords++
+  if(q.i===2)bows++
+ }
+ const miners=b.miners()
+ const exposed=b.stage===2&&b.time<9&&b.units.some(v=>v.outrider&&v.hp>0)
+ const hire=!swords||exposed&&swords<2?1:!bows?2:miners<3&&b.time<13?0:swords>=2*bows?2:1
+ if(!b.can(hire))return
+ return {hire,label:hire===0?(miners<2?'Hire a miner to pay for troops':'A third miner funds your archers'):
+   hire===2?'Add an archer behind your swords':!swords?'Replace your fallen swordsman':'Try two swordsmen per archer'}
 }

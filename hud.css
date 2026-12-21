@@ -53,6 +53,7 @@
   text-shadow:none;text-wrap:balance;background:var(--surface)
 }
 #hud #banner{top:calc(var(--top) + 10px)}
+#hud #callout{width:max-content;text-align:center}
 #hud #callout,#hud #manual{bottom:calc(var(--rail) + 8px)}
 #hud #manual{padding:4px 5px 4px 13px;color:#f6dfaa;gap:5px}
 #hud #manual button{padding:6px 12px;min-height:42px}
