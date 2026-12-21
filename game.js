@@ -1,6 +1,6 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
-import {aimControl,lineControl} from './aim.js'
+import {aimControl,lineControl,nearbyRanks} from './aim.js'
 import {hornGuide,hornTarget,hornReady,firstClash,hammerReady,hammerWindow,shieldShot,bridgeShot,axeShot,lookoutShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
@@ -294,7 +294,7 @@ function guide(back,section=0){
  ]
  let html='<section class="fieldbook"><div class="book-head">'+(splash.open&&save.cleared?'<button id="drills">Practice</button>':'<small>Field guide</small>')+'<button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
-  html+='<p>Press and hold a crowd to choose a fighter. Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap the wall above defenders to focus the gate. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
+  html+='<p>Press and hold a crowd to choose a fighter. While leading, hold an enemy to aim a skill. Charge shows how many targets are in reach. Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap the wall above defenders to focus the gate. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
   const tips=['Tap ◆◆ at the mine to swing for +18 gold or ◆ on the walk back for +12. Paid at the gate. Three bonuses per battle. Up to four Miners.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes. After Cleave or Lunge, tap the gold Thrust button to hit one wounded foe again.','Punishes swords. Drag Long shot to bring down a Woodsman or reach a bowman behind the line. An aimed kill gives that Archer two seconds to fire a Second shot at a nearby foe.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
@@ -953,18 +953,29 @@ canvas.addEventListener('webglcontextrestored',()=>{$('#error').textContent=''})
 let landing
 function chooseSoldier(nearby){
  if(!visible||b.result||panel.open||review||lesson||procession||b.aim)return
- const group=nearby.filter(({u})=>u.hp>0&&b.units.includes(u))
- if(!group.length)return
- group.sort((a,c)=>c.u.side-a.u.side||a.d-c.d)
+ const ranks=nearbyRanks(b,nearby).filter(row=>row.length)
+ if(!ranks.length)return
  const actions={resume}
- const cards=group.map(({u},i)=>{
-  const ally=u.side===1
-  const verb=ally?'Lead':b.selected&&(bridgeShot(b)||axeShot(b)||lookoutShot(b))?.target===u?'Long shot':b.selected&&shieldShot(b,false,u)?.target===u?'Javelin':b.selected?'Pursue':'View'
-  const name=troopName(u)
-  actions['choose'+i]=()=>{resume();commitTap({unit:u})}
-  return '<button id="choose'+i+'" class="'+(ally?'blue':'red')+'">'+
-   (ally?bust(u.type,b.stage):icon(u.woodsman?5:u.type))+'<span><strong>'+name+'</strong>'+
-   verb+' · '+Math.ceil(u.hp)+' HP</span></button>'
+ const cards=ranks.map(row=>{
+  const ally=row[0].u.side===1
+  const body=row.map(({u,aim,count})=>{
+   const i=b.units.indexOf(u),name=troopName(u)
+   const guided=aim&&(bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b,false,u))?.target===u
+   const second=openingBow&&u===secondTarget(b)
+   const duel=b.guidedSword&&firstClash(b)
+   const sword=duel&&(duel.follow===u||!b.skillReady&&duel.close.includes(u))
+   const verb=ally?u===b.selected?'Leading':'Lead':second?'Second shot':sword?duel.follow===u?'Thrust':'Cleave':guided?aim:b.selected?'Pursue':'View'
+   const skill=aim&&!guided&&!second
+   const action=count?aim+' ×'+count:aim
+   const hp=Math.ceil(u.hp)
+   actions['choose'+i]=()=>{resume();if(u!==b.selected)commitTap({unit:u})}
+   if(skill)actions['aim'+i]=()=>{resume();aimStrike(b.units.indexOf(u))}
+   return '<div class="soldier"><button id="choose'+i+'">'+
+    (ally?bust(u.type,b.stage):skill?'':icon(u.woodsman?5:u.type))+'<span><strong>'+name+'</strong>'+
+    verb+' · '+hp+' HP</span></button>'+
+    (skill?'<button class="quick-aim" id="aim'+i+'" aria-label="'+action+' · '+name+' · '+hp+' HP">'+action+'</button>':'')+'</div>'
+  }).join('')
+  return '<div class="'+(ally?'blue':'red')+'" role="group" aria-label="'+(ally?'Your soldiers':'Enemy soldiers')+'">'+body+'</div>'
  }).join('')
  volleyDrag.cancel();lineDrag.cancel();aiming.cancel();music(0);vibrate(10)
  buttons('<section class="training-list"><header><div><small>Paused · '+clock(b.time)+'</small><h1>Nearby troops</h1></div><button id="resume">Cancel</button></header><div id="nearby">'+cards+'</div></section>',actions)
@@ -976,7 +987,7 @@ canvas.onpointerdown=e=>{
  if(!playing&&timer===Infinity)timer=.12
  const nearby=[]
  landing=pick(e,b,0,nearby)
- pan.down(e,canvas.clientWidth,nearby.length>=2?()=>chooseSoldier(nearby):null)
+ pan.down(e,canvas.clientWidth,nearby.length>=2||b.selected&&nearby.some(({u})=>u.side<0)?()=>chooseSoldier(nearby):null)
  canvas.setPointerCapture(e.pointerId)
 }
 canvas.onpointermove=pan.move

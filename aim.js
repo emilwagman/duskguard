@@ -117,3 +117,20 @@ export function lineControl(button,read,position,commit,stopPan,volley=false){
  button.onlostpointercapture=button.onpointercancel=cancel
  return {cancel}
 }
+
+// Keep every individual available, but show one of each kind first.
+// A long press can span deaths, so only commit live object references.
+export function nearbyRanks(b,nearby){
+ const ranks=[[],[]],seen=new Set()
+ for(const {u} of nearby.slice().sort((a,c)=>a.d-c.d)){
+  if(!u.type||u.hp<=0||!b.units.includes(u))continue
+  const side=u.side===1?0:1,key=side+'-'+troopName(u)
+  const aim=side&&!b.result&&b.time>=b.skillReady&&inReach(b.selected,u)&&
+   !(u.pavise&&b.selected.type===2)?aimedSkills[b.selected.type]:null
+  const sweep=aim&&b.selected.type===4?chargePreview(b,b.selected,u):null
+  ranks[side].push({u,aim,count:sweep?.length,repeat:seen.has(key)})
+  seen.add(key)
+ }
+ for(const rank of ranks)rank.sort((a,c)=>Number(a.repeat)-Number(c.repeat))
+ return ranks
+}
