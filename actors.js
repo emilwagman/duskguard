@@ -24,6 +24,20 @@ const formation=new WeakMap()
 const fractures=new WeakMap()
 export const actorPosition=u=>formation.get(u)||u
 
+export function fighterDistance(u,p,camera,e,innerWidth,innerHeight,scale){
+ const at=actorPosition(u)
+ p.set(at.x,!u.type?2.16:u.type===4?1.3:1.05,at.z).project(camera)
+ let d=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
+ // A front-rank face can coincide with a rear-rank chest. Prefer a
+ // direct tap on the visible face, retaining the generous body target.
+ if(u.type>0&&!u.ram&&Number.isFinite(at.headX)){
+  p.set(at.headX,at.headY,at.z).project(camera)
+  const face=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
+  d=Math.min(d,face<.45*scale?face-.36*scale:face)
+ }
+ return d
+}
+
 // Choose a stance against the other helmets as they appear through the
 // side camera. Reserve the nearest rank for the fighter under control and
 // their quarry. Do not feed cosmetic positions back into weapon reach.
@@ -37,6 +51,8 @@ function ranks(b){
   const front=units.filter(u=>u.type&&!u.ram)
   // Reserve the near file for the incoming hammer and the spear covering it.
   const knight=front.find(u=>u.rushing)
+  const road=order===1&&b.line==null&&!knight&&units.some(v=>!v.type&&v.side===1)
+    ?smooth((front.reduce((x,v)=>v.side<0?Math.min(x,v.x):x,0)+12)/2):0
   const spear=knight&&order===1&&ridgeGuard({units},knight)
   const duel=u=>u===knight||u===spear
   const priority=u=>u===selected?0:u===marked?1:u.boss||duel(u)?2:u.moving?5:u.type===2?4:3
@@ -64,6 +80,9 @@ function ranks(b){
       }
     }
     const volley=bows>=4
+    // At home the ore cart sits directly behind the bow line. Dress
+    // stationary ranks toward the open road, leaving room for pickaxes.
+    const homeBow=road&&volley&&u.side===1&&u.x<-13&&u.x>-17
     let best=Infinity
     for(const offset of steps){
       if(Math.abs(offset)>reach||chosen&&Math.abs(offset)>1.04)continue
@@ -75,6 +94,10 @@ function ranks(b){
         if(volley&&z===0)continue
         if((chosen||u.marshal)&&z<1)continue
         let cost=offset*offset*.17+Math.abs(z-row)*.048
+        if(homeBow){
+          cost+=road*(Math.max(0,-15.25-x)*1.45-offset*.34)
+          if(p.placed)cost+=.14*Math.abs(offset-p.dx)
+        }
         if(packed){
           cost-=offset*offset*.11
           if(p.placed)cost+=.08*Math.abs(z-u.z*1.12-p.dz)+.08*Math.abs(offset*u.side-p.dx)
@@ -606,6 +629,9 @@ function fighter({draw,b,t,selected,still,after=0,shot},u,p){
   const log=!still&&u.side===1?logPosition(b):null
   const hop=blade&&won&&u.hp>u.max*.25?clamp((beat-.14)/.46):0
   const jump=1.24*hop*(1-hop)+(log==null?0:.82*Math.max(0,1-((x-log)/1.88)**2))
+  // The head moves independently when drawing, crouching or recoiling.
+  p.headX=x+s*headX*f
+  p.headY=headY*f+jump
   function part(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
     draw(i,c,x+s*a*f,y*f+(i===5?0:jump),z+l*f,w*f,h*f,d*f,r*s,turn*s)
   }

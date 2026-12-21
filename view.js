@@ -10,7 +10,7 @@ import {blades} from './trails.js'
 import {siege as trebuchet} from './siege.js'
 import {makeRoad} from './road.js'
 import * as T from './three.js'
-import {actors,actorPosition,richMiner} from './actors.js'
+import {actors,actorPosition,richMiner,fighterDistance} from './actors.js'
 import {terrain} from './terrain.js'
 import {valley,sunrise} from './valley.js'
 import * as terrainRules from './terrainRules.js'
@@ -140,8 +140,8 @@ export function pick(e,b,padding=0,nearby=null){
   continue
  }
  if(!u.type&&u!==marked&&u!==seam)continue
- let at=actorPosition(u),p=new T.Vector3(at.x,!u.type?2.16:u.type===4?1.3:1.05,at.z).project(camera)
- let d=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
+ const at=actorPosition(u),p=new T.Vector3()
+ let d=fighterDistance(u,p,camera,e,innerWidth,innerHeight,innerHeight/height)
  if(u.ram){
   for(const [x,y] of [[at.x,2.53],[at.x+1.97,1.24],[at.x-1.6,1.4]]){
    p.set(x,y,at.z).project(camera)
