@@ -2,6 +2,9 @@ import {init as initTerrain,step as stepTerrain} from './terrainRules.js'
 import {advanceCharge,loose,flight,attack,cancel} from './contact.js'
 import {encounter,command,siegeStep} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
+export function troopName(u){
+ return u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
+}
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
 export const stages=[
  ['Westford','Build a mining crew and train Swordsmen. Gather a company before storming the red gate.',2,'111',7,.64],
@@ -46,7 +49,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.wave=10
  }
  Object.assign(b,{oath:oath&&!watch,line:null,blocks:0,sent:false,muster:[0,0,45,56,61,72][level],salvo:stage===2?18:32,warning:0,targetX:0})
- b.duel=stage>=4&&!watch&&!b.defend&&!b.clock&&!b.oath&&difficulty>0
+ b.duel=stage>=2&&!watch&&!b.defend&&!b.clock&&!b.oath&&difficulty>0
  if(stage===13&&b.duel)b.brief='At 1:00 their trebuchet fires every 20s. Keep two fighters across the ford to stop it.'
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
@@ -162,7 +165,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  u.aimX=struck.includes(b.bases[1])?b.bases[1].x:struck[0].x
  for(const v of struck){
   const gate=v.type===-1
-  const factor=u.type===2?(gate?.6:2.6):u.type===4&&gate?2.45:1.35
+  const factor=u.type===2?(gate?.6:v.woodsman?4:2.6):u.type===4&&gate?2.45:1.35
   v.force=1;v.hp-=u.damage*factor
   v.flash=b.time
   if(u.type===2)b.shots.push({x:u.x,z:u.z,to:v,t:0})
@@ -235,6 +238,14 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  else if(field[1]>=3&&field[1]>2*field[2]+field[3])k=stage>=8?4:2
  }
  if(b.units.filter(u=>u.side<0).length<17){
+ // The woodsman's broad axe punishes a packed line. He has no shield.
+ // Keep the original decks for challenges, including the no-bows oath.
+ if((stage===2||stage===3)&&difficulty>0&&!b.daily&&!b.oath&&wave%(stage===2?7:6)===2&&b.units.filter(v=>v.side<0).length<16){
+  const u=add(-1,1)
+  u.woodsman=true;u.range=2.05;u.delay=2.05
+  u.hp=u.max=215*power;u.damage=82*power
+  if(wave===2)b.events.push(['woodsman',u.x,u.z])
+ }
  add(-1,k)
  if(stage===12&&wave%4===0)add(-1,1)
  }}}

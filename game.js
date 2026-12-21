@@ -15,7 +15,7 @@ import {oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,recruitAfter} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
-import {battle,roster,stages} from './battle.js'
+import {battle,roster,stages,troopName} from './battle.js'
 import {cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
 import {unlock,sound,music,mute,mix} from './audio.js'
@@ -66,6 +66,7 @@ applySettings()
 document.addEventListener('pointerdown',unlock,{once:true})
 document.addEventListener('keydown',unlock,{once:true})
 let icons=['M4 20 16 8M6 4Q17 2 21 17M10 5 19 14','M3 21 8 16M5 12 12 19M8 14 17 4 22 2 20 7 11 17Z','M3 4Q22 1 20 21ZM3 21 21 3M16 3H21V8','M12 2 21 6V12Q20 18 12 22Q4 18 3 12V6ZM12 6V18M8 11H16','M3 3H18V11H3ZM7 11V22H12V11M18 5H21V9H18']
+icons.push('M4 22 17 4M11 3L18 8L22 11Q18 19 11 18L13 12L8 9Z')
 function icon(i){return '<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'}
 const portrait=i=>'<span class="portrait-medal commander-'+i+'" aria-hidden="true"></span>'
 function briefing(){
@@ -235,13 +236,13 @@ function guide(back,section=0){
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, half gate health ends the extra fire.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
-   ['Artillery duel','From stage 4, untimed Standard and Veteran assaults enter a duel at 3:00. Keep two across or lose 25% gate health. Kingsford comes under fire at 1:00. No duels in oaths or raids.']
+   ['Artillery duel','From stage 2, untimed Standard and Veteran assaults enter a duel at 3:00. Keep two across or lose 25% gate health. Kingsford comes under fire at 1:00. No duels in oaths or raids.']
   ]
  ]
  let html='<section class="fieldbook"><div class="book-head"><small>Field guide</small><button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
   html+='<p>Press and hold a crowd to choose a fighter. Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
-  const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes.','Punishes swords. Drag Long shot to reach a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
+  const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes.','Punishes swords. Drag Long shot to bring down a Woodsman or reach a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
  buttons(html+'</section>',{back,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
@@ -586,10 +587,10 @@ function chooseSoldier(nearby){
  const cards=group.map(({u},i)=>{
   const ally=u.side===1
   const verb=ally?'Lead':b.selected?'Pursue':'View'
-  const name=u.boss?'Commander':roster[u.type][0]
+  const name=troopName(u)
   actions['choose'+i]=()=>{resume();commitTap({unit:u})}
   return '<button id="choose'+i+'" class="'+(ally?'blue':'red')+'">'+
-   (ally?bust(u.type,b.stage):icon(u.type))+'<span><strong>'+name+'</strong>'+
+   (ally?bust(u.type,b.stage):icon(u.woodsman?5:u.type))+'<span><strong>'+name+'</strong>'+
    verb+' · '+Math.ceil(u.hp)+' HP</span></button>'
  }).join('')
  aiming.cancel();music(0);vibrate(10)
@@ -621,11 +622,11 @@ function commitTap({unit,x}){
    banner('Rich load · +12 on delivery',1.1)
   }
  }else if(unit?.side===-1){
-  const name=unit.boss?'Commander':roster[unit.type][0]
+  const name=troopName(unit)
   if(b.selected){
    lead('mark',b.units.indexOf(unit));banner('Pursuing '+name,1.3)
   }else{
-   const hint=['','Counter with bows','Close with swords','Counter with swords','Counter with spears'][unit.type]
+   const hint=unit.woodsman?'Aim Long shot to fell him':['','Counter with bows','Close with swords','Counter with swords','Counter with spears'][unit.type]
    banner(name+' · '+Math.ceil(unit.hp)+' HP · '+hint,2)
   }
  }else if(unit){
@@ -789,7 +790,7 @@ function frame(now){
  }
  if(name==='ally')continue
  if(name==='direct'){
-  if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+' · Hit',.85)
+  if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+(victim?.woodsman&&victim.hp<=0?' · Woodsman down':' · Hit'),1.1)
   if(!calm)impactPause=.05
   vibrate(19);continue
  }
@@ -804,6 +805,8 @@ function frame(now){
   if(!calm)impactPause=.066
   vibrate(30);sound('breach');continue
  }
+ if(name==='woodsman'){sound('watch');if(!b.warning)banner('Woodsman coming · Aim Long shot at the axe',3.3);continue}
+ if(name==='chop'){if(value>=2&&!b.warning)banner('Axe hit '+(value+1)+' · Train Archers',1.65);continue}
  if(name==='flank'){banner(value+' swords charging · Cover spears with bows',1.8);sound('rally');continue}
  if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
@@ -844,7 +847,7 @@ function frame(now){
   const ahead=holdsFord(b)
   banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
- if(b.warning>0&&!b.result)banner((b.order===1?'Shields up':b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
+ if(b.warning>0&&!b.result)banner((b.order===1?'Shields up':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  const marshal=b.stage===15&&b.units.find(u=>u.overhead)
  if(marshal&&!b.result){
   const remaining=marshal.impactAt-b.time

@@ -1,4 +1,4 @@
-import {roster} from './battle.js'
+import {troopName} from './battle.js'
 import {inReach,aimedSkills} from './contact.js'
 
 // Capture the skill button so lifting over an order never triggers it.
@@ -31,7 +31,7 @@ export function aimControl(button,read,pick,fire,banner,panEdges=false){
   const target=inReach(u,v)?v:null
   b.aim={x:v?.x??x,z:v?.z??0,target,clientX:panEdges?e.clientX:undefined}
   button.dataset.aim=target?'locked':'free'
-  const name=target?.boss?'Commander':target?.type===-1?'Gate':roster[target?.type]?.[0]
+  const name=troopName(target)
   const label=target?aimedSkills[u.type]+' · '+name+' · '+Math.ceil(target.hp)+' HP':v?'Out of reach':'Drag onto an enemy'
   if(!(b.warning>0||b.units.some(v=>v.overhead)))banner(label,.2)
  }

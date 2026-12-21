@@ -2,6 +2,7 @@ import {assist} from './allies.js'
 // Durations are in simulation seconds. Recovery and wind-up together take
 // the weapon's normal attack interval. Moving out of reach can spoil a swing.
 const windup=[0,.17,.22,.23,.43]
+const preparation=u=>u.woodsman?.58:windup[u.type]
 function hurt(b,v,damage,kind){
  if(v.hp<=0)return
  v.flash=b.time
@@ -22,7 +23,7 @@ export function flight(b,dt){
   if(a.damage&&a.to.hp>0){
    hurt(b,a.to,a.damage,a.to.type===3?'block':'shaft')
    if(a.aimed&&!a.javelin)assist(b,'bow',a.to)
-   if(a.aimed)b.events.push(['direct',a.to.x,a.to.z,a.javelin?3:2])
+   if(a.aimed)b.events.push(['direct',a.to.x,a.to.z,a.javelin?3:2,a.to])
   }
   return false
  })
@@ -43,15 +44,15 @@ export function attack(b,u,target){
    u.overhead=true
    b.events.push(['windup',u.x,u.z])
   }
-  u.impactAt=b.time+(u.overhead?1.8:windup[u.type])
+  u.impactAt=b.time+(u.overhead?1.8:preparation(u))
   u.swing=(u.swing||0)+1
-  if(u.type===4)b.events.push(['swing',u.x,u.z])
+  if(u.type===4||u.woodsman)b.events.push(['swing',u.x,u.z])
  }
  u.aimX=target.x
  if(b.time+1e-8<u.impactAt)return
  u.impactAt=null
  u.hit=b.time
- u.cd=u.delay-windup[u.type]
+ u.cd=u.delay-preparation(u)
  if(u.overhead){
   u.overhead=false
   u.nextHammer=b.time+7
@@ -80,6 +81,7 @@ export function attack(b,u,target){
  const gate=target.type===-1
  let damage=u.damage
  if(gate)damage*=[0,.54,.36,.36,1.32][u.type]
+ else if(target.woodsman&&u.type===2)damage*=3.6
  else if(target.type===3)damage*=[1,1.65,.5,1,.55][u.type]
  else if(target.type===4&&u.type===3)damage*=2.45
  else if(target.type===4&&u.type===1)damage*=1.25
@@ -96,6 +98,17 @@ export function attack(b,u,target){
   assist(b,'parry',target)
   u.cd+=.45
   b.parries++
+  return
+ }
+ if(u.woodsman&&!gate){
+  hurt(b,target,damage,'heavy')
+  let extra=0
+  for(const v of b.units){
+   if(v===target||v.side===u.side||!v.type||v.hp<=0||Math.abs(v.x-target.x)>1.65)continue
+   hurt(b,v,damage*.78,'hit')
+   if(++extra===3)break
+  }
+  b.events.push(['chop',target.x,target.z,extra])
   return
  }
  hurt(b,target,damage,u.type===4?'heavy':'hit')
@@ -126,7 +139,7 @@ export function commitAim(b,index){
  u.aimX=v.x
  if(u.type===2||u.type===3){
   const spear=u.type===3
-  const factor=v.type===-1?.6:spear?(v.type===4?2.45:1.75):3
+  const factor=v.type===-1?.6:spear?(v.type===4?2.45:1.75):v.woodsman?8:3
   loose(b,u,v,u.damage*factor)
   const shot=b.shots.at(-1)
   shot.javelin=spear;shot.aimed=true

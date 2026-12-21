@@ -57,7 +57,7 @@ export function encounter(b,dt,add){
   b.warning=Math.max(0,b.warning-dt)
   if(b.warning>0)return
   // A garrison can only sortie after a confirmed hit on an exposed line.
-  const sortie=b.duel&&!b.daily
+  const sortie=b.stage>=4&&b.duel&&!b.daily
   const guard=b.order===1,damage=sortie?38+level*9:stage<=3?17:level===5?37:28
   let blocked=0,hits=0
   for(const u of b.units){

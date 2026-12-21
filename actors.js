@@ -348,9 +348,9 @@ function fighter({draw,b,t,selected,still},u,p){
   const {x,z,phase}=p,k=u.type,s=p.facing
   const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
-  const miner=k===0,blade=k===1,ranger=k===2,guard=k===3,heavy=k===4
+  const axe=u.woodsman,miner=k===0,blade=k===1&&!axe,ranger=k===2,guard=k===3,heavy=k===4
   // Dress the levy by campaign chapter. Keep combat motion independent of kit.
-  const stage=b.stage??15,melee=blade||guard||heavy
+  const stage=b.stage??15,melee=axe||blade||guard||heavy
   const buckler=blade&&stage>=4,armored=guard||heavy||(blade&&stage>=7)
   const veteran=blade&&stage>=10
   // Use the deployed company's forge ranks, including in checkpoints and replays.
@@ -360,8 +360,8 @@ function fighter({draw,b,t,selected,still},u,p){
   const weapon=miner?0:kit?.[2]||0
   const cuttingEdge=weapon?0xf9f3dd:silver
   const style=Math.round(phase/2.39)%4
-  const hair=[0x3c2119,0x94421e,0x281e1a,0x784121][style]
-  const f=(u.boss?1.23:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
+  const hair=axe?0x9b3b14:[0x3c2119,0x94421e,0x281e1a,0x784121][style]
+  const f=(u.boss?1.23:axe?1.145:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
   const elapsed=b.time-(u.hit??-10),wounded=b.time-(u.flash??-10)
   const blocked=b.time-(u.blocked??-10)
   const parry=(1-smooth((blocked-.055)/.244))*(.82+.18*smooth(blocked/.055))
@@ -375,7 +375,7 @@ function fighter({draw,b,t,selected,still},u,p){
   const bound=u.charge!=null
   const driven=b.time-(u.directAt??-10)
   const thrown=guard&&driven>=0&&driven<.52
-  const release=u.overhead?.84:heavy?.48:guard?.54:.42
+  const release=u.overhead?.84:axe?.67:heavy?.48:guard?.54:.42
   const drive=clamp((charge-release)/(1-release))
   const cut=drive*drive*(2-drive)
   const anticipation=smooth(charge/(u.overhead?.42:release))
@@ -413,7 +413,7 @@ function fighter({draw,b,t,selected,still},u,p){
   const lean=hipX+torso
   const bob=-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
   const shoulder=1.575+bob,hips=.978+bob*.63,headX=.051+lean-.066*damage,headY=1.982+bob-.042*damage-.068*stagger
-  const heft=heavy?1.27:guard?1.115:1
+  const heft=axe?1.24:heavy?1.27:guard?1.115:1
   const chosen=u===selected
   function part(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
     draw(i,c,x+s*a*f,y*f,z+l*f,w*f,h*f,d*f,r*s,turn*s)
@@ -545,7 +545,7 @@ function fighter({draw,b,t,selected,still},u,p){
     // Exaggerated profiles. The jaw, nose and brow face the opposing line.
     const nod=.024*step+.016*breath+.055*wind-.032*hit
     const cx=headX,cy=headY+nod
-    const beard=miner||style===1||style===3
+    const beard=axe||miner||style===1||style===3
     part(1,skin,cx,cy,0,.496,.546,.489)
     part(1,skin,cx+.228,cy-.024,.063,.154,.128,.145)
     part(1,beard?hair:skin,cx+.05,cy-.159,.018,.391,beard?.306:.215,.414,.16)
@@ -586,6 +586,11 @@ function fighter({draw,b,t,selected,still},u,p){
     }else{
       part(1,hair,cx-.041,cy+.198,0,.558,.293,.534)
       part(1,hair,cx+.108,cy+.233,0,.339,style===2?.324:.201,.445,.34)
+      if(axe){
+        part(1,hair,cx+.106,cy-.267,0,.4,.373,.459,.27)
+        part(6,silk,cx-.035,cy+.154,0,.64,.116,.61)
+        link(0,silk,cx-.27,cy+.153,cx-.567,cy+.08+.065*step,.06,.12)
+      }
       if(buckler){
         part(6,cloth,cx-.031,cy+.143,0,.602,.103,.58,-.058,.39)
         link(0,coat,cx-.244,cy+.146,cx-.497,cy+.078+.045*step,.06,.091)
@@ -641,7 +646,7 @@ function fighter({draw,b,t,selected,still},u,p){
     arm(1,shieldX,shieldY)
   }else{
     arm(1,ranger?nock:gx,ranger?bowY:gy)
-    if(miner||heavy)arm(-1,gx+.202*dx,gy+.202*dy)
+    if(miner||heavy||axe)arm(-1,gx+.202*dx,gy+.202*dy)
     else if(ranger)arm(-1,bowX,bowY)
     else if(buckler)arm(-1,shieldX,shieldY)
     else arm(-1,shieldX+.19*step-.29*hit,shieldY+.12*wind-.08*step)
@@ -679,7 +684,7 @@ function fighter({draw,b,t,selected,still},u,p){
       part(2,iron,gx-.878*dx,gy-.878*dy,-.19,.105,.172,.105,Math.PI-angle)
     }
   }else{
-    const length=miner?.812:heavy?1.161:.965,ax=gx+dx*length,ay=gy+dy*length
+    const length=miner?.812:axe?1.275:heavy?1.161:.965,ax=gx+dx*length,ay=gy+dy*length
     if(!miner){
       p.tipX=x+s*(blade?ax+.181*dx:ax+.295*dy)*f
       p.tipY=(blade?ay+.181*dy:ay-.295*dx)*f
@@ -698,6 +703,16 @@ function fighter({draw,b,t,selected,still},u,p){
       part(0,mine?edge:iron,ax,ay,.288,mine?.611:.542,mine?.145:.111,.102,-angle)
       if(mine)part(0,mine>1?gilt:steel,ax,ay,.299,.156,.232,.149,-angle)
       for(const a of sides)part(3,steel,ax+a*dy*.276-dx*.069,ay-a*dx*.276-dy*.069,.29,.107,.296,.113,-angle-.64*a)
+    }else if(axe){
+      // A bearded axe widens from the socket to the sharpened lip.
+      part(0,iron,ax,ay,.28,.32,.28,.19,-angle)
+      for(let j=0;j<5;j++){
+        const across=.14+j*.088,along=.042-j*.032
+        part(0,j===4?0xfffbdf:j===3?silver:steel,ax+across*dy+along*dx,ay-across*dx+along*dy,.28,.108,.29+.103*j,.16-j*.021,-angle)
+      }
+      part(1,brass,ax,ay,.384,.119)
+      part(6,iron,ax-.18*dx,ay-.18*dy,.28,.135,.179,.133,-angle)
+      p.tipX=x+s*(ax+.51*dy)*f;p.tipY=(ay-.51*dx)*f
     }else if(blade){
       part(1,brass,gx-.214*dx,gy-.214*dy,.28,.126)
       part(3,cuttingEdge,ax,ay,.28,weapon?.181:.157,.333,.107,-angle)
