@@ -128,6 +128,18 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  // Never send a patrol without first giving the player a full wave
  // to answer. The keep holds the report across saves and replay seeks.
+ // At Cape Guard an isolated company of bows gives the garrison a
+ // single chance to sortie. A melee recruit in training counts as cover.
+ function exposedBows(){
+  if(b.queue.some(q=>q.i&&q.i!==2))return false
+  let bows=0
+  for(const u of b.units)if(u.side===1&&u.hp>0&&u.type){
+   if(u.type!==2)return false
+   bows++
+  }
+  return bows>=3
+ }
+ b.capeRisk=()=>!!b.bases[1].capeScout&&exposedBows()
  b.patrolCounter=()=>b.bases[1].scoutReport||0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
   state:{wagonWait:b.wagonWait,waiting:b.waiting,barrage:b.barrage,regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
@@ -366,6 +378,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }else{
  // Vary arrivals within a known formation. Each deck has the same total strength per cycle.
  if(wave%deck.length===0)rank=Math.floor(roll()*deck.length)
+ const capeRush=wave===9&&b.capeRisk()
+ if(stage===8&&wave===9)delete b.bases[1].capeScout
  const reportAtMuster=b.patrolCounter()
  const support=reportAtMuster&&reportAtMuster===scoutLine()?reportAtMuster:0
  delete b.bases[1].scoutReport
@@ -382,6 +396,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  if(stage===1&&wave===1&&!b.daily&&!b.oath)k=2
  b.wave=(b.time>180?interval*1.6:b.time>110&&wave%5===0?interval*2.7:interval)*(.9+roll()*.2)*Math.max(.94,1-b.time*.0004)
+ if(stage===8&&wave===9&&b.duel&&!b.daily&&exposedBows()){
+  b.bases[1].capeScout=true
+  b.events.push(['capeScout',20,0])
+ }
  const report=scoutLine()
  if(report){b.bases[1].scoutReport=report;b.events.push(['scouts',20,0,report])}
  // The garrison can see the troops on the field. Reserve one levy per cycle for a counter.
@@ -409,7 +427,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  else if(field[2]>=3&&field[2]>field[1]+field[3]){
   // One exposed bow line can draw a charge. Replace the usual shield
   // with the Pine Ridge Knight, leaving time to train a spear at the horn.
-  charge=wave===10&&winterEscort(b)&&!field[3]
+  charge=capeRush||wave===10&&winterEscort(b)&&!field[3]
   k=charge?4:3
  }
  else if(field[1]>=3&&field[1]>2*field[2]+field[3])k=stage>=8?4:2

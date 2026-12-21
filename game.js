@@ -235,6 +235,7 @@ function guide(back,section=0){
   [
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
    ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Auto-return brings you back to combat after a quiet pause. Toggle it in Controls. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
+   ['Cape Guard','A line of three or more Archers without melee support can draw a charge. Queue any melee fighter before the countdown ends. If the Knight rides out, brace a Spearman on Hold.'],
    ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls two guards. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. The centre hits harder.'],
@@ -968,7 +969,8 @@ function hud(){
  const wall=b.stage===7&&b.units.some(u=>u.pavise)
  const musterKnight=b.stage===8&&b.duel&&!b.daily&&b.time<16&&b.can(4)&&
   !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)
- const support=playing&&!b.result&&(musterKnight?4:wall?1:b.patrolCounter())
+ const spearNeeded=b.stage===8&&(b.units.some(u=>u.rushing)&&!b.queue.some(q=>q.i===3)&&!b.units.some(u=>u.type===3&&u.side===1))
+ const support=playing&&!b.result&&(b.capeRisk()?1:spearNeeded?3:musterKnight?4:wall?1:b.patrolCounter())
  recruits.forEach((v,i)=>{
  v.classList.toggle("support",support>0&&support===i)
  v.disabled=!b.can(i)
@@ -1090,6 +1092,7 @@ function frame(now){
  if(name==='fall'&&victim?.caller&&victim.callAt==null&&!b.warning&&!b.daily){
   banner('Will fell · Train an Archer for the patrol',2.4)
  }
+ if(name==='capeScout'){sound('watch');continue}
  if(name==='ridgeStart'){sound('watch');if(b.stage===4)banner(b.units.some(u=>u.type===3&&u.side===1)?'Knight coming · Hold or throw a javelin':'Knight coming · Train a Spearman',2.6);continue}
  if(name==='ridgeRaise'){sound('rally');continue}
  if(name==='ridge'){
@@ -1184,7 +1187,8 @@ function frame(now){
   const ahead=holdsFord(b)
   banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
- if(b.stage===5&&playing&&!b.aim){
+ if((b.stage===5||b.stage===8)&&playing&&!b.aim){
+  if(!b.result&&b.capeRisk())banner('Stop charge · Train a Swordsman · '+Math.ceil(b.wave)+'s',.2)
   const knight=b.units.find(u=>u.rushing)
   if(knight&&!knight.impactAt&&!b.result&&!b.selected){
    const ready=b.units.some(u=>u.side===1&&u.type===3)
@@ -1200,7 +1204,7 @@ function frame(now){
   else if(b.time-b.terrain?.cover<1.6)banner(b.order===0?'Covering fire':'Covering fire · Miners returning',.2)
  }
  if(b.warning>0&&!b.result)banner((b.order===1?'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Hold to stop a larger raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
- const rush=(b.stage===4||b.stage===5)&&b.units.find(u=>u.rushing&&u.impactAt)
+ const rush=(b.stage===4||b.stage===5||b.stage===8)&&b.units.find(u=>u.rushing&&u.impactAt)
  if(rush&&!b.result&&!b.aim){
   const guard=ridgeGuard(b,rush)
   const prompt=guard?(b.order===1?'Spear braced':'Tap Hold to brace'):'No spear in front'

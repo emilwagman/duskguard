@@ -138,7 +138,7 @@ function arrange(b,t){
     }else if(u.moving&&Math.abs(u.x-p.lastX)>.0001)p.facing=Math.sign(u.x-p.lastX)
     // Keep facing the target through recovery, even if it fell on contact.
     else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.saluteAt!=null&&time-u.saluteAt>.18?-1:u.side
-    const hold=order===1&&(line!=null||u.type===3&&(b.stage===4||b.stage===5)&&b.units.some(v=>v.rushing&&v.impactAt&&Math.abs(v.x-u.x)<=4.4))&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
+    const hold=order===1&&(line!=null||u.type===3&&(b.stage===4||b.stage===5||b.stage===8)&&b.units.some(v=>v.rushing&&v.impactAt&&Math.abs(v.x-u.x)<=4.4))&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
     p.brace+=((hold?1:0)-p.brace)*(1-Math.exp(-dt*12))
     const travel=u.x-p.lastX
     p.time=t;p.lastX=u.x
