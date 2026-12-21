@@ -740,8 +740,8 @@ function fighter({draw,b,t,selected,still},u,p){
     guard?.557+.536*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
   const dx=Math.sin(angle),dy=Math.cos(angle)
-  const drawstring=aimed?1:winding?smooth(charge/.89):1-smooth(elapsed/.045)
-  const raised=aimed?1:winding?smooth(charge/.57):hit
+  const drawstring=aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045)
+  const raised=aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit
   const bowX=.553+lean+.153*raised-.064*sweep,bowY=shoulder-.211+.229*raised
   const nock=bowX-.244-drawstring*.471
   function arm(a,hx,hy){

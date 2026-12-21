@@ -301,6 +301,10 @@ export function sound(name, position=0) {
       metal(bus,at,1322*v,.039)
       metal(bus,at+.046,1590*v,.031)
       break
+    case 'drawBow':
+      brush(bus,at,375,.325,.075,.08,930,3)
+      tone(bus,at+.05,114,.25,.043,'gut',189,.082)
+      break
     case 'bow':
       tone(bus,at,342*v,.2,.11,'wire',104*v)
       brush(bus,at+.018,3100*v,.29,.145,.047,855)

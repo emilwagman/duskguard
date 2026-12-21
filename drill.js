@@ -22,7 +22,7 @@ export function earnedDrills(cleared){
  return list
 }
 const exercises={
- 2:['Aim past the guard at the red archer.','Your shot reached the back line. Keep archers behind swords.'],
+ 2:['Shoot over the guard. Tap the red archer.','In battle, select your Archer and drag Long shot past the guard.'],
  3:['Throw a javelin at the knight.','A javelin hits knights especially hard. Keep spears in front.'],
  4:['Charge the middle of the line.','A charge can hit four foes. Lead with knights against gates.']
 }
@@ -48,8 +48,18 @@ export function drill(type,arms=0){
   place(-1,1,2.85,1.2)
  }
  let fired=false,done=false,success=false
+ // A tap on a stationary foe shows the same guide as a dragged shot.
+ // Aimed releases and the moving rescue need no additional wind-up.
+ let drawing=null
+ function draw(index=state.units.indexOf(target)){
+  const foe=state.units[index]
+  if(type!==2||fired||drawing||state.aim||!foe||foe.side!==-1||foe.hp<=0)return false
+  drawing={index,start:state.time}
+  state.aim={target:foe,pull:0}
+  return true
+ }
  function fire(index=state.units.indexOf(target)){
-  if(fired||!commitAim(state,index))return false
+  if(fired||drawing||!commitAim(state,index))return false
   fired=true
   return true
  }
@@ -57,6 +67,16 @@ export function drill(type,arms=0){
  // committed attack and its impact, using the same physics as a battle.
  function step(dt){
   state.events.length=0;state.time+=dt
+  if(drawing){
+   const progress=(state.time-drawing.start)/.36
+   state.aim.pull=Math.min(1,progress*1.35)
+   if(progress<1)return
+   const {index}=drawing
+   drawing=null
+   delete state.aim
+   fire(index)
+   return
+  }
   if(!fired||done)return
   hero.moving=false
   if(hero.charge!=null)advanceCharge(state,hero,dt)
@@ -69,8 +89,8 @@ export function drill(type,arms=0){
   for(const u of hits)if(u.hp<=0)state.events.push(['fall',u.x,u.z,u.side,u])
   state.units=state.units.filter(u=>u.hp>0)
  }
- return {state,fire,step,get success(){return success},skill:aimedSkills[type],get fired(){return fired},get done(){return done},
- get message(){return !done?exercises[type][0]:success?exercises[type][1]:type===2?'You hit the guard. Aim at the archer behind him.':'Aim for the center to hit all three.'}}
+ return {state,fire,draw,step,get success(){return success},skill:aimedSkills[type],get fired(){return fired},get done(){return done},
+ get message(){return !done?type===2&&fired?'Arrow away!':exercises[type][0]:success?exercises[type][1]:type===2?'You hit the guard. Aim at the archer behind him.':'Aim for the center to hit all three.'}}
 }
 
 // A second, optional shot after Westford. Freeze the economy and recruits.

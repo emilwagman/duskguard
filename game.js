@@ -571,7 +571,7 @@ function openLesson(second=false){
  hint.textContent=lesson.message
  practice.textContent=lesson.skill
  practice.disabled=false
- $('#lesson-help').textContent=lesson.steel?'Tap Hold just before his sword lands.':lesson.rescue?'Tap Long shot or drag it to the axe.':'Tap to try it or drag onto a foe.'
+ $('#lesson-help').textContent=lesson.steel?'Tap Hold just before his sword lands.':lesson.rescue?'Tap the Woodsman or use Long shot.':type===2?'Or drag Long shot onto your target.':'Tap to try it or drag onto a foe.'
  prepare(lesson.state.level);scout(0)
  sound('upgrade')
  practice.focus({preventScroll:true})
@@ -599,8 +599,21 @@ function trySkill(index){
  vibrate(12)
 }
 const practiceAim=aimControl(practice,()=>lesson?.done||lesson?.steel?null:lesson?.state,pick,trySkill,text=>{hint.textContent=text})
+function drawBow(index){
+ if(!lesson.draw(index))return
+ practice.disabled=true
+ sound('drawBow')
+ vibrate(7)
+}
+yard.onclick=e=>{
+ if(!lesson||lesson.done||lesson.fired||lesson.state.aim||lesson.state.selected?.type!==2||e.target!==yard)return
+ const state=lesson.state
+ const {unit}=pick(e,{units:state.units.filter(v=>v.side===-1)})
+ if(unit)(lesson.rescue?trySkill:drawBow)(state.units.indexOf(unit))
+}
 practice.onclick=()=>{
  if(lesson.done)openLesson(!!lesson.rescue||lesson.success&&lesson.state.selected.type===2)
+ else if(!lesson.rescue&&lesson.state.selected?.type===2)drawBow()
  else trySkill()
 }
 function lessonFrame(dt){
@@ -610,6 +623,7 @@ function lessonFrame(dt){
  const pace=lesson.steel&&!lesson.done?.46:lesson.rescue&&!lesson.done?(state.aim?.target ? .25 : calm ? .32 : .55):1
  lesson.step(Math.min(dt,.04)*(!lesson.steel&&lesson.fired&&!lesson.done&&!calm ? .45 : pace))
  for(const [name,x,z,side,victim] of state.events){
+  if(name==='bow'){sound('bow');vibrate(10);continue}
   if(name==='direct'||name==='riposte')continue
   burst(name,x,z,side,victim)
   sound(name)

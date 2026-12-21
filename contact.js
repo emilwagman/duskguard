@@ -262,3 +262,10 @@ export function guardCue(b){
  }
  return first
 }
+
+// Height above the straight line between bow and target. Long shots need
+// clearance over an intervening helmet, even on a short phone screen.
+export function shotRise(dx,longbow=false){
+ const distance=Math.abs(dx)
+ return .39+distance*.11+(longbow?Math.min(.86,distance*.15):0)
+}

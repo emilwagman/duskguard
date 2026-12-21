@@ -3,7 +3,7 @@ import {campFrame,campProps} from './camp.js'
 import {volleyRadius} from './battle.js'
 import {fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
-import {reach,ridgeGuard} from './contact.js'
+import {reach,ridgeGuard,shotRise} from './contact.js'
 import {convoy} from './convoy.js'
 import {weather} from './weather.js'
 import {blades} from './trails.js'
@@ -297,7 +297,7 @@ function aimGuide({selected,aim,result}){
  const ranged=selected.type===2||selected.type===3
  const start=from.x+(ranged?(Math.sign(to.x-from.x)||selected.side)*.59:0)
  const dx=to.x-start,dz=z-from.z
- const apex=.11*Math.abs(dx)+.39,land=signal?3.45:target?.type===-1?1.69:1.19
+ const apex=shotRise(dx,selected.type===2),land=signal?3.45:target?.type===-1?1.69:1.19
  const count=clamp(Math.ceil(Math.hypot(dx,dz*.25)/.49),3,26)
  for(let i=1;i<count;i++){
   const p=i/count,x=start+dx*p
@@ -339,7 +339,24 @@ function projectiles(b,dt){
   }
   const start=origins.get(a),goal=actorPosition(a.to),p=a.t,dx=goal.x-start.x
   const launch=a.high?4.08:1.47,land=a.signal?3.45:a.to.type===-1?1.69:1.19
-  const apex=a.cover?1.32:.11*Math.abs(dx)+(a.high?.05:.39)
+  const longbow=a.aimed&&!a.javelin
+  const apex=a.cover?1.32:a.high?.11*Math.abs(dx)+.05:shotRise(dx,longbow)
+  if(longbow&&!still){
+   // A narrow tapered streak follows the curved path in depth. Project
+   // each segment onto the camera plane so it stays visible over shields.
+   const dz=(a.signal?-1.29:goal.z)-start.z
+   const span=Math.min(.31,2.1/Math.max(1,Math.abs(dx)))
+   const elevation=q=>launch+(land-launch)*q+4*q*(1-q)*apex+(4.5-start.z-dz*q)*.25
+   for(let j=0;j<8;j++){
+    const q=p-j*span/8
+    if(q<=0)break
+    const l=Math.max(0,q-span/8),x=dx*(q-l),y=elevation(q)-elevation(l)
+    const length=Math.hypot(x,y),r=Math.atan2(y,x)
+    const cx=start.x+dx*(q+l)/2,cy=(elevation(q)+elevation(l))/2
+    draw(5,0x614224,cx,cy,4.5,length+.018,.136-j*.015,.02,r)
+    draw(5,j<4?0xfff4c2:0xffcb61,cx,cy+.008,4.54,length+.014,.082-j*.009,.02,r)
+   }
+  }
   arrow(start.x+dx*p,launch+(land-launch)*p+4*p*(1-p)*apex,start.z+((a.signal?-1.29:goal.z)-start.z)*p,dx,land-launch+4*apex*(1-2*p),a.javelin)
  }
  if(!still&&b.warning>0&&b.warning<.75){
