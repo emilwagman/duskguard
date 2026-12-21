@@ -242,6 +242,7 @@ function guide(back,section=0){
   ],[],
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
+   ['Enemy scouts','On North Pass and Salt Road, three or more unsupported swords can draw two Woodsmen. Unsupported bows can bring an extra shield. Start training the highlighted recruit or a Spearman before the countdown ends to turn them back. Only the first training slot counts.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Ash Ridge','Train an Archer before expanding. If the mine is outnumbered, Fall back. With a miner behind the gate and raiders at the mine, tap Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
    ['Black Forge','Roll a log when raiders reach the mine. The first log is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
@@ -957,7 +958,9 @@ function hud(){
  caption($('#gold'),(shelter?'Ⅱ ':'◆ ')+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  const commander=b.stage===15&&b.units.find(u=>u.marshal)
  caption($('#level'),commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
+ const support=playing&&!b.result&&b.patrolCounter()
  recruits.forEach((v,i)=>{
+ v.classList.toggle("support",support>0&&support===i)
  v.disabled=!b.can(i)
  const q=b.queue.filter(a=>a.i===i),a=b.queue[0]
  caption(v.querySelector('sup'),q.length||'')
@@ -1100,6 +1103,12 @@ function frame(now){
  if(name==='coast'){sound('watch');banner('Four swordsmen coming · Fire Volley when they group',3.6);continue}
  if(name==='woodsman'){sound('watch');if(!b.warning)banner('Woodsman coming · Aim Long shot at the axe',3.3);continue}
  if(name==='chop'){if(value>=2&&!b.warning)banner('Axe hit '+(value+1)+' · Train Archers',1.65);continue}
+ if(name==='scouts'){sound('watch');continue}
+ if(name==='withdraw'){if(!b.warning)banner('Scouts withdrew · Patrol stopped',1.6);continue}
+ if(name==='patrol'){
+  if(!b.warning)banner(value===2?'Two Woodsmen · Aim Long shot':'Extra shield · Send Swordsmen',2.2)
+  sound('rally');continue
+ }
  if(name==='flank'){banner(value+' swords charging · Cover spears with bows',1.8);sound('rally');continue}
  if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
@@ -1146,6 +1155,12 @@ function frame(now){
   }
  }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
+ }
+ const support=playing&&!b.result&&!b.aim&&b.patrolCounter()
+ if(support&&b.wave<=6){
+  const threat=support===2?'Woodsmen':'Shields'
+  const response=b.queue.some(q=>q.i===support||q.i===3)?'Move support up':support===2?'Train an Archer':'Train a Swordsman'
+  banner(threat+' · '+response+' · '+Math.ceil(b.wave)+'s',.2)
  }
  if(!b.result&&b.wave<=4.5&&b.flankSize()){
   banner('Sword rush · Train bows · '+Math.ceil(b.wave)+'s',.2)

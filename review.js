@@ -67,6 +67,12 @@ export function recorder(source){
     if(last?.label==='First contact'&&tick-last.tick<60)moments.pop()
     moments.push({tick,x,label:aimedSkills[value]})
    }
+   if(kind==='patrol'){
+    const label=value===2?'Two Woodsmen':'Shield patrol'
+    note(label,x)
+    remember(2,x,label,'Start training '+(value===2?'an Archer':'a Swordsman')+' or a Spearman before the scout countdown ends. Only the first slot counts.')
+   }
+   if(kind==='withdraw')note('Patrol stopped',x)
    if(kind==='call')note('Will calls an Archer',x)
    if(kind==='fall'&&victim?.caller&&victim.callAt==null&&!source.daily){
     note('Will fell',x)

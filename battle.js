@@ -106,6 +106,27 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const roll=()=>{const v=seed/2147483647;seed=seed*16807%2147483647;return v}
  let rally=false,serial=0,wave=0,rank=0
  b.flankSize=()=>wave%2===1?swordReserve(b):0
+ // North Pass and Salt Road scouts report an unsupported line. The first
+ // recruit in training is committed, so it counts before it walks out.
+ function scoutLine(){
+  if(!b.duel||b.daily||(stage!==6&&stage!==7)||wave<7||wave%2!==1)return 0
+  let bows=0,blades=0,red=0
+  for(const u of b.units){
+   if(u.hp<=0)continue
+   if(u.side<0)red++
+   else if(u.type===2)bows++
+   else if(u.type===1)blades++
+   else if(u.type)return 0
+  }
+  if(red>=16)return 0
+  const support=blades>=3&&!bows?2:bows>=3&&!blades?1:0
+  const training=b.queue[0]?.i
+  if(support===1&&wave%8!==7)return 0
+  return training===support||training===3?0:support
+ }
+ // Never send a patrol without first giving the player a full wave
+ // to answer. The keep holds the report across saves and replay seeks.
+ b.patrolCounter=()=>b.bases[1].scoutReport||0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
   state:{wagonWait:b.wagonWait,waiting:b.waiting,barrage:b.barrage,regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
@@ -298,6 +319,13 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(stage===10&&b.terrain&&type&&b.time<7.5)b.terrain.guarded=true
   b.events.push(['train',-20,0])
  }
+ // Once scouts see support committed they retire for this wave.
+ const alert=b.bases[1].scoutReport
+ if(alert&&(b.queue[0]?.i===alert||b.queue[0]?.i===3||
+    b.units.some(u=>u.hp>0&&u.side===1&&(u.type===alert||u.type===3)))){
+  delete b.bases[1].scoutReport
+  b.events.push(['withdraw',20,0])
+ }
  function sendMarshal(){
   const leader=add(-1,4,19.5)
   leader.boss=true;leader.marshal=!b.daily
@@ -333,7 +361,15 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }else{
  // Vary arrivals within a known formation. Each deck has the same total strength per cycle.
  if(wave%deck.length===0)rank=Math.floor(roll()*deck.length)
+ const reportAtMuster=b.patrolCounter()
+ const support=reportAtMuster&&reportAtMuster===scoutLine()?reportAtMuster:0
+ delete b.bases[1].scoutReport
  let k=+deck[(wave++ + rank)%deck.length]
+ if(support){
+  if(support===2)equipWoodsman(add(-1,1),Math.min(power,.81))
+  else add(-1,3)
+  b.events.push(['patrol',20,0,support])
+ }
  if(west&&wave===16){
   if(difficulty&&b.units.filter(v=>v.side<0).length<16)add(-1,1,20.35)
   b.bases[1].empty=true
@@ -341,6 +377,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  if(stage===1&&wave===1&&!b.daily&&!b.oath)k=2
  b.wave=(b.time>180?interval*1.6:b.time>110&&wave%5===0?interval*2.7:interval)*(.9+roll()*.2)*Math.max(.94,1-b.time*.0004)
+ const report=scoutLine()
+ if(report){b.bases[1].scoutReport=report;b.events.push(['scouts',20,0,report])}
  // The garrison can see the troops on the field. Reserve one levy per cycle for a counter.
  let charge=false
  if(stage>=2&&wave%2===0){
@@ -378,7 +416,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   const u=equipWoodsman(add(-1,1),power)
   if(wave===2)b.events.push(['woodsman',u.x,u.z])
  }
- const recruit=add(-1,k)
+ const recruit=add(-1,support===2?1:k)
+ if(support===2)equipWoodsman(recruit,Math.min(power,.81))
  if(charge){
   recruit.rushing=true
   b.events.push(['ridgeStart',recruit.x,recruit.z])

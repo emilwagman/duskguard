@@ -298,3 +298,10 @@
  content:'';position:absolute;bottom:3px;left:8%;width:84%;height:3px;
  background:#623405;transform-origin:left;transform:scaleX(var(--remaining));pointer-events:none
 }
+
+/* The scout warning picks out the missing recruit, even during a horn. */
+#hud nav button.support{
+ box-shadow:inset 0 0 0 2px #fed879,inset 0 0 19px #ed9c3699;
+ background:linear-gradient(155deg,#614120,#271b14) padding-box,var(--cast) border-box
+}
+#hud nav button.support:enabled .unit-name{color:#ffdc81}
