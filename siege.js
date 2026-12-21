@@ -41,8 +41,14 @@ export function siege(ctx){
    ball(draw,x,y,axleZ+(hitZ-axleZ)*u,3-u*18)
   }
  }
- if(still||b.siegeHit==null||!onscreen(hitX,5))return
- const age=b.time-b.siegeHit
+ if(still)return
+ if(b.siegeHit!=null&&onscreen(hitX,5))stoneImpact(ctx,b.time-b.siegeHit,hitX,hitY,hitZ)
+ // The previous lock survives checkpoint restoration, including simultaneous shots.
+ if(b.duel&&!b.daily&&!b.aimed&&b.locked===b.nextStone-20&&(ford||b.locked>=180)&&onscreen(-21,5)){
+  stoneImpact(ctx,b.time-b.locked,-21,2.67,-1.46)
+ }
+}
+function stoneImpact({draw,light},age,hitX,hitY,hitZ){
  if(age<0||age>1.3)return
  // The sparks are brief. Stone chips remain airborne for longer.
  if(age<.18)light?.(0xffcc88,hitX,hitY,hitZ,4*(1-age/.2))

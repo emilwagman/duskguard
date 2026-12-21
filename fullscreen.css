@@ -803,3 +803,20 @@ html[data-game-viewport=low] #hud nav .recruit-art{display:none}
  #hud[data-stage="4"]{--order:48px;--card:77px;--rail:calc(var(--order) + var(--card))}
  #hud[data-stage="4"] #manual{bottom:calc(var(--rail) + 4px)}
 }
+
+/* One instruction beneath the map. A transient warning takes its place. */
+#hud #task{
+ position:absolute;top:calc(var(--top) + 10px);left:50%;transform:translateX(-50%);
+ width:max-content;max-width:calc(100% - 112px);text-align:center;pointer-events:none;
+ padding:7px 12px;border-radius:7px;background:var(--surface);color:var(--ivory);
+ font:600 14px/1.3 system-ui,sans-serif;text-wrap:balance
+}
+#hud #task.urgent{color:var(--gold)}
+#hud:has(#banner:not(:empty)) #task,#hud:has(#shift:not([hidden])) #task{display:none}
+#hud #map .flag.held{background:#80bdff;box-shadow:0 0 0 1px #fff}
+#hud #map .stone{z-index:2;top:8%;width:7px;height:7px;border-radius:50%;transform:translateX(-50%);box-shadow:0 0 0 1px #fff}
+#hud #map .stone.blue{background:#388eff}
+#hud #map .stone.red{background:#ef5138}
+@media(max-width:375px),(max-height:520px){
+ #hud #task{font-size:12px;padding:4px 8px;top:calc(var(--top) + 5px)}
+}

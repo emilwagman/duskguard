@@ -312,11 +312,11 @@ function count(b,type){return b.units.filter(u=>u.type===type&&u.side===1).lengt
 // Spotters on the far bank guide stones onto the gate. If they fall back,
 // the crew tries to break the nearest enemy line instead.
 export function fordSiege(b){return b.stage===13&&b.duel&&!b.daily}
+export function siegeActive(b){
+ return !!b.engine&&!b.result&&(b.time>=120||fordSiege(b)&&b.time>=40)
+}
 export function holdsFord(b){
- if(b.locked===b.nextStone)return b.aimed
- let n=0
- for(const u of b.units)if(u.side===1&&u.type>0&&u.hp>0&&u.x>=0&&++n===2)return true
- return false
+ return b.locked===b.nextStone?b.aimed:across(b)===2
 }
 function across(b){
  let n=0
@@ -342,13 +342,16 @@ export function fieldObjective(b){
   return {label:b.control?'Securing '+capture+'s':task+' · '+left+'s',urgent:left<=6}
  }
  const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
- if(!b.engine||(!early&&b.time<120)||b.time>=b.nextStone)return null
- const seconds=Math.ceil(b.nextStone-b.time)
+ if(!siegeActive(b)||b.time>=b.nextStone)return null
+ // Orders affect the shot until release. Never ask for a move during flight.
+ const locked=b.locked===b.nextStone
+ const seconds=Math.max(1,Math.ceil(b.nextStone-1-b.time-1e-8))
  const target=holdsFord(b)
  const risk=b.duel&&!b.daily&&b.bases[1].hp>0&&(fordSiege(b)||b.nextStone>=180)
- const label=early?(target?'Ford held':b.locked===b.nextStone?'Incoming':'Cross with 2'):
-  target?'Their gate':risk?'Our gate':'Road shot'
- return {label:label+' · '+seconds+'s',urgent:!target&&risk&&seconds<=6}
+ if(locked)return {label:target?(early?'Shot blocked':'Firing at their gate'):risk?'Incoming stone':'Firing at the road',urgent:!target&&risk}
+ const label=target?(early?'Keep 2 across':'Targeting their gate'):
+  (across(b)?'Send 1 more':'Send 2')+' past the flag'
+ return {label:label+' · '+seconds+'s',urgent:!target&&risk&&seconds<=5}
 }
 export function siegeStep(b,dt){
  const ford=fordSiege(b)

@@ -1,7 +1,7 @@
 import {figureLight,inkPass,partMatrix} from './ink.js'
 import {campFrame,campProps} from './camp.js'
 import {volleyRadius,fireTarget} from './battle.js'
-import {crossingLost,mineOrder,beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
+import {crossingLost,mineOrder,beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord,siegeActive} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
 import {firstClash,bridgeFollow,bridgeShot,hornGuide,axeShot,secondTarget,lookoutShot,shieldShot,reach,ridgeGuard,ridgeShot,shotRise} from './contact.js'
 import {convoy} from './convoy.js'
@@ -498,7 +498,7 @@ function overlays(b,t){
    for(const s of [-1,1])draw(5,aimed?0x9bffbe:0xffe491,x+s*.21,4.78+.09*f,z,.58,.15,.14,s*.62)
   }
  }
- const ford=fordSiege(b)
+ const ford=fordSiege(b)||siegeActive(b)
  if(b.crossing||ford){
   const lost=!ford&&(b.sent||crossingLost(b))
   const color=(ford?holdsFord(b):b.captured)?0x376cc1:lost?0x993028:0xf5c15b

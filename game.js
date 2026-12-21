@@ -11,7 +11,7 @@ import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
 import {finishFocus,scoutReturn,followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
-import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fieldObjective,fordSiege,holdsFord} from './orders.js'
+import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fieldObjective} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport,saltLine} from './hud.js'
@@ -1496,9 +1496,12 @@ function hud(){
  const counter=saltLine(b)
  const objective=fieldObjective(b)||counter&&{label:counter.label,urgent:counter.need>0}
  const level=$('#level')
- level.hidden=!(commander||b.watch||b.clock||objective||reloadLabel(b))
- level.classList.toggle('urgent',!!objective?.urgent&&!commander&&!b.clock)
- caption(level,commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,Math.ceil(b.clock-b.time-1e-8))):objective?objective.label:reloadLabel(b)||(b.daily?'Daily':b.stage)+' · '+b.name)
+ const task=$('#task')
+ task.hidden=!objective
+ task.classList.toggle('urgent',!!objective?.urgent)
+ caption(task,objective?.label||'')
+ level.hidden=!(commander||b.watch||b.clock||!objective&&reloadLabel(b))
+ caption(level,commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,Math.ceil(b.clock-b.time-1e-8))):reloadLabel(b)||(b.daily?'Daily':b.stage)+' · '+b.name)
  const wall=b.units.some(u=>u.pavise)
  const musterKnight=b.stage===8&&b.duel&&!b.daily&&b.time<16&&b.can(4)&&
   !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)
@@ -1542,7 +1545,6 @@ function hud(){
  // Tactical instructions take precedence over persistent reminders.
  const quiet=!b.selected&&!$('#banner').textContent
  const reminder=b.stage===7&&wall&&!b.daily?'':wall&&!b.selected&&!shieldShot(b)?((b.stage===7||b.stage>=12&&b.stage<=14)&&b.skillReady>b.time?'Javelin in '+Math.ceil(b.skillReady-b.time)+'s · Send swords':b.stage>=12&&b.stage<=14?'Shield · Sword or javelin':b.stage===9||b.stage===10?'Shield · Two swords or a javelin':'Break shields · Swords or javelins'):
-  objective&&(b.clock||commander)?objective.label:
   b.oath?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):''
  caption($('#callout'),quiet?reminder:'')
  $('#count').classList.toggle('full',b.count()===b.cap)
@@ -1704,8 +1706,8 @@ function frame(now){
   sound('rally');continue
  }
  if(name==='flank'){banner(value+' swords charging · Cover spears with bows',1.8);sound('rally');continue}
- if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
- if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
+ if(name==='duel'){banner('Stop their trebuchet. Keep two past the flag.',4);sound('watch');continue}
+ if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Enemy stone hit your gate',3);continue}
  if(name==='harbour'){sound('watch');continue}
  if(name==='passWarning'){sound('watch');continue}
  if(name==='passBows'){sound('fieldHorn');if(b.mana<18)banner('Archers coming · Keep spears in front',2.4);continue}
@@ -1728,9 +1730,9 @@ function frame(now){
  if(name==='wagon'){banner(winterEscort(b)?'Last wagon · Keep two fighters on the road':'Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
  if(name==='crossing'){banner(b.stage===14&&b.duel&&!b.daily?'Stop the Abbey Knight · Cross with two for 4s':b.stage===7&&b.duel&&!b.daily?'Stop tower shields · Cross with two for 4s':b.stage===11&&b.duel&&!b.daily?'Stop the next ram · Cross with two for 4s':'Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
  if(name==='cutoff'){banner(b.stage===11&&b.duel&&!b.daily?'Road secured · Second ram cut off':'Road secured · Patrol cut off',3);sound('upgrade');continue}
- if(name==='ford'){sound('watch');banner('Enemy trebuchet · Send two past the flag in 19s',4);continue}
+ if(name==='ford'){sound('watch');banner('Stop their trebuchet. Send two fighters past the flag.',4);continue}
  if(name==='denied'){sound('upgrade');banner('Ford held · Enemy shot stopped',1.8);continue}
- if(name==='engine'){sound('rally');banner('Trebuchet ready · Send two soldiers past the centre to target the gate',5);continue}
+ if(name==='engine'){sound('rally');banner('Your trebuchet fires at their gate with two fighters past the flag.',5);continue}
  if(name==='launch'){sound('bow',-1);continue}
  if(name==='stone'){burst('heavy',x,z);sound('heavy',.7);banner(value?'Direct hit · Gate struck':'Stone landed on the road',1.8);continue}
  if(name==='watch')banner(value%4===0?'A captain leads wave '+value:'Wave '+value,1.8)
@@ -1821,10 +1823,6 @@ function frame(now){
  }
  if(!b.result&&b.wave<=4.5&&b.flankSize()){
   banner('Sword rush · Train bows · '+Math.ceil(b.wave)+'s',.2)
- }
- if((b.selected||b.stage===15)&&!b.result&&b.duel&&!b.daily&&b.bases[1].hp>0&&(b.nextStone>=180||fordSiege(b))&&b.nextStone-b.time<=6){
-  const ahead=holdsFord(b)
-  banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
  if(playing&&!b.result&&b.shieldWarning()){
   const waiting=b.queue.findIndex(q=>b.stage>=12?q.i===1||q.i===4:q.i&&q.i!==2)

@@ -1,4 +1,4 @@
-import {crossingLost,fordSiege,wagonPosition} from './orders.js'
+import {crossingLost,fordSiege,wagonPosition,siegeActive,holdsFord} from './orders.js'
 // Allocate each marker once. The viewport and touch mapping both cover
 // the full 52 world units, including the space behind the two gates.
 export function scoutStrip(container){
@@ -7,7 +7,7 @@ export function scoutStrip(container){
   node.className=cls;container.append(node)
   return node
  }
- const flag=layer('flag'),danger=layer('danger-zone'),clash=layer('clash'),wagon=layer('wagon'),boxes=[],camera=layer('lens')
+ const flag=layer('flag'),danger=layer('danger-zone'),clash=layer('clash'),wagon=layer('wagon'),boxes=[],blue=layer('stone blue'),red=layer('stone red'),camera=layer('lens')
  let count=0
  const pct=x=>Math.round(x*10000/52)/100+'%'
  const place=(node,x)=>node.style.left=pct(x+26)
@@ -32,8 +32,15 @@ export function scoutStrip(container){
    place(wagon,x+4.17)
    wagon.className=b.waiting?'wagon stalled':'wagon'
   }
-  flag.hidden=!(fordSiege(b)||b.crossing&&!b.sent)
-  flag.className=crossingLost(b)?'flag lost':'flag'
+  const siege=siegeActive(b),ford=fordSiege(b)
+  flag.hidden=!(ford||siege||b.crossing&&!b.sent)
+  flag.className=(siege||ford)?(holdsFord(b)?'flag held':'flag'):crossingLost(b)?'flag lost':'flag'
+  const flying=siege&&b.locked===b.nextStone
+  const t=1+b.time-b.nextStone
+  blue.hidden=!flying||b.nextStone<140
+  red.hidden=!flying||b.aimed||!b.duel||b.daily||!(ford||b.nextStone>=180)||b.bases[1].hp<=0
+  if(!blue.hidden)place(blue,-18+(b.siegeX+18)*t)
+  if(!red.hidden)place(red,18-39*t)
   danger.hidden=!(b.warning>0)
   if(!danger.hidden)place(danger,b.targetX-5)
   const fight=offscreenClash(b,focus,width)
