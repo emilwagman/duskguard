@@ -411,7 +411,7 @@ deck.onclick=e=>{
  const d=review.drill,guide=shieldShot(d.state)
  if(!guide)return
  const target=d.state.selected?guide.target:guide.bow
- if(pick(e,{units:[target]},8).unit===target)practiceThrow()
+ if(pick(e,{units:[target],practiceTarget:d.state.selected?null:target},8).unit===target)practiceThrow()
 }
 const retryRaid=$('#raid-retry')
 retryRaid.onclick=()=>{

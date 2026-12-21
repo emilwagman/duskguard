@@ -64,7 +64,7 @@ export function inkPass(renderer,pools){
      float weight=dot(step(vec4(c+.5),n),vec4(.25));
      gl_FragColor=vec4(vec3(.032,.025,.065),high>c?.62+.30*weight:.25);
     }else if(c>0.){
-     gl_FragColor=vec4(vec3(.062,.066,.148),.36*center.g*center.g);
+     gl_FragColor=vec4(vec3(.182,.162,.245),.52*smoothstep(.35,1.,center.g));
     }else discard;
    }`
  })

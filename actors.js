@@ -694,8 +694,10 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     link(6,armored?iron:hide,hipX,hips,knee,ky,lane,.183)
     link(6,armored?plate:hide,knee,ky,ankle,ay,lane,.148)
     part(1,armored?trim:hide,knee,ky,lane+.033,.177,.198,.188)
-    part(0,armored?iron:black,ankle+.049,ay-.021,lane,.316,.158,.19,tilt)
-    part(1,armored?plate:hide,ankle+.143,ay-.023+tilt*.138,lane,.183,.143,.172,tilt-.092)
+    part(0,black,ankle+.066,ay-.061,lane,.357,.076,.209,tilt)
+    part(1,armored?iron:hide,ankle+.082,ay+.009,lane,.382,.185,.217,tilt-.105)
+    part(1,armored?plate:0x78462a,ankle+.177,ay-.003+tilt*.138,lane,.189,.137,.226,tilt-.092)
+    if(!armored)link(6,0x744126,ankle,ay,ankle+.38*(knee-ankle),ay+.38*(ky-ay),lane,.182)
     if(armored)link(6,trim,knee+.027,ky-.09,ankle+.026,ay+.064,.08+lane,.035)
   }
   // Split mantle panels. The lower folds lag behind the upper section when
@@ -755,7 +757,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     // A broad shadowed eye slit survives even at phone size.
     part(6,iron,headX,headY-.034,0,.465,.445,.475,0,.393)
     part(1,plate,headX-.01,headY+.095,0,.575,.546,.562)
-    part(0,black,headX+.137,headY+.005,.162,.322,.107,.136,.063)
+    part(0,0x161923,headX+.137,headY+.005,.194,.368,.116,.153,.063)
     part(1,plate,headX+.156,headY-.126,.019,.352,.242,.459,.14)
     part(6,trim,headX,headY+.102,0,.584,.068,.578,0,.393)
     part(1,brass,headX-.079,headY+.004,.241,.096)
@@ -766,15 +768,21 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       part(6,trim,headX-.021,headY+.115,0,.811,.054,.737,-.032,.39)
     }
     if(heavy){
+      // Raised visor ridge, brass edge and a forward-projecting bevor.
+      part(1,plate,headX+.211,headY-.108,.086,.395,.208,.387,.26)
+      part(0,brass,headX+.179,headY+.079,.225,.429,.053,.074,.08)
+      for(let vent=0;vent<3;vent++)part(0,iron,headX+.125+.064*vent,headY-.112+.012*vent,.279,.032,.087,.024,.16)
       // High gorget and the trailing horsehair crest of a household knight.
       part(6,plate,lean-.013,shoulder+.122,0,.494,.119,.505,0,.39)
       part(6,brass,lean-.014,shoulder+.178,0,.514,.035,.512,0,.39)
       if(!u.boss){
-        const plumeY=headY+.335
+        const plumeY=headY+.362
         const lag=.061*Math.sin(t*4.4+phase)+.12*pace+.14*sweep-.09*damage
-        link(1,silk,headX,plumeY-.034,headX-.246,plumeY+.098,.016,.176)
-        link(1,coat,headX-.205,plumeY+.098,headX-.427,plumeY-.059+lag,.017,.148)
-        link(1,ink,headX-.402,plumeY-.037+lag,headX-.51,plumeY-.235+lag,.017,.094)
+        part(6,brass,headX-.027,plumeY-.053,0,.155,.156,.155)
+        link(1,silk,headX+.038,plumeY-.042,headX-.311,plumeY+.173,.016,.224)
+        link(1,silk,headX-.21,plumeY+.15,headX-.55,plumeY+.062+lag,.017,.222)
+        link(1,coat,headX-.473,plumeY+.094+lag,headX-.744,plumeY-.184+lag,.017,.164)
+        link(1,ink,headX-.682,plumeY-.119+lag,headX-.749,plumeY-.297+lag,.017,.099)
       }
     }
     if(u.boss){
@@ -795,16 +803,21 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     // Keep eyes legible at landscape height. Scale the head about
     // the collar without moving the hands, the quiver or the backpack.
     function face(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
-      const size=armored?1.09:1.16
+      const size=armored?1.18:miner?1.21:1.27
       part(i,c,cx+(a-cx)*size,cy+(y-cy+.23)*size-.23,l*size,w*size,h*size,d*size,r,turn)
     }
     face(1,skin,cx,cy,0,.496,.546,.489)
     face(1,skin,cx+.228,cy-.024,.063,.154,.128,.145)
     face(1,beard?hair:skin,cx+.05,cy-.159,.018,.391,beard?.306:.215,.414,.16)
-    const blink=!still&&(damage>.58||((t+phase*1.7)%4.13<.106&&wind<.12))
-    face(0,black,cx+.152,cy+.008,.218,.074,blink?.022:.093,.054,-.08)
+    // Equipment previews hold their pose indefinitely, including at t=0.
+    const blink=!still&&!b.fitting&&(damage>.58||((t+1.2+phase*1.7)%4.13<.106&&wind<.12))
+    // A light crescent stays behind the pupil as the brow tilts on the draw.
+    const gaze=wind*.018-.021*slump
+    face(1,0xfff0cc,cx+.136,cy+.003+gaze,.227,.153,blink?.018:.135,.057)
+    face(1,0x21181a,cx+.167,cy+.005+gaze,.257,blink?.141:.093,blink?.029:.116,.048,-.066)
+    face(1,0xdc8457,cx+.041,cy-.061,.236,.093,.055,.035)
     if(!beard)face(0,0x52291f,cx+.194,cy-.106,.156,.109,cheer>.2?.064:.031,.049,.12+cheer*.22)
-    face(0,0x381e19,cx+.143,cy+.087+.037*cheer,.218,.165,.052,.054,-.23-wind*.21+.21*cheer)
+    face(0,0x381e19,cx+.139,cy+.093+gaze+.045*cheer,.254,.178,.057,.058,-.26-wind*.25+.28*cheer)
     face(1,miner?hide:ranger?ink:hair,cx-.139,cy+.046,-.024,.329,.474,.497)
     face(1,skin,cx-.086,cy-.027,.234,.119,.149,.092)
     if(miner){
@@ -835,8 +848,13 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       }
       if(u.load)for(const a of sides)part(1,a===1?brass:gilt,-.308+lean*.5+.059*a,shoulder+.169,.078*a,.187,.178,.187)
     }else if(ranger){
-      face(1,cloth,cx-.068,cy+.189,0,.633,.406,.594)
-      face(2,cloth,cx-.356,cy+.22,0,.399,.531,.455,1.289)
+      // Folded wool cap and a pale goose feather. The feather bends
+      // backwards as the bow comes up and springs back on release.
+      face(1,cloth,cx-.082,cy+.213,0,.68,.362,.58,.19)
+      face(6,coat,cx-.03,cy+.139,0,.652,.099,.612,.048,.39)
+      const flex=still?0:.042*Math.sin(5.6*t+phase)-.091*pace-.082*wind+.062*hit
+      face(1,0xffedbe,cx-.322,cy+.376+flex*.5,.202,.133,.505,.086,.91-flex)
+      face(1,brass,cx-.164,cy+.207,.294,.117)
       part(6,hide,lean-.359,shoulder-.083,-.255,.217,.742,.234,.492)
       for(let i=0;i<3;i++)part(0,0xffe6ad,lean-.531-i*.085,shoulder+.351+i*.027,-.23,.061,.345,.056,.344+i*.119)
     }else if(armored){
@@ -848,6 +866,14 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     }else{
       face(1,hair,cx-.041,cy+.198,0,.558,.293,.534)
       face(1,hair,cx+.108,cy+.233,0,.339,style===2?.324:.201,.445,.34)
+      if(blade&&!buckler&&!(u.caller&&!b.daily)){
+        // A loose neckerchief lets the first levy wear company colours
+        // before they can afford chain or a shield.
+        const tail=still?0:.05*Math.sin(t*5+phase)+.15*pace+.096*hit
+        part(6,coat,lean-.016,shoulder+.128,0,.518,.147,.497,.07)
+        link(0,silk,lean-.163,shoulder+.158,lean-.424,shoulder+.087+tail,.071,.138,.119)
+        link(0,coat,lean-.403,shoulder+.088+tail,lean-.641,shoulder+.007+tail*1.35,.065,.107,.117)
+      }
       if(axe){
         face(1,hair,cx+.106,cy-.267,0,.4,.373,.459,.27)
         face(6,silk,cx-.035,cy+.154,0,.64,.116,.61)
@@ -878,7 +904,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const dx=Math.sin(angle),dy=Math.cos(angle)
   const drawstring=(1-settle)*(aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045))
   const raised=(1-settle)*(aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit)
-  const bowX=.553+lean+.153*raised-.064*sweep,bowY=shoulder+.57*pump-.19*slump+.119*crouch-.211+.229*raised
+  const bowX=.661+lean+.045*raised-.064*sweep,bowY=shoulder+.57*pump-.19*slump+.119*crouch-.211+.229*raised
   const nock=bowX-.244-drawstring*.471
   function arm(a,hx,hy){
     const l=a*.269
@@ -1089,7 +1115,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   }
   // The orthographic camera rises one unit per four units of depth.
   // Reserve helmet space even for healthy units that have no visible bar.
-  p.crown=jump-.32*crouch+(u.rushing&&u.impactAt?3.29:u.boss?2.82:heavy?2.65:2.46)*f-z*.25
+  p.crown=jump-.32*crouch+(u.rushing&&u.impactAt?3.29:u.boss?2.82:heavy?2.79:ranger?2.73:guard?2.46:2.57)*f-z*.25
 }
 
 function indicators({draw,selected,b},visible){
