@@ -10,7 +10,7 @@ import {makeRoad} from './road.js'
 import * as T from './three.js'
 import {actors,actorPosition,richMiner} from './actors.js'
 import {terrain} from './terrain.js'
-import {valley} from './valley.js'
+import {valley,sunrise} from './valley.js'
 import * as terrainRules from './terrainRules.js'
 const $=s=>document.querySelector(s),R=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,180)
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v))
@@ -478,7 +478,13 @@ function siege(b,t){
   }
  }
 }
+const blueHour=new T.Color(0x9eafff),firstSun=new T.Color(0xffcc88)
 export function render(b,t,dt){
+ if(b.level===5){
+  const dawn=sunrise(b)
+  if(dawn==null){sun.color.set(daylight[4][2]);sun.intensity=daylight[4][3]}
+  else{sun.color.lerpColors(blueHour,firstSun,dawn);sun.intensity=.91+1.86*dawn}
+ }
  frameId++
  const ranged=b.selected&&(b.selected.type===2||b.selected.type===3)
  if(!win&&ranged&&b.aim){

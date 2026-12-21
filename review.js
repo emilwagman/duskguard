@@ -64,6 +64,8 @@ export function recorder(source){
    if(kind==='firstBow')moments.push({tick,x,label:'First enemy arrow'})
    if(kind==='silenced')note('Tower banner cut',x)
    if(kind==='countershot')remember(4,x,'Trebuchet hit','Your keep took a siege hit. Get two fighters across the centre before the shot.')
+   if(kind==='fall'&&victim?.marshal)note('Aldren fell',x)
+   if(kind==='escort')note('Guards join the fight',x)
    if(kind==='hammer'&&!value)remember(4,x,'Hammer strike','The hammer landed. Tap Hold just before impact with infantry in front.')
    if(kind==='salvo'){
     const hits=source.events.filter(e=>e[0]==='incoming').length

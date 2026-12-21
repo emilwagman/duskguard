@@ -106,6 +106,11 @@ export function attack(b,u,target){
     b.parries++
     hurt(b,target,u.damage*.08,'parry')
     u.cd=3.1;u.blocked=b.time
+    if(b.duel&&!b.daily){
+     const gate=b.bases[1]
+     gate.arrows=Math.max(gate.arrows,6)
+     gate.silentUntil=b.time+6
+    }
     assist(b,'parry',target)
     b.events.push(['repel',u.x,u.z])
     return

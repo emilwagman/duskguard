@@ -12,12 +12,28 @@ const regions=[
 ]
 const sat=x=>Math.min(1,Math.max(0,x))
 const {sin,cos,abs,max}=Math,C=n=>new T.Color(n)
+// The gate stores the time of the rally so review, resume and live
+// rendering agree, even after the Marshal falls or the gate breaks.
+export function sunrise(b){
+ if(b.stage!==15||b.watch||b.daily)return null
+ if(b.pageant)return .78+.22*sat(b.time/16)
+ const gate=b.bases[1]
+ if(!gate)return null
+ if(gate.dawnAt==null)return .29*sat((1-gate.hp/gate.max)/.48)
+ const t=sat((b.time-gate.dawnAt)/12)
+ return .29+.49*t*t*(3-2*t)
+}
 export function valley(scene){
+ const night=[0x101833,0x956076,0xff8461,0x38467a].map(C)
+ const morning=[0x587fb2,0xffdb9c,0xffeba5,0xffebcc].map(C)
+ const palette=regions[4].map(C)
+
+ const lamps=[]
  let previous,groups=[],sky,mill,ripples
  const surface=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false})
  function build(stage,level){
   for(const g of groups){scene.remove(g);g.geometry.dispose()}
-  groups=[];mill=null
+  groups=[];mill=null;lamps.length=0
   const [blue,haze,rock,grass,pine,water,gold]=regions[level-1].map(C)
   const shade=C([0x56748c,0x6481a2,0x567088,0x605770,0x504e78][level-1])
   const snowLight=C(0xfaf8f1).lerp(gold,.11),snowBlue=C(0x9cb5d3).lerp(shade,.17)
@@ -28,9 +44,9 @@ export function valley(scene){
   if(!sky){
    sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     depthWrite:false,depthTest:false,
-    uniforms:{blue:{value:blue},haze:{value:haze},sun:{value:gold},drift:{value:0},aspect:{value:1},centre:{value:0}},
+    uniforms:{dawn:{value:-1},blue:{value:blue},haze:{value:haze},sun:{value:gold},drift:{value:0},aspect:{value:1},centre:{value:0}},
     vertexShader:'varying vec2 p; void main(){p=uv; gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader:`varying vec2 p; uniform vec3 blue,haze,sun; uniform float aspect,centre,drift;
+    fragmentShader:`varying vec2 p; uniform vec3 blue,haze,sun; uniform float aspect,centre,drift,dawn;
     float hash(vec2 v){
      vec3 q=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
      q+=dot(q,q.yzx+33.33);
@@ -41,7 +57,8 @@ export function valley(scene){
      return mix(mix(hash(b),hash(b+vec2(1.,0.)),f.x),mix(hash(b+vec2(0.,1.)),hash(b+1.),f.x),f.y);
     }
     void main(){
-     float d=length((p-vec2(centre,.82))*vec2(aspect,1.));
+     float rise=dawn<0.?1.:smoothstep(.25,.95,dawn);
+     float d=length((p-vec2(centre,mix(.625,.82,rise)))*vec2(aspect,1.));
      vec3 col=mix(haze,blue,smoothstep(.57,1.01,p.y));
      if(p.y>.59){
       // A warm band along each cloud's upper edge, with cool undersides.
@@ -56,7 +73,13 @@ export function valley(scene){
       vec3 silver=mix(mix(blue,haze,.44),mix(haze,sun,.47),light);
       col=mix(col,silver,cloud*.69);
       float glow=exp(-5.4*d);
-      col=mix(col,sun,.39*glow+.46*glow*glow*glow);
+      if(dawn>=0.&&dawn<.56){
+       vec2 grid=vec2((p.x-centre)*aspect,p.y)*69.;
+       float star=hash(floor(grid));
+       float point=1.-smoothstep(.01,.115,length(fract(grid)-.5));
+       col+=vec3(.69,.78,1.)*point*step(.954,star)*(1.-cloud)*(1.-smoothstep(.16,.56,dawn));
+      }
+      col=mix(col,sun,(.39*glow+.46*glow*glow*glow)*(.16+.84*rise));
       col=mix(col,mix(sun,vec3(1.),.29),.94*(1.-smoothstep(.035,.038,d)));
      }
      gl_FragColor=vec4(col,1.);
@@ -262,6 +285,7 @@ export function valley(scene){
       tri(c,d,corner(s*.5,1.74,0),lime,.29)
       wall(corner(-.58,.9,.39*s),corner(.58,.9,.39*s),corner(.58,1.75,0),corner(-.58,1.75,0),roof)
       const q=.245*s
+      if(stage===15&&s===1)lamps.push(corner(q,.61,.36))
       wall(corner(q-.068,.42,.31),corner(q+.068,.42,.31),corner(q+.068,.8,.31),corner(q-.068,.8,.31),wood)
      }
      wall(corner(-.08,0,.32),corner(.08,0,.32),corner(.08,.72,.32),corner(-.08,.72,.32),wood)
@@ -351,6 +375,11 @@ export function valley(scene){
     ripples={start,crests,base,shine,strength:level===3?.85:.57}
    }
    if(layer===1)mill=skyline(stage,site,(bridge?4.56:4.61)-26*.25,-26,tri,pos)
+   if(layer===1&&stage===15){
+    for(const [x,h,z] of [[-.92,1.48,.26],[.92,1.48,.26],[.12,1.88,.01],[-1.38,1.02,.05],[1.38,1.02,.05]]){
+     for(const a of [-1,1])lamps.push(new T.Vector3(site+x+a*.119,4.61-26*.25+h-.31,-26+z))
+    }
+   }
    const geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
@@ -358,8 +387,34 @@ export function valley(scene){
    mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;groups.push(mesh);scene.add(mesh)
   }
  }
- return ({b,focus,width,height,t=0,still=false})=>{
+ return ({b,focus,width,height,light,t=0,still=false})=>{
   if(previous!==b.stage){build(b.stage,b.level);previous=b.stage}
+  const dawn=sunrise(b),u=sky.material.uniforms
+  u.dawn.value=dawn??-1
+  if(dawn!=null){
+   u.blue.value.lerpColors(night[0],morning[0],dawn)
+   u.haze.value.lerpColors(night[1],morning[1],dawn)
+   u.sun.value.lerpColors(night[2],morning[2],dawn)
+   surface.color.lerpColors(night[3],morning[3],dawn)
+   // Apply the same hill transform to each actual window. The depth
+   // buffer hides lights behind closer roofs and ridge lines.
+   if(light&&dawn<.73){
+    const s=height/15
+    for(const p of lamps){
+     const x=p.x+focus*.77
+     if(abs(x-focus)>width*.5+1)continue
+     const y=p.y*s+(1-s)*.25*p.z
+     const size=(1-dawn/.73)*(still?1:.95+.05*sin(4*t+p.x))
+     light(0xffbf55,x,y,p.z+.09,.16*size,.24*size*s)
+     light(0xaf602a,x,y,p.z+.095,.75*size)
+    }
+   }
+  }else{
+   surface.color.set(0xffffff)
+   if(b.stage===15){
+    u.blue.value.copy(palette[0]);u.haze.value.copy(palette[1]);u.sun.value.copy(palette[6])
+   }
+  }
   if(mill)turnMill(mill,groups[1].geometry.attributes.position,still?0:t)
   sky.material.uniforms.drift.value=still?0:t*.021
   sky.material.uniforms.aspect.value=width/height

@@ -78,6 +78,11 @@ export function followPoint(b,width){
    return home+(mid-home)*t*t*(3-2*t)
   }
  }
+ if(b.stage===15&&!b.selected&&b.order!==0){
+  const marshal=b.units.find(u=>u.marshal&&u.hp>0)
+  if(marshal&&b.units.some(v=>v.side===1&&v.type&&Math.abs(v.x-marshal.x)<5))
+   return marshal.x-1.6
+ }
  if(b.selected)return b.selected.x+1
  const home=width<17?-17:-15
  if(b.order===2||b.order===0||b.line!=null&&b.order===1){

@@ -33,8 +33,8 @@ function ranks({units,selected,marked}){
   for(let i=0;i<front.length;i++){
     const u=front[i],p=formation.get(u),chosen=u===selected||u===marked
     const moving=u.moving&&!chosen&&!u.boss
-    const radius=u.boss?.71:u.type===4?.61:.51
-    const row=chosen?1.88:u.boss?0:u.z*1.12
+    const radius=u.marshal?.98:u.boss?.71:u.type===4?.61:.51
+    const row=chosen||u.marshal?1.88:u.boss?0:u.z*1.12
     const reach=u.type===2?2.6:u.type===1?1.56:2.08
     let advance=moving?1.56:u.type===2?2.08:u.range-.77
     for(const v of front){
@@ -50,7 +50,7 @@ function ranks({units,selected,marked}){
       const x=u.x+u.side*offset
       if(offset!==0&&Math.abs(x)>20.85)continue
       for(const z of lanes){
-        if(chosen&&z<1)continue
+        if((chosen||u.marshal)&&z<1)continue
         let cost=offset*offset*.17+Math.abs(z-row)*.048
         // Preserve the marching file as neighbors pass through the line.
         if(p.placed&&moving)cost+=.15*Math.abs(offset*u.side-p.dx)+.06*Math.abs(z-u.z*1.12-p.dz)
@@ -357,6 +357,7 @@ function gatehouse({b,draw,t,still},u){
       piece(5,0x681b14,0,y,depth+.25,.26,.26,.06,Math.PI/4)
     }
     if(u.quietUntil>b.time&&hp>.5)bar(draw,x,4.16,z+1.35,(u.quietUntil-b.time)/9,gilt,2.4,.106)
+    if(u.silentUntil>b.time)bar(draw,x,4.14,z+1.35,(u.silentUntil-b.time)/6,gilt,2.4,.106)
     const beamY=4.57
     if(b.marked===u)for(const a of sides){
       piece(5,0x331811,a*.19,beamY+.54,1.14,.58,.21,.08,a*.58)
@@ -470,7 +471,7 @@ function fighter({draw,b,t,selected,still},u,p){
   const cuttingEdge=oldIron?0xa89880:weapon?0xf9f3dd:silver
   const style=Math.round(phase/2.39)%4
   const hair=axe?0x9b3b14:[0x3c2119,0x94421e,0x281e1a,0x784121][style]
-  const f=(u.boss?1.23:axe?1.145:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
+  const f=(u.marshal?1.35:u.boss?1.23:axe?1.145:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
   const elapsed=b.time-(u.hit??-10),wounded=b.time-(u.flash??-10)
   const blocked=b.time-(u.blocked??-10)
   const parry=(1-smooth((blocked-.055)/.244))*(.82+.18*smooth(blocked/.055))

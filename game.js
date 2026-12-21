@@ -229,6 +229,7 @@ function guide(back,section=0){
   [
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
    ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
+   ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls two guards. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. The centre hits harder.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
@@ -604,7 +605,7 @@ function results(){
  }
  let win=b.result===1,final=win&&b.stage===15
  let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
- let tips=b.stage===4&&b.duel?'Train a Spearman early. Hold near the Knight or drag Bash onto him to throw a javelin.':b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
+ let tips=b.stage===4&&b.duel?'Train a Spearman early. Hold near the Knight or drag Bash onto him to throw a javelin.':b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15&&b.bases[1].dawnAt!=null?'Hold before Aldren’s hammer lands. Time it in the final 0.9 seconds with a melee fighter to stagger him.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
  const setback=recording.setback()
  if(setback)tips=clock(setback.time)+' · '+setback.advice
  const dispatch={3:'The mill turns again. Night Watch unlocked.',6:'The last sleigh crosses the pass.',9:'The grain fleet catches the tide.',12:'Iron rims carry the carts to Kingsford.'}
@@ -842,7 +843,8 @@ function hud(){
  training.setAttribute('aria-label',Math.floor(b.gold)+' gold, '+b.count()+' of '+b.cap+' places used. '+musterReport(b)+(shelter?'. Mining paused':'')+'. Manage training')
  training.classList.toggle('busy',!!upcoming)
  caption($('#gold'),(shelter?'Ⅱ ':'◆ ')+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
- caption($('#level'),b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
+ const commander=b.stage===15&&b.units.find(u=>u.marshal)
+ caption($('#level'),commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
  recruits.forEach((v,i)=>{
  v.disabled=!b.can(i)
  const q=b.queue.filter(a=>a.i===i),a=b.queue[0]
@@ -941,7 +943,9 @@ function frame(now){
   continue
  }
  if(name==='windup'){sound('rally');continue}
- if(name==='repel'){banner('Parried · Aldren is staggered · Attack',2);sound('upgrade');continue}
+ if(name==='escort'){banner('Hammer hit · Guards join the fight',1.8);sound('watch');continue}
+ if(name==='fall'&&victim?.marshal&&!b.result){banner('Aldren fell · Break the gate',2.2);sound('bell')}
+ if(name==='repel'){banner(b.bases[1].silentUntil>b.time&&b.bases[1].hp>0?'Parried · Tower bows silent for 6s':'Parried · Aldren is staggered · Attack',2);sound('upgrade');continue}
  if(name==='hammer'){
   banner(value?'Shields absorbed the hammer':'Aldren broke the line',1.4)
   if(!calm)impactPause=.066
@@ -974,6 +978,7 @@ function frame(now){
  if(name==='stone'){burst('heavy',x,z);sound('heavy',.7);banner(value?'Direct hit · Gate struck':'Stone landed on the road',1.8);continue}
  if(name==='watch')banner(value%4===0?'A captain leads wave '+value:'Wave '+value,1.8)
  if(name==='breach'){banner('Gate breached · +125 gold · Keep repaired');sound('upgrade');burst('heavy',21,0)}
+ if(name==='rally'&&b.stage===15)sound('bell')
  if(name==='rally')banner(b.stage===15?'The Marshal has joined the defense':'Enemy reinforcements at the keep')
  if(name==='horn'){sound('rally');continue}
  if(name==='salvo'){if(victim)sound('watch');banner(value,2.1);continue}

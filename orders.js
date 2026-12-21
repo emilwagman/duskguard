@@ -26,7 +26,7 @@ export function command(b,order){
  b.order=order
 }
 export function encounter(b,dt,add){
- if(b.watch||b.stage<2)return
+ if(b.watch||b.stage<2||b.stage===15&&b.bases[1].hp<=0&&!b.warning)return
  const {stage,time,level}=b
  // Once per battle a province sends a specific reserve. The horn gives
  // the player time to recruit the counter before contact.

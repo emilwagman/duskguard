@@ -259,14 +259,23 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  stepTerrain(b,dt)
  siegeStep(b,dt)
  if(b.queue.length&&(b.queue[0].t-=dt)<=0){add(1,b.queue.shift().i);b.events.push(['train',-20,0])}
- if(!watch&&!rally&&b.bases[1].hp<b.bases[1].max*.52&&[3,6,9,12,14,15].includes(stage)){
+ function sendMarshal(){
+  const leader=add(-1,4,19.5)
+  leader.boss=true;leader.marshal=!b.daily
+  leader.hp=leader.max=b.duel&&!b.daily?1480:880
+  b.bases[1].dawnAt=b.time
+  add(-1,2,20.8)
+  b.events.push(['rally',19.5,0])
+  rally=true
+ }
+ if(!watch&&!rally&&stage===15&&b.bases[1].hp<b.bases[1].max*.52)sendMarshal()
+ if(!watch&&!rally&&b.bases[1].hp<b.bases[1].max*.52&&[3,6,9,12,14].includes(stage)){
  rally=true
- let leader=add(-1,stage===15?4:stage>=6?3:1,19.5)
- if(stage===15){leader.boss=true;leader.marshal=!watch&&!b.daily;leader.hp=leader.max=880}
+ add(-1,stage>=6?3:1,19.5)
  add(-1,stage===3?1:2,20.8)
  b.events.push(['rally',19.5,0])
  }
- if((b.wave-=dt)<=0){
+ if((b.wave-=dt)<=0&&(stage!==15||watch||b.bases[1].hp>0)){
  if(watch){
  b.round++
  b.wave=Math.max(9,18-b.round*.35)
@@ -414,6 +423,16 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  else move(b.order===0?-19.2:(b.line??-12)-(u.type===2?3:0)+u.z*.68)}
  }
  b.units=b.units.filter(u=>{if(u.hp>0)return true;if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side,u]);if(b.selected===u)b.selected=null;return false})
+ // Resolve the final blow before checking for victory. A single tick
+ // of melee can cross both the rally threshold and zero gate health.
+ if(stage===15&&!watch){
+  if(!rally&&b.bases[1].hp<=0)sendMarshal()
+  if(b.duel&&!b.daily&&b.bases[1].hp>0&&b.events.some(e=>e[0]==='hammer'&&!e[3])){
+   const count=Math.min(2,17-b.units.filter(u=>u.side<0).length)
+   for(let j=0;j<count;j++)add(-1,1,20+j*.5)
+   if(count>0)b.events.push(['escort',20,0,count])
+  }
+ }
  if(!b.selected||b.marked?.hp<=0)b.marked=null
  if(b.bases[0].hp<=0||b.oath&&level===5&&b.losses>18)b.result=-1
  else if(watch&&b.bases[1].hp<=0){
