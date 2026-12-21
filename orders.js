@@ -17,6 +17,7 @@ export const captains=[
 ]
 // The briefing must describe the patrols that actually appear in Story.
 export function missionBrief(stage,brief,story){
+ if(!story&&stage===11)return 'Tap Burn ram or send a Knight. Cross with two to stop the second ram.'
  if(!story&&stage===10)return 'Guard the mine with an Archer first. If raiders break through, ring the gold bell, then the blue bell.'
  if(!story&&stage===5)return 'Guard the wagon for 95s. Advance past the mine or use Long shot to silence the lookout.'
  if(!story&&stage===12)return 'Defend for 145s. Break the two rams with Knights or roll a log under their wheels.'

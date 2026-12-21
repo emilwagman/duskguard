@@ -15,7 +15,7 @@ html[data-game-viewport] #atlas {
   width:44px;height:44px;min-height:44px;
   pointer-events:auto;touch-action:manipulation
 }
-#hud .controls button.screen-key{background:none}
+#hud .controls button.screen-key,#atlas .atlas-top button.screen-key{background:none}
 #splash button.screen-key {
   position:absolute;z-index:2;
   right:max(19px,env(safe-area-inset-right));
