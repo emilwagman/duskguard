@@ -955,10 +955,10 @@ function fighter({draw,b,t,selected,still,after=0},u,p){
       else if(blade&&!oldIron&&u.side===1)link(0,0xfff8de,gx+.17*dx,gy+.17*dy,ax,ay,.358,.041)
       else if(armored)link(0,silver,gx+.17*dx,gy+.17*dy,ax,ay,.342,.035)
     }else{
-      part(0,iron,ax,ay,.278,.434,.218,.193,-angle)
-      part(0,plate,ax+dy*.223,ay-dx*.223,.279,.114,.281,.244,-angle)
+      part(0,weapon?edge:iron,ax,ay,.278,.434,.218,.193,-angle)
+      part(0,weapon?cuttingEdge:plate,ax+dy*.223,ay-dx*.223,.279,.114,.281,.244,-angle)
       part(0,weapon?cuttingEdge:trim,ax+dy*.287,ay-dx*.287,.279,.043,.278,.243,-angle)
-      part(3,steel,ax-dy*.259,ay+dx*.259,.269,.408,.193,.196,-angle)
+      part(3,weapon?silver:steel,ax-dy*.259,ay+dx*.259,.269,.408,.193,.196,-angle)
       if(weapon>=2)part(6,gilt,ax-.242*dx,ay-.242*dy,.28,.14,.319,.14,-angle)
       if(weapon===3)part(3,cuttingEdge,ax+.221*dx,ay+.221*dy,.28,.183,.342,.192,-angle)
       part(0,brass,ax,ay,.283,.071,.267,.249,-angle)

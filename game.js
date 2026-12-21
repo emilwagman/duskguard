@@ -16,7 +16,7 @@ import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
 import {battle,roster,stages,troopName} from './battle.js'
-import {raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
+import {fitting,equipment,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
 import {unlock,sound,music,mute,mix} from './audio.js'
@@ -129,21 +129,44 @@ function campaign(){
 }
 map.oncancel=e=>{e.preventDefault();if(visible&&b&&!b.result){map.close();document.body.classList.add("fighting");if(playing)music(b.level)}}
 panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".controls-menu"))music(0);if(map.open||splash.open)panel.close();else if(!visible)title();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
+let fittingView
+function fitGear(track,back=forge,type=track===2?2:1){
+ const {pair,full,limit,type:role}=fitting(save.cleared,armsIndex(),save.perks,track,type)
+ const [left,right]=pair,can=!full&&points()>0
+ const actions={back,role:()=>fitGear(track,back,role+1<limit?role+1:1)}
+ const tabs=equipment.map(([label],i)=>{
+  actions['track'+i]=()=>fitGear(i,back)
+  return '<button id="track'+i+'" aria-pressed="'+(i===track)+'">'+label+'</button>'
+ }).join('')
+ const figures=pair.map(({name},i)=>'<figure><canvas aria-hidden="true"></canvas><figcaption><small>'+(full?(i?'Equipped':'Original'):(i?'Next rank':'Equipped'))+'</small>'+name+'</figcaption></figure>').join('')
+ const sample=role&&limit>2?'<button id="role" aria-label="Show next troop">'+roster[role][0]+' ›</button>':'<b>'+roster[role][0]+'</b>'
+ const stat=['First miner · Gold per load','Health','Damage per hit'][track]
+ const detail=['Every miner earns 1.5 more gold per load.','Your whole company gains 4% of base health.','All fighters gain 4% of base damage.'][track]
+ const cost=can?'<button class="primary" id="equip">Equip · ◆ 1</button>':''
+ const info=full?'Fully upgraded':points()?'◆ '+points()+' available':save.cleared===15?'Reassign points in the Forge':'Next point · '+stages[Math.floor(save.cleared/3)*3+2][0]
+ actions.equip=()=>{
+  if(!can||points()<1||save.perks[track]!==left.rank)return
+  save.perks=[...right.scene.perks]
+  persist();sound('upgrade');vibrate(20);back()
+ }
+ buttons('<section class="fitting"><div class="gear-pair">'+figures+'</div><div class="gear-details"><header><h1>Forge</h1><small>'+info+'</small></header><nav>'+tabs+'</nav><div class="sample">'+sample+'<span>'+stat+'<strong>'+left.value+' → '+right.value+'</strong></span></div><p>'+(full?'All three ranks equipped.':detail)+'</p><footer><button id="back">'+(back===forge?'Back':'Later')+'</button>'+cost+'</footer></div></section>',actions)
+ fittingView={targets:[...panel.querySelectorAll('.gear-pair canvas')],pair}
+}
 function forge(){
  dress(Math.min(save.cleared+1,15))
- const labels=['Deep veins','Tempered armor','Keen edges']
+ const labels=equipment.map(row=>row[0])
  const effects=[' gold per load',' health',' damage']
- const names=[['Steel pick','Brass fittings','Pit lamp'],['Shoulder plates','Steel collars','Gilt trim'],['Honed steel','Bound grips','Masterwork']]
+ const names=equipment.map(row=>row.slice(1))
  const desc=save.perks.map((rank,i)=>{
   const value=n=>'+'+(n*(i?4:1.5))+(i?'%':'')
   if(rank===3||!points())return (rank?names[i][rank-1]:'Base gear')+'<br>'+value(rank)+effects[i]
   return 'Next · '+names[i][rank]+'<br>'+value(rank)+' → '+value(rank+1)+effects[i]
  })
- let html='<section class="forge-layout"><div><small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><button id="colors" class="arms-link">'+emblem(armsIndex())+' Banners</button> <button id="advisers" class="arms-link">Council'+(available(save.adviser,save.cleared)?' · '+allies[save.adviser].name:'')+'</button><p>Earn a point every three stages. Reassign between battles.</p><b>◆ '+points()+' available</b></div><div class="perks">'
+ let html='<section class="forge-layout"><div><small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><button id="colors" class="arms-link">'+emblem(armsIndex())+' Banners</button> <button id="advisers" class="arms-link">Council'+(available(save.adviser,save.cleared)?' · '+allies[save.adviser].name:'')+'</button><p>Tap gear to compare. Earn one point per province.</p><b>◆ '+points()+' available</b></div><div class="perks">'
  let acts={colors:wardrobe,advisers:()=>council()}
  labels.forEach((v,i)=>{
- html+='<button class="wide" id="perk'+i+'" '+(points()<=0||save.perks[i]>=3?'disabled':'')+'>'+icon([0,3,1][i])+'<span><strong>'+v+'</strong>'+desc[i]+'</span><b>'+save.perks[i]+' / 3</b></button>'
- acts['perk'+i]=()=>{if(points()>0){save.perks[i]++;sound('upgrade');persist();forge()}}
+ html+='<button class="wide" id="perk'+i+'">'+icon([0,3,1][i])+'<span><strong>'+v+'</strong>'+desc[i]+'</span><b>'+save.perks[i]+' / 3</b></button>'
+ acts['perk'+i]=()=>fitGear(i)
  })
  html+='</div><div class="forge-actions"><div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Controls</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button>'+(save.cleared?'<button id="letters">Letters</button>':'')+'<button class="primary" id="done">Done</button></div>'
  if(!window.duskguardOffline)html+='<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
@@ -699,7 +722,7 @@ function results(){
  const reward=practiceAfter(b)
  const raid=recording.raidLesson()||recording.hammerLesson()
  const note=raid?'<button id="raid-lesson">Practice ' + (raid.hammer?'hammer':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
- buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0)council(march,b.level-1);else march()},epilogue,letter:()=>letters(b.stage,results)})
+ buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0){const meet=()=>council(march,b.level-1);if(points())fitGear(save.perks.findIndex(v=>v<3),meet);else meet()}else march()},epilogue,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Long shot','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
@@ -1019,6 +1042,17 @@ function hud(){
 function frame(now){
  const dt=Math.min(.1,(now-previous)/1000);previous=now
  requestAnimationFrame(frame)
+ if(fittingView){
+  const v=fittingView
+  if(!panel.open||!v.targets[0].isConnected)fittingView=null
+  else{
+   if(v.size!==viewportRevision&&!document.hidden){
+    v.targets.forEach((canvas,i)=>renderDispatch(canvas,v.pair[i].scene))
+    v.size=viewportRevision;campSize=-1
+   }
+   return
+  }
+ }
  if(lesson){lessonFrame(dt);return}
  if(procession){filmFrame(dt);return}
  if(review){drawReview(dt);return}

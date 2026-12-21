@@ -3,6 +3,8 @@ import {breakShield,impact,openThrust,thrustTarget,advanceCharge,commitAim,loose
 export {equipWoodsman} from './orders.js'
 import {missionBrief,encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
+export const minerLoad=(index,rank)=>[0,34,28,17,9][index]+rank*1.5
+export const outfitted=(base,rank)=>base*(1+rank*.04)
 export const volleyRadius=5.25
 // A quick tap covers the densest group. If groups tie, protect home.
 export function volleyCenter(units){
@@ -169,8 +171,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  function add(side,type,x){
  const [,,hp,damage,range,delay]=roster[type],factor=side===1?1:power
- const max=hp*factor*(side===1?1+perks[1]*.04:1)
- const u={side,type,x:x??-side*20,z:((serial++*7)%11-5)*.32,hp:max,max,damage:damage*factor*(side===1?1+perks[2]*.04:1),range,delay,cd:0,walk:0}
+ const max=side===1?outfitted(hp,perks[1]):hp*factor
+ const u={side,type,x:x??-side*20,z:((serial++*7)%11-5)*.32,hp:max,max,damage:side===1?outfitted(damage,perks[2]):damage*factor,range,delay,cd:0,walk:0}
  b.units.push(u);return u}
  b.bases=[1,-1].map(side=>{const max=side===1?1000:1550+stage*115;return {side,x:-21*side,z:0,hp:max,max,arrows:1.75,type:-1}})
  add(1,0,-16);add(1,1,-13);if(stage>1&&!b.banned(2))add(1,2,-15);else if(b.banned(2))add(1,1,-15);add(-1,1,16)
@@ -494,7 +496,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(Math.abs(goal-u.x)>.1)move(goal)
   else if(u.cd<=0&&(u.load||!shelter)){
    if(u.load){
-    const amount=[0,34,28,17,9][miners]+perks[0]*1.5+(u.rich?(u.digAt!=null?18:12):0)
+    const amount=minerLoad(miners,perks[0])+(u.rich?(u.digAt!=null?18:12):0)
     delete u.digAt;u.rich=false;b.gold+=amount;b.earned+=amount
     b.events.push(["gold",u.x,u.z,amount])
    }

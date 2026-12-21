@@ -673,3 +673,36 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
 #panel #raid-lesson{background:linear-gradient(#ffebae,#dca453);color:#311d0b;font:700 15px Georgia,serif;padding:5px 12px;min-height:44px}
 #panel #raid-lesson{text-shadow:0 1px #fff3c1}
 #review #rehearsal button[hidden]{display:none}
+
+/* The two fittings use the same camera and equipment as the company. */
+#panel:has(.fitting){width:min(96vw,865px);padding:clamp(10px,2vw,20px)}
+.fitting{display:grid;grid-template-columns:1.04fr 1fr;gap:16px;align-items:center}
+.gear-pair,.gear-details header,.gear-details nav,.gear-details footer,.gear-details .sample{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.gear-pair figure{margin:0;flex:1;min-width:0;background:#0d1626;border:1px solid #85704e;overflow:hidden;border-radius:6px}
+.gear-pair figure+figure{border-color:#f6cb70}
+.gear-pair canvas{width:100%;height:min(33vw,47dvh,230px);display:block}
+.gear-pair figcaption{padding:9px 0;font:700 clamp(13px,1.9vw,17px) Georgia,serif;color:#ffebbe}
+#panel .gear-pair small{display:block;color:#b8c5d8;font:600 11px system-ui;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px}
+#panel .gear-pair figure+figure small{color:#ffd47d}
+#panel .gear-details h1{font-size:24px;margin:0}
+#panel .gear-details h1:after{display:none}
+#panel .gear-details button{font-size:15px;min-height:44px;padding:5px 10px}
+#panel .gear-details nav{margin:10px 0}
+#panel .gear-details nav button{flex:1;align-self:stretch;padding:6px 4px;font-size:14px;line-height:1.16}
+#panel .gear-details nav [aria-pressed=true]{color:#ffe09f;background:linear-gradient(#493627,#271a13);border-color:#ffd17b}
+.gear-details .sample{border-block:1px solid #cfad6f56;padding:9px 0;color:#e3ddcf;font-size:14px}
+.gear-details .sample strong{display:block;text-align:right;font-size:18px;color:#ffdc91}
+#panel .gear-details p{font-size:14px;margin:8px 0}
+#panel .gear-details footer button{flex:1}
+@media(max-aspect-ratio:6/5),(max-width:615px) and (min-height:485px){
+ #panel:has(.fitting){width:min(96vw,445px)}
+ .fitting{grid-template-columns:1fr;gap:10px}
+ .gear-pair canvas{height:min(43vw,29dvh,205px)}
+}
+@media(max-height:380px){
+ #panel:has(.fitting){padding:9px}
+ .fitting{gap:10px;grid-template-columns:1fr 1.2fr}
+ #panel .gear-details button,#panel .gear-details nav button{font-size:13px;padding:4px;min-height:39px}
+ #panel .gear-details nav,#panel .gear-details p{margin:5px 0}
+ .gear-details .sample{padding:4px 0}
+}

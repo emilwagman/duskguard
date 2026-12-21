@@ -1,5 +1,5 @@
 import {liveries,embroider} from './heraldry.js'
-import {stages,roster} from './battle.js'
+import {stages,roster,minerLoad,outfitted} from './battle.js'
 const {cos,sin,PI}=Math
 // Use the very same progression and kit as the next campaign battle.
 // These poses are independent of any suspended battle or saved checkpoint.
@@ -120,4 +120,30 @@ export function portraitPose(b,time){
   u.impactAt=u.windAt+1.23
   u.hit=phase>=1.78?u.impactAt:undefined
  }
+}
+
+// Compare like with like. Both portraits use the same province, livery,
+// stance and other equipment. A capped track compares base to equipped.
+export const equipment=[
+ ['Deep veins','Steel pick','Brass fittings','Pit lamp'],
+ ['Tempered armor','Shoulder plates','Steel collars','Gilt trim'],
+ ['Keen edges','Honed steel','Bound grips','Masterwork']
+]
+export function fitting(cleared,arms,perks,track,type){
+ const stage=Math.min(15,cleared+1),limit=stages[stage-1][2]
+ if(!track)type=0
+ else if(!Number.isInteger(type)||type<1||type>=limit)type=1
+ const rank=perks[track],full=rank===3
+ const pair=[full?0:rank,full?rank:rank+1].map(n=>{
+  const kit=[...perks]
+  kit[track]=n
+  const scene=portrait(stage,arms,kit,type,1)
+  scene.fitting=true
+  const u=scene.units[0]
+  u.marshal=u.boss=false
+  if(type===2)portraitPose(scene,1.52)
+  const amount=track===0?minerLoad(1,n):outfitted(roster[type][track===1?2:3],n)
+  return {scene,rank:n,name:n?equipment[track][n]:'Base gear',value:Math.round(amount*100)/100}
+ })
+ return {type,limit,full,pair}
 }

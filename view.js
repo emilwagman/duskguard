@@ -622,9 +622,9 @@ export function renderDispatch(target,b){
  if(target.width!==sw||target.height!==sh){target.width=sw;target.height=sh}
  setRoad(b.level)
  const hero=b.units[0],ratio=w/h
- const H=Math.max(hero.marshal?4.6:hero.type===4?3.8:3.15,(hero.ram?15:hero.type===3?10:7.7)/ratio)
+ const H=b.fitting?Math.max(hero.type===4?3.5:hero.type===3?3.14:2.86,(hero.type===3?3.6:2.62)/ratio):Math.max(hero.marshal?4.6:hero.type===4?3.8:3.15,(hero.ram?15:hero.type===3?10:7.7)/ratio)
  const W=H*ratio
- const x=-W*(hero.ram?.30:hero.side===1?.285:.32),y=H*.415,t=b.time
+ const x=b.fitting?(hero.type===3?.85:.32):-W*(hero.ram?.30:hero.side===1?.285:.32),y=H*(b.fitting?.444:.415),t=b.time
  const lens=portraitCamera
  Object.assign(lens,{left:-W/2,right:W/2,top:H/2,bottom:-H/2})
  lens.updateProjectionMatrix();lens.position.set(x,y+10,40);lens.lookAt(x,y,0)
@@ -632,7 +632,7 @@ export function renderDispatch(target,b){
  for(const m of decals)m.count=0
  trails.begin();trails.end()
  const ctx={b,t,draw,light,still,portrait:true,focus:x,width:W,height:H,beginFighter(u,p){shadow(p.x,p.z,1.62,.87)}}
- landscape({...ctx,rise:y-H*.126})
+ landscape({...ctx,rise:b.fitting?.43:y-H*.126})
  terrain(ctx)
  actors(ctx)
  if(hero.type===2&&t-hero.hit<.34){
