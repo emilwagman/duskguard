@@ -187,17 +187,20 @@ function casualties(b,dt){
   poses.delete(u)
   if(!b.units.includes(u)&&fallen.length<6){
    if(u.contactAt===u.flash&&u.contactSide)p.side=u.contactSide
+   // A Knight sweeps the two ranks apart. Vary landing time by depth
+   // so the line does not hit the road as one rigid piece.
+   p.launch=u.sweptAt!=null&&u.sweptAt===u.flash?.48+.18*sin(3*p.z+p.x):0
    p.age=0;fallen.push(p)
   }
  }
  for(const p of fallen){
-  const age=p.age+=dt,drop=clamp(age/.41)
+  const age=p.age+=dt,duration=.41+.28*p.launch,drop=clamp(age/duration)
   const angle=p.side*(drop*drop*(2-drop)*PI*.5-.115*Math.sin(drop*PI))
   const sn=sin(angle),cs=cos(angle)
-  const landing=.12+.08*Math.abs(sin(16*(age-.41)))*clamp(1-(age-.41)*4)
-  const base=(age<.41?.12:landing)*drop-clamp((age-.96)/.45)*1.24
-  const x=p.x-p.side*.42*drop
-  if(age>=.41&&age-dt<.41)dust(x-p.side,p.z,.13,1.54)
+  const landing=.12+.08*Math.abs(sin(16*(age-duration)))*clamp(1-(age-duration)*4)
+  const base=4*drop*(1-drop)*p.launch+(age<duration?.12:landing)*drop-clamp((age-.96)/.45)*1.24
+  const x=p.x-p.side*(.42+1.49*p.launch)*drop
+  if(age>=duration&&age-dt<duration)dust(x-p.side,p.z,.13,1.54+p.launch)
   if(age<1.17)shadow(x-p.side*drop,p.z,2+1.01*drop,1.09)
   for(let k=0;k<p.count*10;k+=10){
    const a=p.parts,xx=a[k+2],yy=a[k+3]
@@ -316,6 +319,16 @@ function aimGuide({selected,aim,result}){
    draw(5,shade,to.x,land+(4.56-z)*.25,4.56,.66,.102,.04,s*PI/4)
   }
   return
+ }
+ // Small chevrons mark secondary targets without hiding their weapons.
+ for(const v of aim.sweep||[]){
+  if(v===target)continue
+  const p=actorPosition(v)
+  const y=v.type===-1?4.7:(p.crown??2.6)+.52
+  for(const s of [-1,1]){
+   draw(5,ink,p.x+s*.118,y+1.13,4.52,.41,.178,.035,s*.63)
+   draw(5,shade,p.x+s*.118,y+1.155,4.58,.33,.097,.04,s*.63)
+  }
  }
  // The broken circle is on the road, with an outlined pair of brackets
  // at chest height to identify the precise target in a dense scrum.

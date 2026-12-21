@@ -24,7 +24,7 @@ export function earnedDrills(cleared){
 const exercises={
  2:['Shoot over the guard. Tap the red archer.','In battle, select your Archer and drag Long shot past the guard.'],
  3:['Throw a javelin at the knight.','A javelin hits knights especially hard. Keep spears in front.'],
- 4:['Charge the middle of the line.','A charge can hit four foes. Lead with knights against gates.']
+ 4:['Tap the last soldier to hit all four.','Four down! Charge the rear of a packed line.']
 }
 export function drill(type,arms=0){
  const stage=stages.findIndex(row=>row[2]===type+1)+1
@@ -43,11 +43,12 @@ export function drill(type,arms=0){
   target=place(-1,2,3.55,-.4)
  }else if(type===3)target=place(-1,4,2.9,0)
  else{
-  place(-1,1,.9,-1.2)
-  target=place(-1,1,1.9,0)
-  place(-1,1,2.85,1.2)
+  place(-1,1,-.75,-1.3)
+  place(-1,1,.45,.8)
+  place(-1,1,1.66,-1.3)
+  target=place(-1,1,2.8,.8)
  }
- let fired=false,done=false,success=false
+ let fired=false,done=false,success=false,hitCount=0
  // A tap on a stationary foe shows the same guide as a dragged shot.
  // Aimed releases and the moving rescue need no additional wind-up.
  let drawing=null
@@ -89,12 +90,13 @@ export function drill(type,arms=0){
   hero.moving=false
   done=true
   const hits=state.units.filter(u=>u.hp<u.max)
-  success=type===4?hits.length===3:hits.includes(target)
+  hitCount=hits.length
+  success=type===4?hitCount===4:hits.includes(target)
   for(const u of hits)if(u.hp<=0)state.events.push(['fall',u.x,u.z,u.side,u])
   state.units=state.units.filter(u=>u.hp>0)
  }
  return {state,fire,draw,step,get success(){return success},skill:aimedSkills[type],get fired(){return fired},get done(){return done},
- get message(){return !done?type===2&&fired?'Arrow away!':exercises[type][0]:success?exercises[type][1]:type===2?'You hit the guard. Aim at the archer behind him.':'Aim for the center to hit all three.'}}
+ get message(){return !done?type===2&&fired?'Arrow away!':exercises[type][0]:success?exercises[type][1]:type===2?'You hit the guard. Aim at the archer behind him.':hitCount+' of 4 · Aim farther back.'}}
 }
 
 // A second, optional shot after Westford. Freeze the economy and recruits.

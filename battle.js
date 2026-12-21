@@ -69,7 +69,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(stage===4&&b.duel)b.brief='Train a Spearman. Hold against the charging Knight or throw a javelin before he strikes.'
  // Separate the crossing signal from the first gate horn.
  if(stage===7&&b.duel)b.muster=58
- if(stage===8&&b.duel)b.brief='Four swordsmen charge together. Use Volley on the group and send a Knight to break their line.'
+ if(stage===8&&b.duel)b.brief='Tap Hold. Save ◆ 345 for a Knight, then drag Crush into the back row. Volley can also hit the group.'
  if(stage===11&&b.duel)b.brief='A ram is coming. Attack it with Knights. Hold the flag with two troops to stop the second ram.'
  if(stage===13&&b.duel)b.brief='At 1:00 their trebuchet fires every 20s. Keep two fighters across the ford to stop it.'
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})

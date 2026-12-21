@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {capeCharge,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -595,7 +595,7 @@ function openLesson(second=false){
  hint.textContent=lesson.message
  practice.textContent=lesson.skill
  practice.disabled=false
- $('#lesson-help').textContent=lesson.steel?'Tap Hold just before his sword lands.':lesson.rescue?'Tap the Woodsman or use Long shot.':type===2?'Or drag Long shot onto your target.':'Tap to try it or drag onto a foe.'
+ $('#lesson-help').textContent=lesson.steel?'Tap Hold just before his sword lands.':lesson.rescue?'Tap the Woodsman or use Long shot.':type===2?'Or drag Long shot onto your target.':type===4?'Drag Charge to preview the hit count.':'Tap to try it or drag onto a foe.'
  prepare(lesson.state.level);scout(0)
  sound('upgrade')
  practice.focus({preventScroll:true})
@@ -630,10 +630,10 @@ function drawBow(index){
  vibrate(7)
 }
 yard.onclick=e=>{
- if(!lesson||lesson.done||lesson.fired||lesson.state.aim||lesson.state.selected?.type!==2||e.target!==yard)return
+ if(!lesson||lesson.done||lesson.fired||lesson.state.aim||![2,4].includes(lesson.state.selected?.type)||e.target!==yard)return
  const state=lesson.state
  const {unit}=pick(e,{units:state.units.filter(v=>v.side===-1)})
- if(unit)(lesson.rescue?trySkill:drawBow)(state.units.indexOf(unit))
+ if(unit)(lesson.rescue||state.selected.type===4?trySkill:drawBow)(state.units.indexOf(unit))
 }
 practice.onclick=()=>{
  if(lesson.done)openLesson(!!lesson.rescue||lesson.success&&lesson.state.selected.type===2)
@@ -657,7 +657,7 @@ function lessonFrame(dt){
   const next=lesson.success&&!lesson.rescue&&state.selected.type===2
   vibrate(20);practice.disabled=false
   practice.textContent=next?'Save Nell':lesson.success?'Play again':'Try again'
-  $('#lesson-help').textContent=lesson.steel?'From Windmill Hill onward · One counter per sword per parry.':next?'Save Rowan’s sister to light her lamp in camp.':lesson.rescue?lesson.success?'One Long shot stops a Woodsman.':'Shoot before the axe falls.':'In battle, select your troop and drag its skill.'
+  $('#lesson-help').textContent=lesson.steel?'From Windmill Hill onward · One counter per sword per parry.':next?'Save Rowan’s sister to light her lamp in camp.':lesson.rescue?lesson.success?'One Long shot stops a Woodsman.':'Shoot before the axe falls.':state.selected.type===4?'In battle, drag Crush to charge.':'In battle, select your troop and drag its skill.'
   if(lesson.rescue&&lesson.success&&!save.lamp){save.lamp=true;persist()}
   if((lesson.steel||lesson.rescue)&&lesson.success)sound('upgrade')
  }
@@ -834,6 +834,7 @@ function commitTap({unit,x}){
   else if(unit.type===3&&b.units.some(v=>v.rushing))banner('Drag Bash to the Knight to throw a javelin',2.4)
   else if(unit.type===2&&b.bases[1].signal&&unit.x>=8)banner('Drag Long shot to the red banner · Fewer arrows for 9s',2.8)
   else if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
+  else if(unit.type===4)banner('Drag Crush to charge · Aim for the back row',2.8)
   else if(unit.type===1)banner(b.stage===1?'Cleave up close · Tap again when it turns gold':'Tap past a nearby foe to flank · Drag Cleave to lunge',2.4)
   else banner('Tap to '+skills[unit.type]+' · Drag for '+aimedSkills[unit.type],2.4)
  }else if(b.selected){begin();lead('move',x)}
@@ -965,7 +966,9 @@ function hud(){
  const commander=b.stage===15&&b.units.find(u=>u.marshal)
  caption($('#level'),commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):(b.daily?'Daily':b.stage)+' · '+b.name)
  const wall=b.stage===7&&b.units.some(u=>u.pavise)
- const support=playing&&!b.result&&(wall?1:b.patrolCounter())
+ const musterKnight=b.stage===8&&b.duel&&!b.daily&&b.time<16&&b.can(4)&&
+  !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)
+ const support=playing&&!b.result&&(musterKnight?4:wall?1:b.patrolCounter())
  recruits.forEach((v,i)=>{
  v.classList.toggle("support",support>0&&support===i)
  v.disabled=!b.can(i)
@@ -1042,7 +1045,7 @@ function frame(now){
  let time=b.time
  b.step(1/30);recording.step()
  if(time<165&&b.time>=165&&(!b.duel||b.daily))banner('Treasury · Gold income increased')
- for(let [name,x,z,value,victim] of b.events){
+ for(let [name,x,z,value,victim,hits] of b.events){
  if(name==='ore'){sound('forge');vibrate(17);burst('ore',x,z);continue}
  if(name==='gold'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
  const label=document.createElement('span')
@@ -1072,7 +1075,8 @@ function frame(now){
  if(name==='ally')continue
  if(name==='direct'){
   if(value===3&&(victim?.staggerUntil>b.time||victim?.shatteredAt===b.time))continue
-  if(victim?.outrider&&victim.hp<=0){sound('upgrade');banner(b.units.some(u=>u.caller&&u.hp>0&&u.callAt==null)?'Archer down · Keep Will alive':'Archer down · Your line can advance',2.2)}
+  if(value===4&&hits>1&&!b.warning)banner('Charge · '+hits+' hit',1.3)
+  else if(victim?.outrider&&victim.hp<=0){sound('upgrade');banner(b.units.some(u=>u.caller&&u.hp>0&&u.callAt==null)?'Archer down · Keep Will alive':'Archer down · Your line can advance',2.2)}
   else if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+(victim?.woodsman&&victim.hp<=0?' · Woodsman down':' · Hit'),1.1)
   if(!calm)impactPause=.05
   vibrate(19);continue
@@ -1110,7 +1114,7 @@ function frame(now){
  if(name==='wall'){banner('Tower shields · Train Swordsmen',3.3);sound('watch');continue}
  if(name==='deflected'){if(!b.warning)banner('Arrows blocked · Use swords or javelins',2);sound('block');continue}
  if(name==='shatter'){shieldBreak();continue}
- if(name==='coast'){sound('watch');banner('Four swordsmen coming · Fire Volley when they group',3.6);continue}
+ if(name==='coast'){sound('watch');banner('Four swords coming · Save ◆ 345 for a Knight',3.6);continue}
  if(name==='woodsman'){sound('watch');if(!b.warning)banner('Woodsman coming · Aim Long shot at the axe',3.3);continue}
  if(name==='chop'){if(value>=2&&!b.warning)banner('Axe hit '+(value+1)+' · Train Archers',1.65);continue}
  if(name==='scouts'){sound('watch');continue}
@@ -1166,6 +1170,7 @@ function frame(now){
  }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
  }
+ if(playing&&capeCharge(b))banner(b.selected?'Drag Crush onto the back row':'Tap your Knight · Four in reach',.2)
  const support=playing&&!b.result&&!b.aim&&b.patrolCounter()
  if(support&&b.wave<=6){
   const threat=support===2?'Woodsmen':'Shields'

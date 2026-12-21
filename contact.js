@@ -202,7 +202,7 @@ export function attack(b,u,target){
 // frame after resuming a checkpoint. Reviews retain their chosen speed.
 export function liveRate(b,preferred){
  if(b.aim)return .35
- if(preferred===2&&thrustTarget(b))return 1
+ if(preferred===2&&(thrustTarget(b)||capeCharge(b)))return 1
  if((b.stage===1||b.stage===3&&b.duel&&!b.daily)&&b.warning>0||b.stage===10&&(mineOrder(b)!=null||b.time-b.terrain?.cover<.85))return 1
  return preferred===2&&(b.stage===15||b.stage===4||b.stage===5)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
 }
@@ -230,9 +230,7 @@ export function commitAim(b,index){
   u.hit=b.time
  }else{
   u.chargeGate=v.type===-1
-  const gap=v.x-u.x
-  const stop=u.range*.78+(v.type===-1?1.5:0)
-  u.charge=u.x+Math.sign(gap)*Math.max(0,Math.abs(gap)-stop)
+  u.charge=chargeStop(u,v)
  }
  return true
 }
@@ -261,6 +259,26 @@ export function thrustTarget(b){
  }
  return target
 }
+function chargeStop(u,v){
+ const gap=v.x-u.x
+ return u.x+Math.sign(gap)*Math.max(0,Math.abs(gap)-u.range*.78-(v.type===-1?1.5:0))
+}
+// Preview the current formation, then recheck on impact. Defenders can move.
+function chargeTargets(b,u,stop,aimX){
+ return [...b.units,b.bases[1]].filter(v=>v?.side===-1&&v.hp>0&&Math.abs(v.x-stop)<=u.range+.55+(v.type===-1?1.5:0))
+  .sort((a,c)=>Math.abs(a.x-aimX)-Math.abs(c.x-aimX)).slice(0,u.type===4?4:3)
+}
+export function chargePreview(b,u,v){
+ if(!inReach(u,v)||u.type!==4)return []
+ return chargeTargets(b,u,chargeStop(u,v),v.x)
+}
+// Only cue the opening pack when a real four-person charge is available.
+export function capeCharge(b){
+ if(b.stage!==8||!b.duel||b.daily||b.time<12||b.time>27||b.result||b.warning||b.time<b.skillReady||b.aim)return
+ const knight=b.selected||b.units.find(u=>u.side===1&&u.type===4&&u.hp>0)
+ if(knight?.type!==4||knight.charge!=null)return
+ return b.units.find(v=>chargePreview(b,knight,v).filter(t=>t.type>0).length===4)
+}
 export function advanceCharge(b,u,dt){
  const dx=u.charge-u.x
  u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*11)
@@ -268,15 +286,15 @@ export function advanceCharge(b,u,dt){
  if(Math.abs(dx)>dt*11)return
  delete u.charge
  u.directAt=b.time;u.hit=b.time;u.cd=Math.max(u.cd,.38)
- const victims=[...b.units,b.bases[1]].filter(v=>v.side===-1&&v.hp>0&&Math.abs(v.x-u.x)<=u.range+.55+(v.type===-1?1.5:0))
- victims.sort((a,c)=>Math.abs(a.x-u.aimX)-Math.abs(c.x-u.aimX))
- for(const v of victims.slice(0,u.type===4?4:3)){
+ const victims=chargeTargets(b,u,u.x,u.aimX)
+ for(const v of victims){
   if(u.type===1)breakShield(b,v)
   hurt(b,v,u.damage*(v.type===-1&&u.type===4?2.45:1.55),'heavy',u.x)
+  if(u.type===4&&v.hp<=0&&v.type>0&&!v.ram)v.sweptAt=b.time
   openThrust(b,u,v)
   if(u.type===4&&v.type===-1&&u.chargeGate)assist(b,'charge',v)
  }
- if(victims.length)b.events.push(['direct',victims[0].x,victims[0].z,u.type])
+ if(victims.length)b.events.push(['direct',victims[0].x,victims[0].z,u.type,null,victims.length])
 }
 
 // Tapping Hold stops our advance. Count only the enemy's travel time,
