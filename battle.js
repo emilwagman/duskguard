@@ -65,6 +65,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  Object.assign(b,{oath:oath&&!watch,line:null,blocks:0,sent:false,muster:[0,0,45,56,61,72][level],salvo:stage===2?18:32,warning:0,targetX:0})
  b.duel=stage>=2&&!watch&&!b.defend&&!b.clock&&!b.oath&&difficulty>0
+ if(stage===3&&b.duel)b.brief='At the horn, Hold until the arrows land. A hit brings a Woodsman. A second hit can bring an extra sword.'
  if(stage===4&&b.duel)b.brief='Train a Spearman. Hold against the charging Knight or throw a javelin before he strikes.'
  if(stage===8&&b.duel)b.brief='Four swordsmen charge together. Use Volley on the group and send a Knight to break their line.'
  if(stage===11&&b.duel)b.brief='A ram is coming. Attack it with Knights. Hold the flag with two troops to stop the second ram.'
