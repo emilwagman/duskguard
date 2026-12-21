@@ -17,7 +17,7 @@ import {drill,recruitAfter} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
 import {battle,roster,stages} from './battle.js'
 import {cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
-import {atlas} from './atlas.js'
+import {atlas,milestones} from './atlas.js'
 import {unlock,sound,music,mute,mix} from './audio.js'
 const $=s=>document.querySelector(s),panel=$('#panel'),map=$('#atlas')
 let save={cleared:0,perks:[0,0,0],best:{},difficulty:1,muted:false}
@@ -95,10 +95,30 @@ function buttons(html,actions){
  }
  if(!panel.open)panel.showModal();panel.scrollTop=0
 }
+function rewards(select,stars,seals){
+ const actions={back:()=>panel.close()}
+ const skills={2:'Shoot past the front line',3:'Stop Knights with a javelin',4:'Charge through a crowd'}
+ const arrowFan='<svg viewBox="0 0 52 52" aria-hidden="true">'+[-24,0,24].map(angle=>'<g transform="rotate('+angle+' 26 40)"><path d="M26 41V10" stroke="#f8d493" stroke-width="2.7"/><path d="M26 2L20 16L26 13L32 16Z" fill="#fff1cd"/><path d="M25 37L21 33V43L25 48ZM27 37L31 33V43L27 48Z" fill="#88b8ef"/></g>').join('')+'</svg>'
+ const prizes=milestones(stages)
+ const nextStage=prizes.find(m=>m.n>save.cleared)?.n
+ const rows=prizes.map(({n,type,forge,volley,watch})=>{
+  const held=n<=save.cleared
+  const ally=forge?allies[n/3-1]:null
+  const art=type?bust(type,n+1):ally?portrait(n/3-1):volley?arrowFan:emblem(armsIndex())
+  const name=type?roster[type][0]+' · ◆ '+roster[type][1]:volley?'Volley':ally?ally.name+' · '+ally.skill:'First light'
+  const extras=[type?skills[type]:volley?'Call down arrows every 18s':ally?ally.tip.replace(/\.$/,''):'The convoy comes home',watch?'Night Watch':null,forge?'Forge +1':null].filter(Boolean)
+  if(type&&ally)extras.push(ally.name+' joins your council')
+  actions['prize'+n]=()=>{panel.close();select(n)}
+  return '<button id="prize'+n+'" data-earned="'+held+'"><span class="prize-art">'+art+'</span><span><small>'+(held?'✓ ':n===nextStage?'Next · ':'')+n+' · '+stages[n-1][0]+'</small><strong>'+name+'</strong>'+extras.join(' · ')+'</span><b>›</b></button>'
+ }).join('')
+ buttons('<section class="prizes"><header><div><small>★ '+stars+' / 45 · '+seals+' / 15 oath seals</small><h1>Campaign rewards</h1></div><button id="back">Back</button></header><p>Win to earn these rewards. Tap a battle to find it on the map.</p><div class="prize-list">'+rows+'</div></section>',actions)
+ const list=$('.prize-list'),next=list.querySelector('[data-earned="false"]')
+ if(next)list.scrollTop=next.offsetTop
+}
 function campaign(){
  music(0);panel.close();splash.close();document.body.classList.remove("fighting")
  let resume=visible&&b&&!b.result
- let root=atlas({shield:emblem(armsIndex()),onTitle:title,best:save.best,available:points(),stages,cleared:save.cleared,current,onPlay:(n,oath)=>{map.close();start(n,null,false,oath)},onForge:()=>forge(),onBack:resume?()=>{map.close();document.body.classList.add("fighting");if(playing)music(b.level)}:null})
+ let root=atlas({shield:emblem(armsIndex()),onTitle:title,best:save.best,available:points(),stages,cleared:save.cleared,current,onPlay:(n,oath)=>{map.close();start(n,null,false,oath)},onForge:()=>forge(),onRewards:rewards,onBack:resume?()=>{map.close();document.body.classList.add("fighting");if(playing)music(b.level)}:null})
  map.replaceChildren(root)
  if(!map.open)map.showModal()
 }

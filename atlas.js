@@ -19,15 +19,26 @@ function standard(i,held){
     <path d="${charters[i][1]}" fill-rule="evenodd" fill="var(--device)" stroke="var(--device)" stroke-width="${i===0?1.15:.3}" stroke-linejoin="round"/>
     ${studs}</svg>`
 }
-// Benefits start at the named stage. Forge points and Night Watch are
-// awarded after victory, so their wording is deliberately different.
-const recruits={2:'Archers',4:'Spearmen',6:'Volley',8:'Knights'}
-function reward(n,cleared){
+// A recruit is earned by winning the last stage with the smaller roster.
+export function milestones(stages){
+  const list=[]
+  for(let n=1;n<=stages.length;n++){
+    const type=stages[n]?.[2]>stages[n-1][2]?stages[n][2]-1:null
+    const forge=n%3===0,volley=n===5,watch=n===3
+    if(type||forge||volley)list.push({n,type,forge,volley,watch})
+  }
+  return list
+}
+const company={2:'Archers',3:'Spearmen',4:'Knights'}
+export function reward(n,cleared,list){
   if(n<=cleared)return ''
-  if(recruits[n])return (n===cleared+1?'New · ':'Unlocks here · ')+recruits[n]
-  if(n===3)return 'Win · Forge +1 & Night Watch'
-  if(n%3===0)return 'Win · Forge +1'
-  if(recruits[n+1])return 'Next · '+recruits[n+1]
+  const win=list.find(m=>m.n===n)
+  const earned=list.find(m=>m.n===n-1)
+  if(win?.type)return 'Win for '+company[win.type]+(win.forge?' + Forge':'')
+  if(win?.volley)return 'Win for Volley'
+  if(earned?.volley)return (n===cleared+1?'New · ':'')+'Volley · Win for Forge +1'
+  if(win?.forge)return 'Win for Forge +1'
+  if(earned?.type)return (n===cleared+1?'New · ':'Unlocks here · ')+company[earned.type]
   return ''
 }
 const style=`
@@ -226,6 +237,37 @@ const style=`
   #atlas .record[data-report=yes]{font-size:13px}
 }
 
+#atlas .atlas-top .ledger{margin:0;gap:12px}
+@media(max-width:850px){#atlas .atlas-top .ledger span{display:none}}
+@media(orientation:portrait) and (max-width:560px){
+ #atlas .atlas-shell{grid-template-rows:auto minmax(0,1fr) min(44dvh,calc(252px + 9dvh))}
+ #atlas .atlas-shell .brief{align-self:stretch;max-height:none;display:flex;flex-direction:column}
+ #atlas .brief>*{flex-shrink:0}
+ #atlas .atlas-shell .launch{margin-top:auto}
+ #atlas .brief .objective,#atlas .brief .oath{margin-bottom:5px}
+ #atlas .atlas-shell .brief[data-replay=no] .feat:not(:empty){display:block;font-size:12px;margin:0 0 6px}
+}
+@media(orientation:portrait) and (max-width:560px) and (max-height:740px){
+ #atlas .atlas-shell{grid-template-rows:auto minmax(0,1fr) min(44dvh,278px)}
+}
+@media(orientation:portrait) and (max-width:560px) and (max-height:650px){
+ #atlas .atlas-shell{grid-template-rows:auto minmax(0,1fr) min(44dvh,238px)}
+}
+@media(max-width:404px){
+ #atlas .atlas-shell .atlas-top .wordmark{display:none}
+ #atlas .atlas-shell .atlas-top .dispatch{min-width:0}
+ #atlas .atlas-shell .atlas-top .counter{display:block;white-space:normal;line-height:1.2;font-size:10px}
+ #atlas .atlas-shell .atlas-top .counter span{display:none}
+ #atlas .atlas-shell .atlas-top button.ledger{display:flex;padding-inline:6px}
+}
+@media(max-width:349px){
+ #atlas .atlas-shell .atlas-top .dispatch{display:none}
+ #atlas .atlas-shell .atlas-top{justify-content:space-between}
+}
+@media(min-width:405px) and (max-width:620px){
+ #atlas .atlas-top .ledger{display:flex}
+}
+
 `
 
 const make=(tag,cls,content='')=>{
@@ -244,16 +286,21 @@ const seal=`<svg viewBox="0 0 30 36" aria-hidden="true">
   <circle cx="15" cy="14" r="10.5" stroke="#ffca72" stroke-width="1.5" fill="#841e24"/>
   <path fill="#ffe4a0" d="M7.5 10L12 13L15 7L18 13L22.5 10L21 18H9ZM9 19H21V21H9Z"/>
 </svg>`
-export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onBack,onTitle,best={},available=0}){
+export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onRewards,onBack,onTitle,best={},available=0}){
+  const list=milestones(stages)
   let selected=Math.min(stages.length,Math.max(1,current||1))
   const root=make('div','atlas-shell')
   root.append(make('style','',style))
   const banner=make('div','atlas-top','<div class="crest">'+shield+'</div><div class="dispatch"><div class="wordmark">DUSKGUARD</div><div class="counter"><span>'+cleared+'/'+stages.length+' battles · </span>'+Math.floor(cleared/3)+'/5 provinces</div></div>')
   const score=stages.slice(0,cleared).reduce((total,_,i)=>total+Math.min(3,Math.max(1,Number(best[i+1]?.stars)||1)),0)
   const seals=stages.slice(0,cleared).filter((_,i)=>best[i+1]?.oath).length
-  const ledger=make('div','ledger',`<span><b>★</b>${score} / ${stages.length*3}</span><span>${seal}${seals} / ${stages.length}</span>`)
-  ledger.title=score+' battle stars · '+seals+' oath seals'
+  const ledger=make('button','ledger',`Rewards<span><b>★</b>${score} / ${stages.length*3}</span><span>${seal}${seals} / ${stages.length}</span>`)
+  ledger.title='Campaign rewards · '+score+' battle stars · '+seals+' oath seals'
   ledger.setAttribute('aria-label',ledger.title)
+  ledger.onclick=()=>onRewards?.(n=>{
+    selected=n;sworn=report=false;refresh()
+    pins[n-1].focus?.({preventScroll:true})
+  },score,seals)
   banner.append(ledger)
   const forge=make('button','smith',hammer+'Forge')
   if(available>0){
@@ -325,7 +372,7 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onBack
     if(vista.dataset.region!==url){vista.dataset.region=url;vista.src=url}
     const seconds=Math.floor(best[selected]?.time)
     foe.innerHTML='<span class="portrait-medal commander-'+province+'"></span><span>'+captains[province][0]+'</span>'
-    const benefit=reward(selected,cleared)
+    const benefit=reward(selected,cleared,list)
     record.dataset.benefit=benefit?'yes':'no'
     panel.dataset.replay=selected<=cleared?'yes':'no'
     panel.dataset.sworn=sworn?'yes':'no'
@@ -352,9 +399,11 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onBack
     const w=land.clientWidth,h=land.clientHeight
     if(!w||!h||(w===lastWidth&&h===lastHeight))return
     lastWidth=w;lastHeight=h
-    const {drawing,points,size}=illustrate(w,h,cleared)
+    // A shorter briefing changes the land area, not the device orientation.
+    const wide=root.clientWidth>=root.clientHeight
+    const {drawing,points,size}=illustrate(w,h,cleared,wide)
     art.innerHTML=drawing
-    const wide=w>=h,along=Math.max(w,h),across=Math.min(w,h)
+    const along=wide?w:h,across=wide?h:w
     const reach=Math.max(40,Math.floor(Math.min(62,along*.134,across*.16)))
     const diameter=Math.min(reach-14,Math.max(21,Math.round(across*.115)))
     const edge=Math.max(reach*.5,across*.084)
@@ -373,10 +422,10 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onBack
   return root
 }
 
-function illustrate(w,h,cleared){
+function illustrate(w,h,cleared,wide){
   // Chart coordinates stay fixed as the map turns. Trees, towns and lettering
   // are stamped upright in screen space, independent of the coastline.
-  const wide=w>=h,along=Math.max(w,h),across=Math.min(w,h)
+  const along=wide?w:h,across=wide?h:w
   const scale=Math.min(along/1000,across/600)
   const point=([x,y])=>wide?[w*x/1000,h*y/600]:[w*y/600,h*(1-x/1000)]
   const stops=[[83,380],[152,272],[213,155],[301,238],[365,132],[445,241],[368,348],[451,435],[550,374],[610,248],[677,145],[776,220],[710,349],[808,415],[906,305]]
