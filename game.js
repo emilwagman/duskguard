@@ -9,7 +9,7 @@ import {hint as terrainHint,logTargets} from './terrainRules.js'
 import {recorder,rehearse} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
-import {followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
+import {scoutReturn,followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
 import {mineOrder,minePrompt,oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
@@ -31,6 +31,7 @@ const persist=()=>{try{localStorage.setItem('duskguard-v2',JSON.stringify(save))
 const splash=$("#splash")
 let b,playing=false,rate=1,previous=performance.now(),next=0,timer=0,sceneTime=0,ending=0,visible=false
 const pan=panCamera(position,scout,matchMedia('(prefers-reduced-motion: reduce)').matches)
+const resumeFight=scoutReturn()
 function track(){pan.cancel();follow()}
 let current=Math.min(stages.length,save.cleared+1)
 const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
@@ -201,14 +202,15 @@ function controlsMenu(back){
  const rows=sliders.map(([id,label,min,max])=>'<label>'+label+'<input id="'+id+'-mix" type="range" min="'+min+'" max="'+max+'" step="5" value="'+s[id]+'"><output id="'+id+'-value">'+s[id]+'%</output></label>').join('')
  const toggle=(id,name,on)=>'<button id="'+id+'" aria-pressed="'+on+'">'+name+' '+(on?'on':'off')+'</button>'
  const haptics=typeof navigator.vibrate==='function'
- const options=toggle('soundSwitch','Sound',!save.muted)+toggle('shakeSwitch','Shake',!calm&&s.shake!==false)+(haptics?toggle('tapSwitch','Haptics',!!s.taps):'')
+ const options=toggle('returnSwitch','Auto-return',s.returnFight??!calm)+toggle('soundSwitch','Sound',!save.muted)+toggle('shakeSwitch','Shake',!calm&&s.shake!==false)+(haptics?toggle('tapSwitch','Haptics',!!s.taps):'')
  function update(){applySettings();persist();controlsMenu(back)}
  buttons('<section class="controls-menu"><h1>Controls</h1>'+rows+'<div class="row">'+options+'</div><div class="row"><button id="defaults">Reset controls</button>'+(splash.open?'<button id="resetProgress">Reset progress</button>':'')+'<button id="done" class="primary">Done</button></div></section>',{
   resetProgress:confirmReset,
+  returnSwitch:()=>{s.returnFight=!(s.returnFight??!calm);update()},
   soundSwitch:()=>{save.muted=!save.muted;update();if(!save.muted){unlock();sound('select')}},
   shakeSwitch:()=>{s.shake=s.shake===false;update()},
   tapSwitch:()=>{s.taps=!s.taps;update();vibrate(14)},
-  defaults:()=>{Object.assign(s,{music:100,effects:100,pan:100,shake:true,taps:false});save.muted=false;update()},
+  defaults:()=>{Object.assign(s,{music:100,effects:100,pan:100,returnFight:!calm,shake:true,taps:false});save.muted=false;update()},
   done:()=>{music(0);back()}
  })
  $('#shakeSwitch').disabled=calm
@@ -230,7 +232,7 @@ function guide(back,section=0){
  const pages=[
   [
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
-   ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
+   ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Auto-return brings you back to combat after a quiet pause. Toggle it in Controls. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
    ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls two guards. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. The centre hits harder.'],
@@ -791,6 +793,8 @@ function commitTap({unit,x}){
 canvas.onlostpointercapture=pan.lose
 const plaque=$('#title')
 let clashX=null
+let scoutingMap=false
+plaque.onlostpointercapture=()=>{scoutingMap=false}
 function scrub(e,tap=false){
  if(!playing&&timer===Infinity)timer=.12
  const strip=$('#map').getBoundingClientRect()
@@ -802,6 +806,7 @@ plaque.onpointerdown=e=>{
  if(!e.isPrimary||b.result)return
  pan.cancel()
  plaque.setPointerCapture(e.pointerId)
+ scoutingMap=true
  scrub(e,true)
 }
 plaque.onpointermove=e=>{if(plaque.hasPointerCapture(e.pointerId))scrub(e)}
@@ -1101,6 +1106,7 @@ function frame(now){
  if(ending>0){ending-=dt;if(ending<=0){if(b.fresh&&practiceAfter(b)){openLesson();return}results()}}
  if(timer>0&&(timer-=dt)<=0)$('#banner').textContent=''
  pan.frame(dt)
+ if(resumeFight(b,position(),dt,!playing||!(save.settings.returnFight??!calm)||scoutingMap||pan.busy()))track()
  const pace=liveRate(b,rate)
  const speed=$('#speed')
  const speedLabel=b.aim?'Aim':pace===rate?rate+'×':'2×↓'

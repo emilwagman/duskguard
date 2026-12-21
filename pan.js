@@ -53,7 +53,7 @@ export function panCamera(read,write,reduced=false){
   velocity*=decay
   if(Math.abs(velocity)<.75)velocity=0
  }
- return {down,move,up,frame,cancel,tune:value=>{sensitivity=Math.min(1.6,Math.max(.5,value))},lose:()=>{drag=null}}
+ return {down,move,up,frame,cancel,busy:()=>!!drag||!!velocity,tune:value=>{sensitivity=Math.min(1.6,Math.max(.5,value))},lose:()=>{drag=null}}
 }
 
 // Keep the return cue and the tracking camera pointed at the same group.
@@ -222,4 +222,33 @@ export function fightCenter(b,width,x){
 
 export function tracksFight(b,width,x){
  return x==null||(!b.selected&&Math.abs(followPoint(b,width)-x)<width*.35)
+}
+
+// Give the player time to inspect a flank. Only hand control back when
+// the tracked line is fighting and the current view has gone quiet.
+export function scoutReturn(){
+ let quiet=0
+ return function update(b,view,dt,busy=false){
+  const {focus,width,follow}=view
+  if(busy||follow||width>=52||b.result||b.selected||b.aim||b.previewVolley!=null||b.previewLine!=null){
+   quiet=0
+   return false
+  }
+  const visible=x=>Math.abs(x-focus)<=width*.5
+  const recent=u=>b.time-u.flash<=1.5
+  if(b.units.some(u=>visible(u.x)&&(recent(u)||b.time-u.hit<=1.2))||
+     b.bases.some(u=>visible(u.x)&&recent(u))||
+     b.shots.some(s=>visible(s.x)||s.to&&visible(s.to.x))){
+   quiet=0
+   return false
+  }
+  quiet+=dt
+  if(quiet<2.4)return false
+  const limit=26-width/2
+  const goal=Math.max(-limit,Math.min(limit,followPoint(b,width)))
+  const missed=u=>recent(u)&&!visible(u.x)&&Math.abs(u.x-goal)<width*.43
+  if(!b.units.some(missed)&&!b.bases.some(missed))return false
+  quiet=0
+  return true
+ }
 }

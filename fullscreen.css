@@ -661,3 +661,7 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
  #panel .study button[id^=study]{padding:2px 6px;font-size:16px}
  .study svg{width:49px;height:43px}
 }
+@media(max-width:500px){
+ #panel .controls-menu .row:has(#returnSwitch){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #panel .controls-menu #returnSwitch:nth-last-child(3){grid-column:span 2}
+}
