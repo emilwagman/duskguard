@@ -119,10 +119,18 @@ function rewards(select,stars,seals){
  if(next)list.scrollTop=next.offsetTop
 }
 let dispatchView,raidView
+function enterCampaign(n,oath=false){
+ const checkpoint=slots.get('campaign',n,oath)
+ if(checkpoint&&visible&&playing&&!b.result&&b.stage===n&&b.oath===oath&&!b.watch&&!b.daily){
+  map.close();document.body.classList.add("fighting");music(b.level)
+  return
+ }
+ start(n,checkpoint,false,oath)
+}
 function campaign(){
  music(0);panel.close();splash.close();document.body.classList.remove("fighting")
  let resume=visible&&b&&!b.result
- let root=atlas({story:save.difficulty===0,shield:emblem(armsIndex()),onTitle:title,best:save.best,available:points(),stages,cleared:save.cleared,current,onPlay:(n,oath)=>{map.close();start(n,null,false,oath)},onForge:()=>forge(),onRewards:rewards,onBack:resume?()=>{map.close();document.body.classList.add("fighting");if(playing)music(b.level)}:null})
+ let root=atlas({story:save.difficulty===0,shield:emblem(armsIndex()),onTitle:title,best:save.best,available:points(),stages,cleared:save.cleared,current,onPlay:enterCampaign,savedTime:slots.time,onForge:()=>forge(),onRewards:rewards,onBack:resume?()=>{map.close();document.body.classList.add("fighting");if(playing)music(b.level)}:null})
  map.replaceChildren(root)
  dispatchView={target:root.querySelector(".vista"),last:0}
  if(!map.open)map.showModal()
@@ -726,7 +734,7 @@ function results(){
  const reward=practiceAfter(b)
  const raid=recording.raidLesson()||recording.hammerLesson()
  const note=raid?'<button id="raid-lesson">Practice ' + (raid.hammer?'hammer':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
- buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0){const meet=()=>council(march,b.level-1);if(points())fitGear(save.perks.findIndex(v=>v<3),meet);else meet()}else march()},epilogue,letter:()=>letters(b.stage,results)})
+ buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>enterCampaign(b.stage+1);if(b.fresh&&b.stage%3===0){const meet=()=>council(march,b.level-1);if(points())fitGear(save.perks.findIndex(v=>v<3),meet);else meet()}else march()},epilogue,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Long shot','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
@@ -1296,10 +1304,12 @@ function title(){
  $('#daily').textContent=slots.get('daily')?.daily===daily().id?'Resume daily':save.raids?.[daily().id]?'Daily ✓':'Daily battle'
  $('#watch').hidden=save.cleared<3
  $('#watch').textContent=slots.get('watch')?'Resume watch':'Night Watch'
- $('#journey').textContent=checkpoint?'Resume battle':save.cleared===15?'Campaign':save.cleared?'Continue':'Begin campaign'
+ $('#routes').hidden=!checkpoint
+ $('#journey').textContent=checkpoint?'Resume '+(checkpoint.oath?'oath ':'stage ')+checkpoint.stage:save.cleared===15?'Campaign':save.cleared?'Continue':'Begin campaign'
  if(!splash.open)splash.showModal()
 }
 splash.oncancel=e=>e.preventDefault()
+$('#routes').onclick=()=>{current=slots.get('campaign')?.stage||current;campaign()}
 $('#journey').onclick=()=>{sound('upgrade');const checkpoint=slots.get('campaign');if(checkpoint)start(checkpoint.stage,checkpoint);else campaign()}
 $('#how').onclick=()=>guide(()=>panel.close())
 $('#settings').onclick=forge

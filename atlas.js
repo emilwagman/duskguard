@@ -70,6 +70,7 @@ const style=`
 #atlas .atlas-shell .marker[data-state=open] span{background:#862b36;color:#fff4d8;border-color:#4b1b1a;box-shadow:inset 0 0 0 1px #efcf97,0 1px 3px #43251494}
 #atlas .atlas-shell .marker[aria-pressed=true] span{outline:2px solid #701f2a;outline-offset:3px;scale:1.04}
 #atlas .marker[aria-pressed=true]::before{content:'';position:absolute;bottom:calc(50% + var(--pin)*.5 + 6px);border:6px solid transparent;border-top:8px solid #701f2a;border-bottom:0}
+#atlas .marker .paused{position:absolute;top:calc(50% - var(--pin)*.5 - 4px);right:calc(50% + var(--pin)*.5 - 8px);border:1px solid #fff0be;background:#163550;color:#fff4c0;font:900 11px/15px Georgia;text-align:center;width:15px;border-radius:50%;z-index:2}
 #atlas .marker:focus-visible{outline:2px solid #243b5d}
 #atlas .atlas-shell .marker[data-state=locked] span::after{background:#59402d;box-shadow:0 0 0 1px #ffe0aa}
 #atlas .atlas-shell .marker[data-state=locked] span::before{border-color:#59402d}
@@ -140,6 +141,7 @@ const style=`
 #atlas .record:empty{display:none}
 #atlas .etch{height:13px;width:100%;margin:4px auto 9px}
 #atlas .launch{font:700 17px Georgia,serif;letter-spacing:.035em;background:linear-gradient(#fff1bd 1%,#f8d78e 34%,#eeb964 75%,#ce8b48);border-color:#f6dfa6;border-radius:0;clip-path:var(--cut);box-shadow:inset 0 0 0 2px #81502e,inset 0 0 0 3px #ffe6a1;color:#291727}
+#atlas .brief[data-sworn=yes] .launch:is(button)::before,#atlas .brief[data-sworn=yes] .launch:is(button)::after{display:none}
 #atlas .launch:not(:disabled)::before,#atlas .launch:not(:disabled)::after{content:'';width:5px;height:5px;border:1px solid #875024;transform:rotate(45deg);margin:0 3px}
 #atlas .marker:hover span{filter:brightness(1.13)}
 @media(max-aspect-ratio:6/5){
@@ -300,7 +302,7 @@ const seal=`<svg viewBox="0 0 30 36" aria-hidden="true">
   <circle cx="15" cy="14" r="10.5" stroke="#ffca72" stroke-width="1.5" fill="#841e24"/>
   <path fill="#ffe4a0" d="M7.5 10L12 13L15 7L18 13L22.5 10L21 18H9ZM9 19H21V21H9Z"/>
 </svg>`
-export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,onForge,onRewards,onBack,onTitle,best={},available=0}){
+export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,onForge,onRewards,onBack,onTitle,best={},available=0,savedTime=()=>undefined}){
   const list=milestones(stages)
   let selected=Math.min(stages.length,Math.max(1,current||1))
   const root=make('div','atlas-shell')
@@ -312,7 +314,7 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
   ledger.title='Campaign rewards · '+score+' battle stars · '+seals+' oath seals'
   ledger.setAttribute('aria-label',ledger.title)
   ledger.onclick=()=>onRewards?.(n=>{
-    selected=n;sworn=report=false;refresh()
+    selected=n;sworn=oathOnly(n);report=false;refresh()
     pins[n-1].focus?.({preventScroll:true})
   },score,seals)
   banner.append(ledger)
@@ -325,7 +327,7 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
   }
   forge.onclick=onForge
   banner.append(forge)
-  if(onBack){const back=make('button','resume','Resume');back.onclick=onBack;banner.append(back)}
+  if(onBack){const back=make('button','resume','Back · '+current);back.onclick=onBack;banner.append(back)}
   else if(onTitle){
     const home=make('button','home',house)
     home.onclick=onTitle
@@ -343,7 +345,8 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
   vista.setAttribute('aria-hidden','true')
   panorama.append(vista,region,name,record)
   const oath=make('button','oath'),challenge=make('div','feat')
-  let sworn=false,report=false
+  const oathOnly=n=>n<=cleared&&savedTime(n,true)!=null&&savedTime(n,false)==null
+  let sworn=oathOnly(selected),report=false
   oath.onclick=()=>{sworn=!sworn;report=false;refresh()}
   panel.append(panorama,make('div','etch',etched),objective,challenge,oath,play)
   panel.setAttribute('aria-live','polite')
@@ -356,9 +359,11 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
     pin.dataset.state=n<=cleared?'done':n===cleared+1?'open':'locked'
     if(n===cleared+1)pin.setAttribute('aria-current','step')
     if(best[n]?.oath&&n<=cleared)pin.append(make('i','seal',seal))
-    pin.setAttribute('aria-label',n+' · '+title+(n>cleared+1?', locked':n<=cleared?', cleared with '+stars(n)+' of 3 stars'+(best[n]?.oath?', oath seal earned':''):', current destination'))
+    const paused=savedTime(n,false)!=null||savedTime(n,true)!=null
+    if(paused)pin.append(make('i','paused','Ⅱ'))
+    pin.setAttribute('aria-label',n+' · '+title+(n>cleared+1?', locked':n<=cleared?', cleared with '+stars(n)+' of 3 stars'+(best[n]?.oath?', oath seal earned':''):', current destination')+(paused?', paused':''))
     if(stars(n))pin.append(make('div','rating','★'.repeat(stars(n))))
-    pin.onclick=()=>{selected=n;sworn=report=false;refresh()}
+    pin.onclick=()=>{selected=n;sworn=oathOnly(n);report=false;refresh()}
     land.append(pin)
     return pin
   })
@@ -370,7 +375,7 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
     button.setAttribute('aria-label',button.title)
     button.onclick=()=>{
       selected=i*3+Math.min(held+1,3)
-      sworn=false;report=held===3
+      sworn=oathOnly(selected);report=held===3
       refresh()
     }
     land.append(button)
@@ -396,10 +401,11 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
     challenge.textContent=sworn||selected>cleared+1?'':'★ '+feat(selected)[0]
     oath.dataset.won=best[selected]?.oath?'yes':'no'
     oath.hidden=selected>cleared
-    oath.textContent=(sworn?'Cancel oath':best[selected]?.oath?'✓ Sealed':'Take oath')+' · '+oaths[province][0]
+    const elapsed=savedTime(selected,sworn)
+    oath.textContent=sworn?(savedTime(selected,false)!=null?'Switch to paused battle':'Switch to normal battle'):(savedTime(selected,true)!=null?'Paused oath':best[selected]?.oath?'✓ Sealed':'Take oath')+' · '+oaths[province][0]
     oath.setAttribute('aria-pressed',String(sworn))
     play.disabled=selected>cleared+1
-    play.textContent=sworn?'Fight under oath':play.disabled?'Clear stage '+(selected-1)+' first':selected<=cleared?'Replay battle':'Start battle'
+    play.textContent=elapsed!=null?(sworn?'Resume oath · ':'Resume · ')+Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0'):sworn?'Fight under oath':play.disabled?'Clear stage '+(selected-1)+' first':selected<=cleared?'Replay battle':'Start battle'
     pins.forEach((pin,index)=>pin.setAttribute('aria-pressed',String(index+1===selected)))
     panel.scrollTop=0
   }
