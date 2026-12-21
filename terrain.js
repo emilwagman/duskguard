@@ -11,7 +11,8 @@ const rand=n=>(Math.sin(n*72.743)*13573.92%1+1)%1
 const sides=[-1,1]
 // Westford starts with an open seam. Keep the route to the gate empty
 // and put the bright face at the end of the miner's actual downswing.
-function westfordSeam(draw){
+function westfordSeam(draw,offset=0,fraction=1){
+ const scale=.54+.46*fraction
  const stone=[0x554c42,0x655a4e,0x7d7058]
  const ore=[0xea9725,0xffc448,0xffdf7c]
  for(const [i,x,y,z,w,h,d] of [
@@ -21,8 +22,9 @@ function westfordSeam(draw){
   [0,-14.59,.069,1.32,.42,.193,.31],
   [1,-15.41,.066,1.51,.44,.183,.32]
  ]){
-  draw(1,stone[i],x,y,z,w,h,d,.29-i*.21,x)
+  draw(1,stone[i],x+offset,y*scale,z,w*scale,h*scale,d,.29-i*.21,x)
  }
+ let nugget=0
  for(const [i,x,y,z,w] of [
   [0,-15.4,.455,.975,.35],
   [1,-15.34,.414,1.09,.304],
@@ -33,9 +35,9 @@ function westfordSeam(draw){
   [2,-15.64,.209,1.257,.137],
   [1,-15.39,.14,1.531,.141],
   [0,-14.54,.129,1.393,.116]
- ])draw(1,ore[i],x,y,z,w,w*.81,w*.87,x*2,x)
+ ])if(nugget++<fraction*9)draw(1,ore[i],x+offset,y*scale,z,w,w*.81,w*.87,x*2,x)
 }
-function mine(draw,snow){
+function mine(draw,snow,fraction=1){
  const x=-16.36,z=-2.64
  function m(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
   draw(i,c,x+a,y,z+l,w,h,d,r,turn)
@@ -66,7 +68,7 @@ function mine(draw,snow){
   m(1,i%2?0xb6893d:0xcfa24d,a,h*.79,1.04+rand(i)*.35,.178,.135,.145,i)
  }
  // The exposed vein sits on the front edge of the road, under the pick.
- for(let i=0;i<9;i++){
+ for(let i=0;i<fraction*9;i++){
   const a=rand(i+132)-.5,h=.22+.21*rand(i+46)
   const l=3.97+1.23*a
   m(1,i%2?0x635842:0x736855,1.02+1.55*a,h*.38,l,.51,h,.51,i)
@@ -134,6 +136,20 @@ export function terrain({draw,b,t,focus,width,height,light}){
  }
  for(let j=left;j<right;j++){
   const v=rand(j+3)
+  // Small clusters of cinquefoils along the front lip, clear of the lane.
+  if(b.level===1&&v>.72){
+   for(let i=0;i<3;i++){
+    const x=j+.46*i+.16*rand(j+i),y=.142+.126*rand(i-j),z=3.78-.21*rand(j*7+i)
+    draw(0,0x405833,x,y*.5,z,.026,y,.025,.21)
+    draw(1,0x809443,x-.055,.093,z,.177,.063,.071,-.41)
+    const petal=i===1?0xf7df9d:0xf9f3d9
+    for(let n=0;n<5;n++){
+     const a=n*Math.PI*.4+j
+     draw(1,petal,x+.061*Math.cos(a),y+.061*Math.sin(a),z,.097,.083,.073,a)
+    }
+    draw(1,0xe39c30,x,y,z+.05,.083,.086,.051)
+   }
+  }
   for(let k=0;k<4;k++){
    const x=j+rand(j*4+k)
    draw(1,k%2?mid:brick,x,.017,-3.568+7.13*rand(j*6+k),.076+v*.19,.041,.087)
@@ -144,8 +160,11 @@ export function terrain({draw,b,t,focus,width,height,light}){
    }
   }
  }
- if(!b.pageant&&left<-13&&right>-18.5){
-  if(b.stage===1&&!b.camp)westfordSeam(draw)
-  else mine(draw,snow)
+ if(!b.pageant&&left<-10&&right>-18.5){
+  const home=b.homeLoads&&!b.camp?Math.max(0,1-b.extracted/b.homeLoads):1
+  if(home>0){
+   if(b.stage===1&&!b.camp)westfordSeam(draw,0,home)
+   else mine(draw,snow,home)
+  }else if(b.oreLeft)westfordSeam(draw,b.mineX+16,b.oreLeft/b.roadLoads)
  }
 }

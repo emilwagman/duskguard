@@ -191,7 +191,7 @@ const pitSteps=[0,-.4,.4,-.8,.8,1.2,-1.2]
 const pitFiles=[1.95,.38,-1.68]
 const escapeFiles=[-2.18,-.3,2.2]
 function workFiles(b){
-  const crew=b.units.filter(u=>u.type===0&&u.side===1&&u.x<-14&&!u.nell)
+  const crew=b.units.filter(u=>u.type===0&&u.side===1&&u.x<-11.8&&!u.nell)
   // Keep the first worker on the camera side of the wheelbarrow.
   // At the gate he must be in front of the arch, not inside the tower.
   if(crew.length===1&&b.stage===1&&!b.camp&&!b.pageant){
@@ -293,10 +293,10 @@ function arrange(b,t){
     else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.saluteAt!=null&&time-u.saluteAt>.18?-1:u.side
     // A worker stays turned toward the keep until the load is banked.
     // Time the pivot in simulation seconds, even at 2× and during replay.
-    if(!u.type&&!u.nell&&!b.camp&&!b.pageant&&u.x<-14){
+    if(!u.type&&!u.nell&&!b.camp&&!b.pageant&&u.x<-11.8){
       if(p.loaded===false&&u.load)p.liftAt=time
       p.loaded=!!u.load
-      const left=!!(u.load||u.moving&&p.facing<0&&u.x<-16.8)
+      const left=!!(u.load||u.moving&&p.facing<0&&u.x<(b.mineX??-16)-.8)
       if(p.left!==left){
         p.pivotAt=p.left==null?-1:time
         p.turnFrom=p.turn??Number(left)
@@ -337,7 +337,7 @@ function arrange(b,t){
     p.ready+=((!u.moving&&(engaged||atGate)?1:0)-p.ready)*(1-Math.exp(-dt*18))
     const speed=p.placed?1-Math.exp(-dt*9):1
     // Keep miners on the camera side of the wheelbarrow and iron rail.
-    const pit=!p.ranked&&u.type===0&&u.side===1&&u.x<-14?smooth((u.x+19.7)/3):0
+    const pit=!p.ranked&&u.type===0&&u.side===1&&u.x<-11.8?smooth((u.x+19.7)/3):0
     let dx=p.ranked?p.slotX-u.x:clamp(rx,-1.45,1.45)-.68*pit
     let dz=p.ranked?p.slotZ-u.z*1.12:clamp(rz,-.8,.8)
     // Red defenders leave the arch in single file. At home the worker lanes take priority.
@@ -807,7 +807,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const thanks=miner&&camp>=0?camp-1:still||u.saluteAt==null?-1:b.time-u.saluteAt
   const salute=smooth((thanks-.23)/.33)*(1-smooth((thanks-1.22)/.4))
   const nodDown=reply*.35+smooth((thanks-.53)/.28)*(1-smooth((thanks-.89)/.32))
-  const mining=miner&&!u.moving&&!u.load&&Math.abs(u.x+16)<.8
+  const mining=miner&&!u.moving&&!u.load&&Math.abs(u.x-(b.mineX??-16))<.8
   // The pick reaches the vein just as the load changes. Keep its
   // follow-through on the first steps away from the seam.
   const swing=u.digAt!=null&&!u.load?(b.time-u.digAt)/.4:-1
@@ -816,8 +816,8 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const recovery=smooth(haul/.24)
   // A fresh recruit arrives with no cooldown. Start his first swing
   // on the final stride instead of dropping the pick from rest in one tick.
-  const approach=working&&u.moving&&!u.load&&p.facing===1&&u.x<-16+u.z*.32
-  const eta=approach?(-16+u.z*.32-u.x)/2.8:0
+  const approach=working&&u.moving&&!u.load&&p.facing===1&&u.x<(b.mineX??-16)+u.z*.32
+  const eta=approach?((b.mineX??-16)+u.z*.32-u.x)/2.8:0
   const blow=swing>=0?swing:(mining||approach)&&b.time>0?1-Math.max(cd,eta)/.46:0
   const raisedPick=smooth(blow/.36)*(1-smooth((blow-.36)/.47))*(1-settle)
   const dig=(1-settle)*(u.load?1-recovery:smooth((blow-.36)/.6))

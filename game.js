@@ -317,7 +317,7 @@ function guide(back,section=0){
  const nav=tabs.map((label,i)=>'<button id="guide'+i+'" aria-pressed="'+(section===i)+'">'+label+'</button>').join('')
  const pages=[
   [
-   ['Start a company','Each extra Miner earns less per trip. Tap gold to compare returns or refund waiting troops. Keep swords in front of bows.'],
+   ['Start a company','Miners move up the road when the first seam runs out. After the second, they go home. Tap gold to compare returns or refund waiting troops. Keep swords in front of bows.'],
    ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Auto-return brings you back to combat after a quiet pause. Toggle it in Controls. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
    ['Cape Guard','A line of three or more Archers without melee support can draw a charge. Queue any melee fighter before the countdown ends. If the Knight rides out, brace a Spearman on Hold.'],
    ['Tidehaven and Ash Ridge','On Standard and Veteran, four Archers without melee cover can draw a tower shield. Get a melee fighter into the first training slot within nine seconds. If the shield arrives, send two Swordsmen or throw a javelin.'],
@@ -369,9 +369,10 @@ function showTraining(scroll=0){
   showTraining(kind==='next'?0:$('#lineup').scrollTop)
  }
  const {loads,next,payback}=mineReport(b)
- const income=b.sheltering()?'Mining paused':loads.length?'Gold per load · '+loads.join(' / '):'Mine empty'
- const quote=next?'Next · +'+next+'/load · Repays in '+payback+' trips':'All mining slots filled.'
- const mine='<div class="mine-report"><div><strong>'+income+'</strong><br>'+quote+'</div>'+
+ const income=!b.oreLeft?'Both seams exhausted':b.sheltering()?'Mining paused':loads.length?'Gold per load · '+loads.join(' / '):'Mine empty'
+ const stock=!b.oreLeft?'Gate income continues':(b.mineX===-16?'Home':'Road')+' seam · '+b.seamLeft+(b.seamLeft===1?' load left':' loads left')
+ const quote=!next?'':b.oreLeft<payback?'Too little ore to repay a new hire':'Next miner earns '+next+' per trip'
+ const mine='<div class="mine-report"><div><strong>'+stock+'</strong><br>'+income+'<br>'+quote+'</div>'+
   (next?'<button id="hire-miner" '+(b.can(0)?'':'disabled')+'>Miner ◆ '+roster[0][1]+'</button>':'')+'</div>'
  actions['hire-miner']=()=>{
   if(!b.train(0))return
@@ -389,9 +390,10 @@ function showTraining(scroll=0){
    (i>1?'<button id="prioritize'+i+'" aria-label="Train '+name+' next">Next</button>':'')+
    (i?'<button id="refund'+i+'" aria-label="Cancel '+name+' and refund '+cost+' gold">+◆ '+cost+'</button>':'')+'</li>'
  }).join('')
- buttons('<section class="training-list"><header><div><small>Paused · ◆ '+Math.floor(b.gold)+'</small><h1>Training</h1></div><button class="primary" id="resume">Resume</button></header>'+
- '<p><strong>'+musterReport(b)+'</strong><br>'+ (b.queue.length>1?'Tap a gold amount to refund a waiting recruit.':list?'Training starts when you resume.':'Resume to train soldiers.')+'</p>'+
+ buttons('<section class="training-list"><header><h2 tabindex="-1">Training</h2><span>◆ '+Math.floor(b.gold)+'</span><button id="resume">Resume</button></header>'+
+ '<p>'+musterReport(b)+(b.queue.length>1?'<br>Tap a gold amount to refund a waiting recruit.':'')+'</p>'+
  mine+'<ol id="lineup">'+list+'</ol></section>',actions)
+ panel.querySelector('h2').focus({preventScroll:true})
  $('#lineup').scrollTop=scroll
 }
 
@@ -1530,7 +1532,7 @@ function hud(){
  const q=b.queue.filter(a=>a.i===i),a=b.queue[0]
  caption(v.querySelector('sup'),q.length||'')
  v.querySelector('em').style.width=(a&&a.i===i?100*(1-a.t/a.total):0)+'%'
- if(!i)caption(v.querySelector('b'),b.miners()===b.minerCap?(shelter?'Paused':'Full'):'◆ 60')
+ if(!i)caption(v.querySelector('b'),!b.oreLeft?'Mined out':b.miners()===b.minerCap?(shelter?'Paused':'Full'):'◆ 60')
  })
  orders.forEach((v,i)=>v.classList.toggle('on',b.order===i))
  const hold=orders[1],cooldown=Math.max(0,b.guardReady-b.time)
@@ -1622,6 +1624,10 @@ function frame(now){
  if(time<165&&b.time>=165&&(!b.duel||b.daily))banner('Treasury · Gold income increased')
  for(let [name,x,z,value,victim,hits] of b.events){
  if(name==='ore'){sound('pick');vibrate(17);burst('ore',x,z);continue}
+ if(name==='outcrop'||name==='spent'||name==='lastWave'){
+  if(!b.warning&&!b.aim&&!b.result)banner(name==='outcrop'?'Home seam empty · Miners moving up the road':name==='spent'?'Mines empty · Gate income continues':'Last enemy patrol',2.6)
+  continue
+ }
  if(name==='gold'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
  const label=document.createElement('span')
  label.className='deposit';label.textContent='+'+value

@@ -3,7 +3,7 @@ import * as T from './three.js'
 // Cart traffic wears two parallel ruts in the earth. The adjoining turf, snow
 // and broken pavers use a separate color ramp for each part of the campaign.
 const surfaces=[
- ['#6b733f','#a98c65','#c4a679','#715c41','#bcb299'],
+ ['#536233','#bd915d','#d5b279','#866545','#bcb299'],
  ['#d4dce0','#9e9c92','#c6beb1','#776c61','#eef3f6'],
  ['#b2a25f','#c4a479','#d9be91','#897052','#dfd1af'],
  ['#554f39','#705e49','#988060','#473e33','#9d917b'],

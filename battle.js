@@ -9,7 +9,7 @@ export const minerLoad=(index,rank)=>[0,34,28,17,9][index]+rank*1.5
 export function mineReport(b){
  const queued=b.queue.filter(q=>q.i===0).length
  const crew=b.miners(),loads=Array.from({length:crew-queued},(_,i)=>minerLoad(i+1,b.perks[0]))
- const next=crew<b.minerCap?minerLoad(crew+1,b.perks[0]):0
+ const next=b.oreLeft&&crew<b.minerCap?minerLoad(crew+1,b.perks[0]):0
  return {loads,queued,next,payback:next?Math.ceil(roster[0][1]/next):null}
 }
 export const outfitted=(base,rank)=>base*(1+rank*.04)
@@ -95,6 +95,25 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const [name,brief,limit,deck,interval,strength]=stages[stage-1]
  const level=Math.ceil(stage/3),power=strength*[.80,1,1.095][difficulty]*(watch?1:stage===1?1.32:stage<=3?1.015:stage<8?1.04:.99)
  let b={perks,veins:3,watch,round:0,breaches:0,difficulty,events:[],clock:stage===5?95:stage===9?155:stage===12?145:0,defend:stage===5||stage===12,stage,level,name,brief:missionBrief(stage,brief,!difficulty||oath),limit,time:0,gold:220,order:1,units:[],shots:[],queue:[],mana:0,wave:stage===10?1:6,result:0,losses:0,kills:0,earned:0,selected:null}
+
+ // Count loads at extraction, never at delivery. A killed carrier loses the ore.
+ b.homeLoads=stage===1&&!watch?16:56
+ b.roadLoads=stage===1&&!watch?48:104
+ b.extracted=0
+ Object.defineProperties(b,{
+  mineX:{get:()=>b.extracted<b.homeLoads?-16:-13.6},
+  oreLeft:{get:()=>b.homeLoads+b.roadLoads-b.extracted},
+  seamLeft:{get:()=>b.extracted<b.homeLoads?b.homeLoads-b.extracted:b.oreLeft}
+ })
+ function extract(u){
+  b.extracted++
+  u.load=true
+  if(!b.oreLeft){
+   for(const q of b.queue)if(!q.i)b.gold+=roster[0][1]
+   b.queue=b.queue.filter(q=>q.i)
+   b.events.push(['spent',u.x,u.z])
+  }else if(b.extracted===b.homeLoads)b.events.push(['outcrop',u.x,u.z])
+ }
  if(watch){
  b.name='Night Watch'
  b.brief='Defend the gate. Every fourth wave brings a captain. Breach the enemy gate for repairs and gold.'
@@ -235,7 +254,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.patrolCounter=()=>b.bases[1].scoutReport||0
  b.patrolTime=()=>b.bases[1].patrolLeft??b.wave
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
-  state:{wagonWait:b.wagonWait,waiting:b.waiting,barrage:b.barrage,regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
+  state:{extracted:b.extracted,wagonWait:b.wagonWait,waiting:b.waiting,barrage:b.barrage,regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
   marked:b.marked===b.bases[1]?-2:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
@@ -246,6 +265,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    b.waiting=saved.waiting
    b.clock=95+(b.wagonWait||0)
   }
+  b.extracted=Number.isInteger(saved.extracted)?Math.max(0,Math.min(b.homeLoads+b.roadLoads,saved.extracted)):0
   b.barrage=saved.barrage
   b.regroup=saved.regroup===true&&saved.order===1&&Number.isFinite(saved.line)
   seed=data.seed;rally=data.rally;serial=data.serial;wave=data.wave;rank=data.rank
@@ -293,13 +313,13 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // stands between sheltered workers and the nearest attacker.
  b.sheltering=()=>b.order===0&&b.units.some(v=>v.side<0&&v.hp>0&&v.x<=-3)
  b.miners=()=>b.units.filter(u=>u.side===1&&!u.type).length+b.queue.filter(q=>!q.i).length
- b.can=i=>!b.result&&i>=0&&i<limit&&b.gold>=roster[i][1]&&!b.banned(i)&&b.count()<b.cap&&(i!==0||b.miners()<b.minerCap)
+ b.can=i=>!b.result&&i>=0&&i<limit&&b.gold>=roster[i][1]&&!b.banned(i)&&b.count()<b.cap&&(i!==0||b.oreLeft>0&&b.miners()<b.minerCap)
  // Open the first seam before the Westford clock starts. Later, the
  // double diamond is only available while a worker is at the rock.
  b.seam=()=>{
-  if(!b.veins||b.result||b.units.some(v=>v.rich)||b.sheltering())return
+  if(!b.oreLeft||!b.veins||b.result||b.units.some(v=>v.rich)||b.sheltering())return
   if(!b.time&&(stage!==1||b.daily||b.watch||b.oath))return
-  return b.units.find(u=>u.type===0&&u.side===1&&u.hp>0&&!u.moving&&!u.load&&Math.abs(u.x+16)<.8)
+  return b.units.find(u=>u.type===0&&u.side===1&&u.hp>0&&!u.moving&&!u.load&&Math.abs(u.x-b.mineX)<.8)
  }
  b.hewing=i=>{
   const u=b.units[i]
@@ -535,7 +555,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // A novice can outlast the first garrison even with a slow muster.
  const west=stage===1&&!watch&&!b.oath&&!b.daily
  if(west&&wave>=16)b.bases[1].empty=true
- if((!west||wave<16)&&(b.wave-=dt)<=0&&(stage!==15||watch||b.bases[1].hp>0)){
+ const patrolLimit=west?16:Math.ceil((stage===15?174:192)/interval)
+ if((watch||wave<patrolLimit)&&(b.wave-=dt)<=0&&(stage!==15||watch||b.bases[1].hp>0)){
  if(watch){
  b.round++
  b.wave=Math.max(9,18-b.round*.35)
@@ -562,6 +583,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   else add(-1,3)
   b.events.push(['patrol',20,0,support])
  }
+ if(!west&&wave===patrolLimit)b.events.push(['lastWave',20,0])
  if(west&&wave===16){
   if(difficulty&&b.units.filter(v=>v.side<0).length<16)add(-1,1,20.35)
   b.bases[1].empty=true
@@ -573,7 +595,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.bases[1].capeScout=true
   b.events.push(['capeScout',20,0])
  }
- const report=scoutLine()
+ const report=wave<patrolLimit?scoutLine():0
  if(report){
   b.bases[1].scoutReport=report
   if(earlyPatrol())b.bases[1].patrolLeft=Math.min(7,b.wave)
@@ -661,21 +683,31 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    else{
     if(b.time-u.digAt>=.4){
      // Count the swing toward the same haul timer as automatic mining.
-     u.load=true;u.cd=2.4+u.cd+dt
+     extract(u);u.cd=2.4+u.cd+dt
      b.events.push(['ore',u.x+1.1,u.z])
     }
     continue
    }
   }
-  const goal=u.load?-20:shelter?-22.3+u.z*.28:-16+u.z*.32
+  if(!b.oreLeft&&!u.load){
+   if(u.x>-21.9)move(-22.2)
+   else u.retired=true
+   continue
+  }
+  const goal=u.load?-20:shelter?-22.3+u.z*.28:b.mineX+u.z*.32
   if(Math.abs(goal-u.x)>.1)move(goal)
   else if(u.cd<=0&&(u.load||!shelter)){
    if(u.load){
     const amount=minerLoad(miners,perks[0])+(u.rich?(u.digAt!=null?18:12):0)
     delete u.digAt;u.rich=false;b.gold+=amount;b.earned+=amount
     b.events.push(["gold",u.x,u.z,amount])
+    u.load=false
+   }else{
+    // Reserve the last strike for a player already swinging at this seam.
+    if(b.seamLeft===1&&b.units.some(v=>v.digAt!=null&&!v.load&&v.hp>0))continue
+    extract(u)
    }
-   u.load=!u.load;u.cd=2.4
+   u.cd=2.4
   }
   continue
  }
@@ -740,7 +772,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(s<0||b.order===2)move(target.x)
  else move(b.order===0?-19.2:(b.line??-12)-(u.type===2?3:0)+u.z*.68)}
  }
- b.units=b.units.filter(u=>{if(u.hp>0)return true;if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side,u]);if(b.selected===u)b.selected=null;return false})
+ b.units=b.units.filter(u=>{if(u.retired)return false;if(u.hp>0)return true;if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side,u]);if(b.selected===u)b.selected=null;return false})
  // Resolve the final blow before checking for victory. A single tick
  // of melee can cross both the rally threshold and zero gate health.
  if(stage===15&&!watch){
@@ -766,6 +798,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(!b.selected||b.marked?.hp<=0)b.marked=null
  if(b.bases[0].hp<=0||b.oath&&level===5&&b.losses>18)b.result=-1
  else if(watch&&b.bases[1].hp<=0){
+ if(!b.oreLeft)b.extracted=0
  b.breaches++;b.gold+=125;b.bases[0].hp=Math.min(1000,b.bases[0].hp+200)
  b.bases[1].hp=b.bases[1].max+=500;b.events.push(['breach',21,0])
  }else if(b.bases[1].hp<=0&&!b.units.some(u=>u.boss))b.result=1

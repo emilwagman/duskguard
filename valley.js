@@ -39,8 +39,8 @@ export function valley(scene){
   const [blue,haze,rock,grass,pine,water,gold]=(stage===0?[0x455077,0xffb073,0x524660,0x807045,0x263832,0x826369,0xffce88]:regions[level-1]).map(C)
   const west=stage===1
   if(west){
-   blue.set(0x5086aa);haze.set(0xffe6bf);rock.set(0x51677e)
-   grass.set(0x929e52);pine.set(0x374b3c);water.set(0x729ba2)
+   blue.set(0x1d3e99);haze.set(0xf1dfbb);rock.set(0x536e9a)
+   grass.set(0x86a759);pine.set(0x0b493e);water.set(0x468897)
   }else if(stage===11){
    blue.set(0x465e72);haze.set(0xecd6b6);grass.set(0x857a55);gold.set(0xffe6ad)
   }else if(stage===12){
@@ -55,9 +55,9 @@ export function valley(scene){
   if(!sky){
    sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     depthWrite:false,depthTest:false,
-    uniforms:{dawn:{value:-1},blue:{value:blue},haze:{value:haze},sun:{value:gold},drift:{value:0},aspect:{value:1},centre:{value:0}},
+    uniforms:{folio:{value:0},dawn:{value:-1},blue:{value:blue},haze:{value:haze},sun:{value:gold},drift:{value:0},aspect:{value:1},centre:{value:0}},
     vertexShader:'varying vec2 p; void main(){p=uv; gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader:`varying vec2 p; uniform vec3 blue,haze,sun; uniform float aspect,centre,drift,dawn;
+    fragmentShader:`varying vec2 p; uniform vec3 blue,haze,sun; uniform float folio,aspect,centre,drift,dawn;
     float hash(vec2 v){
      vec3 q=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
      q+=dot(q,q.yzx+33.33);
@@ -93,12 +93,30 @@ export function valley(scene){
       col=mix(col,sun,(.39*glow+.46*glow*glow*glow)*(.16+.84*rise));
       col=mix(col,mix(sun,vec3(1.),.29),.94*(1.-smoothstep(.035,.038,d)));
      }
+     if(folio>.5){
+      // A hammered gold roundel. Construct the paired rays in screen
+      // units so the sun stays circular as the phone viewport changes.
+      vec2 uv=(p-vec2(centre,.788))*vec2(aspect,1.)*1.29;
+      float r=length(uv),a=atan(uv.y,uv.x+.00001);
+      float wash=smoothstep(.55,.925,p.y);
+      col=folio<1.5?mix(haze,mix(blue,vec3(.012,.036,.235),.58),wash):mix(haze,blue,wash);
+      col+=.013*(hash(floor(gl_FragCoord.xy*.7))-.5);
+      float aa=max(.00065,fwidth(r));
+      float tooth=pow(max(0.,cos(16.*a)),1.7);
+      float spike=.043+tooth*(.013+.011*cos(8.*a));
+      float foil=1.-smoothstep(spike-aa,spike+aa,r);
+      vec3 metal=mix(vec3(.96,.50,.056),vec3(1.,.846,.36),smoothstep(-.046,.045,uv.x+uv.y));
+      col=mix(col,metal,foil);
+      col=mix(col,blue,.83*(1.-smoothstep(.0007,.0007+aa,abs(r-.037))));
+      col=mix(col,vec3(1.,.86,.39),1.-smoothstep(.00035,.00035+aa,abs(r-.071)));
+     }
      gl_FragColor=vec4(col,1.);
      #include <colorspace_fragment>
     }`
    }))
    sky.renderOrder=-999;sky.frustumCulled=false;scene.add(sky)
   }
+  sky.material.uniforms.folio.value=stage>=1&&stage<=3?1:stage>=4&&stage<=14?2:0
   sky.material.uniforms.blue.value=blue
   sky.material.uniforms.haze.value=haze;sky.material.uniforms.sun.value=gold
   for(let layer=0;layer<3;layer++){
@@ -214,12 +232,12 @@ export function valley(scene){
       const ice=snowBlue.clone().lerp(snowLight,face)
       const mist=sat((5.54-h)*.35)
       q.tint=rock.clone().multiplyScalar(.43+.7*face).lerp(gold,.11*face)
-       .lerp(ice,snow).lerp(glow,.12+.38*mist).lerp(haze,.04+.22*mist)
+       .lerp(ice,snow).lerp(west?blue:glow,west?.08:.12+.38*mist).lerp(haze,.04+.22*mist)
      }else if(layer===1){
       const gap=h-waterline(v)
       const sunlit=.5+.5*cos(.48*x+phase+v*4.2)
       q.tint=grass.clone().lerp(pine,.64-.38*sunlit).lerp(gold,.07*sunlit)
-       .lerp(glow,.25+.12*v).lerp(haze,.11+.21*sat(1-abs(gap)*2.5))
+       .lerp(glow,west?.096:.25+.12*v).lerp(haze,.11+.21*sat(1-abs(gap)*2.5))
       // Shade the crest under the settlement, warming the facing bank.
       const town=bridge?abs(abs(x-site)-3.9):abs(x-site)
       const contact=sat(1-abs(v-.433)*6.8)*sat(1-town*.29)
@@ -256,7 +274,7 @@ export function valley(scene){
     // Offset the field strips along the slope. A separate local pattern
     // keeps distant silhouettes stable when a field changes shape.
     const frost=level===2
-    const crop=grass.clone().lerp(gold,frost?.19:.38).lerp(glow,.14)
+    const crop=west?C(0xc9a453):grass.clone().lerp(gold,frost?.19:.38).lerp(glow,.14)
     const hedge=pine.clone().lerp(grass,.36).lerp(glow,.29)
     const trail=gold.clone().lerp(haze,.27).lerp(shade,.21)
     function terrainPoint(x,v,col){
@@ -276,16 +294,21 @@ export function valley(scene){
     }
     for(let i=-5;i<=5;i++){
      const x0=i*5.84+sin(stage*.78+i*17)
-     const depth=west?.635+.073*sin(2*i+phase):.49+.12*sin(2*i+phase)
+     const depth=west?.55+.094*sin(2*i+phase):.49+.12*sin(2*i+phase)
      const boundary=(x,t)=>depth+.022*sin(x*.93+phase)+.066*t
      // Thin field boundaries follow the ground and taper at each end.
-     const band=(x,t)=>(.10+.035*cos(x*.61+phase))*(west?sat(9*t)*sat((1-t)*9):1)
-     if(!frost&&i%3!==0){
+     const band=(x,t)=>west?.162+.038*cos(x*.61+phase):.10+.035*cos(x*.61+phase)
+     if(!frost&&(west||i%3!==0)){
+      if(west){
+       // The alternating fallow and planted strips sit on the same hillside.
+       strip(x0-.08,x0+4.98,22,(x,t)=>[boundary(x,t)-.063,boundary(x,t)-.013],C(0x899448))
+       strip(x0+.08,x0+4.7,22,(x,t)=>[boundary(x,t)+band(x,t)+.01,boundary(x,t)+band(x,t)+.092],C(0x75914c))
+      }
       strip(x0,x0+4.9,22,(x,t)=>[boundary(x,t),boundary(x,t)+band(x,t)],crop)
       for(let j=1;j<=3;j++)strip(x0,x0+4.9,22,(x,t)=>{
        const v=boundary(x,t)+band(x,t)*j/4
-       return [v,v+.008]
-      },crop.clone().lerp(hedge,.23))
+       return [v,v+(west?.014:.008)]
+      },crop.clone().lerp(hedge,west?.43:.23))
      }
      strip(x0,x0+4.9,22,(x,t)=>{
       const v=boundary(x,t)
@@ -481,7 +504,7 @@ export function valley(scene){
      const p=point(x,v,h-.08),size=(.34+rand()*.69)*(layer===1?.61:.82)
      const fir=!west&&(k<0||level===2||level===4||k%3===0)
      const tint=pine.clone().lerp(grass,rand()*.32)
-     const f=layer===1?.43:west?.32:.36
+     const f=west?.16:layer===1?.43:.36
      const offset=(x,y,z)=>p.clone().add(new T.Vector3(x*size,y*size*(west?.81:1),z*size))
      // Trunk, skirt and second whorl on firs. Oaks have a broader lit crown.
      const trunk=tint.clone().multiplyScalar(.53)
@@ -492,7 +515,7 @@ export function valley(scene){
       const lightLeaf=level===1?C(0xadba53):level===3?C(0xc29d46):C(0xba6b36)
       const leaves=tint.clone().lerp(lightLeaf,.12+.17*(1+sin(x*14)))
       const crown=(cx,cy,r)=>{
-       const base=offset(cx,cy-.55*r,0),tip=offset(cx+.07*r,cy+.88*r,0)
+       const base=offset(cx,cy-.55*r,0),tip=offset(cx+.07*r,cy+(west?.68:.88)*r,0)
        const ring=[]
        for(let j=0;j<6;j++){
         const a=x+j*Math.PI/3
@@ -612,7 +635,7 @@ export function valley(scene){
   }else if(landmark)turnMill(landmark,groups[1].geometry.attributes.position,still?0:t)
   sky.material.uniforms.drift.value=still?0:t*.021
   sky.material.uniforms.aspect.value=width/height
-  const centre=(b.level===2?.28:.72)-focus*.004
+  const centre=(b.stage===2?.13:b.level===2?.28:b.stage===1?.78:.72)-focus*.003
   sky.material.uniforms.centre.value=centre
   const control=fordSiege(b)&&holdsFord(b)
   if(!still||ripples.lastFocus!==focus||ripples.lastWidth!==width||flags.length&&held!==control){

@@ -138,7 +138,15 @@ export function figureLight(mesh){
     vec3 dyed=diffuseColor.rgb;
     float pigment=max(dyed.r,max(dyed.g,dyed.b))-min(dyed.r,min(dyed.g,dyed.b));
     vec3 fill=dyed*vec3(1.,1.02,1.08)*(bounce+.20*smoothstep(.04,.26,pigment));
-    outgoingLight+=figure*(fill+vec3(.58,.42,.24)*rim);
+    // Three washes of body colour and a narrow gilt edge. Keep some
+    // incident light for fire and changes of season on the same tunic.
+    float lit=smoothstep(-.06,.02,key);
+    float bright=smoothstep(.64,.72,key);
+    vec3 wash=mix(vec3(.48,.50,.66),vec3(1.09,1.03,.96),lit);
+    wash+=bright*vec3(.36,.26,.14);
+    vec3 paint=dyed*wash*(1.+.33*smoothstep(.04,.26,pigment));
+    outgoingLight=mix(outgoingLight+figure*fill,paint,.56*figure);
+    outgoingLight+=figure*vec3(.56,.39,.18)*rim;
    }
    #include <opaque_fragment>`)
  }

@@ -820,3 +820,10 @@ html[data-game-viewport=low] #hud nav .recruit-art{display:none}
 @media(max-width:375px),(max-height:520px){
  #hud #task{font-size:12px;padding:4px 8px;top:calc(var(--top) + 5px)}
 }
+#panel .training-list h2{outline:none;margin:0;color:#fff;font:700 21px system-ui;letter-spacing:-.02em;text-transform:none;text-shadow:none}
+#panel .training-list header span{flex:1;color:#ffda8b;font:600 16px system-ui}
+#panel .training-list button,#panel .training-list #resume{font:600 15px system-ui;letter-spacing:0;border:none;text-shadow:none;box-shadow:none;background:#31465a;color:#fff}
+#panel .training-list #resume{background:#315c83}
+#panel .training-list p,#panel .training-list .mine-report{font:400 14px/1.45 system-ui;color:#d4e4ee}
+#panel .training-list #lineup strong{font:600 15px system-ui}
+@media(max-width:355px){#panel .training-list button{font-size:13px;padding:5px 8px}#panel .training-list h2{font-size:18px}}

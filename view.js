@@ -26,7 +26,7 @@ const fill=new T.DirectionalLight(0xe4eeff,1.26)
 fill.position.set(-4,5,8)
 const sun=new T.DirectionalLight(0xffdfad,2.4)
 const daylight=[
- [0xffe6bc,0x87644b,0xffd18a,2.42,0xd4e1f3,0xecc194],
+ [0xfff0d7,0x735951,0xffe1ad,2.38,0xc0d9ff,0xd4d7ed],
  [0xe3f1ff,0xa0aec2,0xffe2c6,1.78,0xd6e6ff,0xd3e0ee],
  [0xfff4de,0xab8063,0xffe4bd,2.21,0xc3e6ff,0xf3dbba],
  [0xc1cfdb,0x967965,0xffd593,1.61,0xe3efff,0x9e998c],
@@ -591,8 +591,11 @@ function siege(b,t){
   pitch(b.bases[1],t)
   for(const u of b.units)if(u.ram)pitch(u,t)
  }
- shadow(-16.38,-2.61,4.43,2.77)
- shadow(-15.01,-1.06,2.16,1.11)
+ if(b.mineX===-16&&b.stage!==1){
+  shadow(-16.38,-2.61,4.43,2.77)
+  shadow(-15.01,-1.06,2.16,1.11)
+ }
+ if(b.oreLeft)shadow(b.mineX+.81,1.21,2.31,1.1)
  for(const gate of b.bases){
   const hp=gate.hp/gate.max
   const {x}=gate

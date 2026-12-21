@@ -91,7 +91,7 @@ export function skyline(stage,x,y,z,tri,pos,flags=[]){
  }else if(stage===1){
   // Westford chapel. A warm limestone nave, steep tile roof and
   // open belfry distinguish the hamlet from the two fighting keeps.
-  const lime=0xd6b881,shadow=0x392f2c
+  const lime=0xffe3ab,shadow=0x392f2c
   const roof=(cx,h,width,depth)=>{
    for(const side of [-1,1]){
     const p=(a,b,c)=>new T.Vector3(x+cx+a*width,y+h+b,z+c*depth)
