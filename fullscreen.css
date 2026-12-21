@@ -665,3 +665,7 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
  #panel .controls-menu .row:has(#returnSwitch){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  #panel .controls-menu #returnSwitch:nth-last-child(3){grid-column:span 2}
 }
+#panel .report-title:has(#raid-lesson){display:flex;align-items:center;justify-content:center;gap:12px}
+#panel #raid-lesson{background:linear-gradient(#ffebae,#dca453);color:#311d0b;font:700 15px Georgia,serif;padding:5px 12px;min-height:44px}
+#panel #raid-lesson{text-shadow:0 1px #fff3c1}
+#review #rehearsal button[hidden]{display:none}

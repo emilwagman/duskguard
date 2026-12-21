@@ -300,22 +300,24 @@ function pause(){
  const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Controls</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
  buttons('<div class="pause-grid"><div>'+head+text+'</div><div>'+controls+'</div></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),home:title,leave:campaign,resume,guide:()=>guide(pause),audio:()=>controlsMenu(pause)})
 }
-function openReview(back,highlight){
+function openReview(back,highlight,raid=null){
  const r=recording.reader()
  const at=highlight?Math.max(r.first,highlight.tick-120):r.first
- review={...r,back,at,highlight,rate:1,auto:true,lastTick:-1}
+ review={...r,back,raid,at:raid?.tick??at,highlight,rate:1,auto:true,lastTick:-1}
  $('#practice-log').hidden=true
  $('#try-orders').hidden=!!(b.daily||b.watch||b.oath)
  $('#moment').hidden=!r.moments.length
- slider.min=r.first;slider.max=r.last;slider.value=at
+ slider.min=r.first;slider.max=r.last;slider.value=review.at
  $('#play-log').textContent='Ⅱ'
  $('#log-rate').textContent='1×'
  $('#hud').hidden=true
  panel.close();deck.hidden=false
  prepare(b.level);pan.cancel()
+ if(raid)tryOrders()
 }
 function closeReview(){
  const {back}=review
+ tactics.hidden=true;$('#log-previous').textContent=''
  review=null;deck.hidden=true;$('#hud').hidden=false
  prepare(b.level)
  render(b,sceneTime,.1)
@@ -349,21 +351,26 @@ function tryOrders(){
  const r=review
  if(!r.drill)r.previous=null
  else if(r.drill.done)r.previous=trialSummary(r.drill)
- const source=r.seek(Math.floor(r.at))
- const drill=rehearse(source)
+ const drill=r.raid?r.raid.practice():rehearse(r.seek(Math.floor(r.at)))
  if(!drill)return
- drill.state.arms=b.arms
- r.drill=drill;r.camera=null;r.fraction=0;r.auto=false
+ drill.state.arms=b.arms;drill.state.rehearsing=true
+ r.lastRally=null;r.drill=drill;r.camera=null;r.fraction=0;r.auto=false
  $('#play-log').textContent='▶'
  $('#try-orders').hidden=true
  tactics.hidden=false
  prepare(b.level)
  sound('select')
 }
+const retryRaid=$('#raid-retry')
+retryRaid.onclick=()=>{
+ if(!review?.raid||!review.drill?.done)return
+ review.back=()=>start(10)
+ closeReview()
+}
 $('#try-orders').onclick=$('#redo-orders').onclick=tryOrders
 $('#end-orders').onclick=()=>{
  $('#practice-log').hidden=true
- review.drill=null;review.lastTick=-1
+ review.raid=null;review.drill=null;review.lastTick=-1
  tactics.hidden=true;$('#log-previous').textContent='';$('#try-orders').hidden=false
  prepare(b.level);sound('select')
 }
@@ -393,7 +400,7 @@ function drawPractice(r,dt){
  }
  const front=Math.max(-17,...s.units.filter(u=>u.type&&u.side===1).map(u=>u.x))
  const foe=Math.min(18,...s.units.filter(u=>u.side<0).map(u=>u.x))
- const target=(front+Math.min(front+7,foe))*.5
+ const target=r.raid?-16:(front+Math.min(front+7,foe))*.5
  scout(r.camera==null?target:r.camera+(target-r.camera)*(1-Math.exp(-dt*5)))
  r.camera=position().focus
  const status=d.done?(s.result<0?'Keep lost':s.result>0?'Victory':'Practice complete'):d.started?'Practice · '+d.left+'s':'Practice · Choose an order'
@@ -404,8 +411,21 @@ function drawPractice(r,dt){
  const counts=trialSummary(d)
  caption($('#log-previous'),d.done&&r.previous?'Prior run · '+r.previous:'')
  const rally=mineOrder(s)
- caption($('#log-line'),!d.done&&rally!=null?minePrompt(rally):!d.done&&s.time-s.terrain?.cover<1.6?'Covering fire · Miners returning':!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts)
+ if(rally!==r.lastRally){
+  if(rally===0||rally===1){sound('bell');vibrate(16)}
+  r.lastRally=rally
+ }
+ if(r.raid){
+  const n=d.workersLost,delta=r.raid.lost-n
+  const headline=d.done?(n===0?'All miners survived':delta>0?delta+' more saved':n+' lost'):d.started?'Save the miners · '+d.left+'s':'Practice · Save the miners'
+  caption($('#log-info'),headline)
+  caption($('#log-previous'),d.done?'Miners lost · Battle '+r.raid.lost+' · Practice '+n:'')
+ }
+ const recap=r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null
+ caption($('#log-line'),recap??(!d.done&&rally!=null?minePrompt(rally):!d.done&&s.time-s.terrain?.cover<1.6?'Covering fire · Miners returning':!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts))
+ retryRaid.hidden=!r.raid||!d.done
  for(const [i,v] of practiceOrders.entries()){
+  v.hidden=!retryRaid.hidden
   v.disabled=d.done
   v.classList.toggle('chosen',d.started&&s.order===i)
   v.classList.toggle('ready',rally!=null?i===rally:i===1&&!!guardCue(s))
@@ -666,8 +686,9 @@ function results(){
  if(b.fresh&&win&&b.stage%3===0&&!final)msg+='<br><strong>'+allies[b.level-1].name+' joins your council</strong>'
  if(b.awards?.length)msg+=(b.fresh&&!final&&b.stage%3===0?' · ':'<br>')+'<strong>'+(b.awards.length>1?'Banners':'Banner')+' · '+b.awards.join(' & ')+'</strong>'
  const reward=practiceAfter(b)
- const note=win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
- buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0)council(march,b.level-1);else march()},epilogue,letter:()=>letters(b.stage,results)})
+ const raid=recording.raidLesson()
+ const note=raid?'<button id="raid-lesson">Practice raid</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
+ buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0)council(march,b.level-1);else march()},epilogue,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Long shot','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
@@ -830,6 +851,11 @@ plaque.onpointerdown=e=>{
 plaque.onpointermove=e=>{if(plaque.hasPointerCapture(e.pointerId))scrub(e)}
 document.onvisibilitychange=()=>{if(document.hidden&&visible&&!splash.open&&playing&&!panel.open&&!map.open&&!b.result)pause()}
 window.addEventListener('keydown',e=>{
+ if(review){
+  if(e.key==='Escape')closeReview()
+  else if(review.drill&&!e.repeat&&['a','s','d'].includes(e.key))practiceOrders['asd'.indexOf(e.key)].click()
+  return
+ }
  if(lesson){if(e.key==='Escape')closeLesson();return}
  if(procession){if(e.key==='Escape')endFilm();return}
  if(splash.open||panel.open||map.open||!b||b.result||e.repeat)return

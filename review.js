@@ -1,3 +1,4 @@
+import {mineOrder} from './orders.js'
 import {commitAim,aimedSkills} from './contact.js'
 import {battle} from './battle.js'
 import {daily} from './daily.js'
@@ -9,6 +10,17 @@ const copy=value=>JSON.parse(JSON.stringify(value))
 export function recorder(source){
  let tick=0
  const clips=[],moments=[]
+ // Capture the first alarm before the next player command, including an
+ // order issued on that same tick. The usual review still shows the loss.
+ let raid=null
+ function alarm(){
+  if(!raid&&source.stage===10&&mineOrder(source)===0)
+   raid={tick,snapshot:copy(source.checkpoint()),lost:0}
+ }
+ function raidLesson(){
+  if(source.result!==-1||!raid?.lost||raid.tick<clips[0].tick)return null
+  return {tick:raid.tick,lost:raid.lost,practice:()=>fromSnapshot(copy(raid.snapshot))}
+ }
  let contact=false,minerLost=false,lesson=null
  // Store the simulation time separately. A restored recording starts at tick
  // zero even when the battle is already several minutes old.
@@ -29,10 +41,11 @@ export function recorder(source){
   clips.push({tick,snapshot:copy(source.checkpoint()),inputs:[]})
   if(clips.length>121)clips.shift()
  }
- capture()
+ capture();alarm()
  function step(){
-  tick++
+  tick++;alarm()
   for(const [kind,x,,value,victim] of source.events){
+   if(raid&&tick>raid.tick&&tick<=raid.tick+360&&kind==='fall'&&value===1&&victim?.type===0)raid.lost++
    if(!minerLost&&kind==='fall'&&value===1&&victim?.type===0){
     minerLost=true
     if(source.stage===12&&source.terrain?.logs&&source.time>=source.terrain.ready)
@@ -131,20 +144,22 @@ export function recorder(source){
   }
   return {seek,first:clips[0].tick,last:tick,moments:moments.filter(m=>m.tick>=clips[0].tick)}
  }
- return {step,command,reader,setback}
+ return {step,command,reader,setback,raidLesson}
 }
 
 // A short, isolated rehearsal. The original reader retains its own live
 // objects and command stream, even if the player repeats this point.
 export function rehearse(source){
  if(source.result||source.daily||source.oath||source.watch)return null
- const c=copy(source.checkpoint())
+ return fromSnapshot(copy(source.checkpoint()),source.arms)
+}
+function fromSnapshot(c,arms){
  const state=battle(c.stage,c.perks,c.difficulty,false,false,c.seed)
  state.restore(c)
- state.arms=source.arms
+ state.arms=arms
  state.lead('select',-1)
  const initial=state.losses
- let ticks=0,started=false
+ let ticks=0,started=false,workersLost=0
  const done=()=>!!state.result||ticks>=360
  return {
   state,
@@ -161,11 +176,13 @@ export function rehearse(source){
   advance(){
    if(!started||done())return
    state.step(1/30)
+   for(const [kind,,,side,victim] of state.events)if(kind==='fall'&&side===1&&victim?.type===0)workersLost++
    ticks++
   },
   get done(){return done()},
   get started(){return started},
   get left(){return Math.ceil((360-ticks)/30)},
+  get workersLost(){return workersLost},
   get lost(){return state.losses-initial},
   get miners(){return state.units.filter(u=>u.side===1&&!u.type&&u.hp>0).length}
  }

@@ -983,7 +983,7 @@ export function actors(context){
       context.endFighter?.()
     }
   }
-  const seam=b.seam?.(),carrier=richMiner(b)
+  const seam=!b.rehearsing&&b.seam?.(),carrier=!b.rehearsing&&richMiner(b)
   for(const marked of [seam,carrier]){
     if(!marked||!visible.includes(marked))continue
     if(marked===carrier&&seam&&Math.abs(actorPosition(seam).x-actorPosition(marked).x)<1.9)continue
