@@ -279,3 +279,10 @@
 #hud #title:has(#forts:not([hidden])) #map{flex:1}
 
 #hud #map .ram{z-index:2;top:17%;width:10px;height:66%;margin-left:-5px;background:#ff8269;clip-path:polygon(0 40%,50% 0,100% 40%,100% 100%,0 100%)}
+
+#hud #timber{
+ position:absolute;bottom:calc(var(--rail) + 6px);left:0;min-height:44px;
+ font:700 14px/1.1 Georgia,serif;min-width:94px
+}
+#hud #timber:enabled{color:#fff3ce;background:linear-gradient(145deg,#9f4924,#59221b) padding-box,var(--cast) border-box}
+#hud:has(#timber:not([hidden])) #callout{max-width:calc(100% - 206px);white-space:normal;text-align:center}

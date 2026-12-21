@@ -5,7 +5,7 @@ import {ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
-import {hint as terrainHint} from './terrainRules.js'
+import {hint as terrainHint,logTargets} from './terrainRules.js'
 import {recorder,rehearse} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
@@ -237,6 +237,7 @@ function guide(back,section=0){
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
+   ['Black Forge','Roll a log when raiders reach the mine. The first log is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
    ['Stop the ram','On Iron Hill in Standard and Veteran, tap a Knight and then the ram. It rolls past soldiers and hits the gate for 190. Capture the flag to stop a second ram.'],
    ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
    ['Artillery duel','From stage 2, untimed Standard and Veteran assaults enter a duel at 3:00. Keep two across or lose 25% gate health. Kingsford comes under fire at 1:00. No duels in oaths or raids.']
@@ -298,6 +299,7 @@ function openReview(back,highlight){
  const r=recording.reader()
  const at=highlight?Math.max(r.first,highlight.tick-120):r.first
  review={...r,back,at,highlight,rate:1,auto:true,lastTick:-1}
+ $('#practice-log').hidden=true
  $('#try-orders').hidden=!!(b.daily||b.watch||b.oath)
  $('#moment').hidden=!r.moments.length
  slider.min=r.first;slider.max=r.last;slider.value=at
@@ -355,6 +357,7 @@ function tryOrders(){
 }
 $('#try-orders').onclick=$('#redo-orders').onclick=tryOrders
 $('#end-orders').onclick=()=>{
+ $('#practice-log').hidden=true
  review.drill=null;review.lastTick=-1
  tactics.hidden=true;$('#log-previous').textContent='';$('#try-orders').hidden=false
  prepare(b.level);sound('select')
@@ -363,6 +366,9 @@ practiceOrders.forEach((v,i)=>v.onclick=()=>{
  review.drill.order(i)
  sound(['retreat','hold','attack'][i])
 })
+$('#practice-log').onclick=()=>{
+ if(review?.drill?.rollLog())sound('breach')
+}
 function trialSummary(d){
  return d.miners+' miner'+(d.miners===1?'':'s')+' · '+d.lost+' total lost · Gate '+fortPercent(d.state.bases[0])+'%'
 }
@@ -387,6 +393,9 @@ function drawPractice(r,dt){
  r.camera=position().focus
  const status=d.done?(s.result<0?'Keep lost':s.result>0?'Victory':'Practice complete'):d.started?'Practice · '+d.left+'s':'Practice · Choose an order'
  caption($('#log-info'),status)
+ const practiceLog=$('#practice-log')
+ practiceLog.hidden=d.done||s.stage!==12||!s.terrain?.logs
+ if(!practiceLog.hidden)logButton(practiceLog,s)
  const counts=trialSummary(d)
  caption($('#log-previous'),d.done&&r.previous?'Prior run · '+r.previous:'')
  caption($('#log-line'),!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts)
@@ -808,7 +817,29 @@ returnLine.onclick=()=>{
  else{pan.cancel();scout(fightX)}
  returnLine.hidden=true
 }
+function logButton(el,s){
+ const wait=Math.ceil(s.terrain.ready-s.time)
+ const targets=logTargets(s)
+ el.disabled=wait>0||!targets
+ caption(el,wait>0?'Log · '+wait+'s':targets?'Roll log ×'+s.terrain.logs:'Log · Wait')
+ el.title=targets?'Roll through the front rank':'Wait for raiders to reach the mine'
+}
+const timber=$('#timber')
+timber.onclick=()=>{
+ if(!playing||!b.rollLog())return
+ recording.command('log')
+ sound('breach');vibrate(21)
+ if(!b.warning)banner('Rolling log',1)
+ pan.cancel()
+ if(Math.abs(position().focus+14)>position().width*.35)scout(-14)
+ hud()
+}
 function hud(){
+ const logs=b.stage===12&&b.terrain?.logs
+ timber.hidden=!logs||!playing||!!b.selected||!!b.result
+ if(!timber.hidden){
+  logButton(timber,b)
+ }
  const view=position()
  const shelter=b.sheltering()&&b.units.some(u=>u.type===0&&u.side===1)
  if(shelter!==training.classList.contains('shelter')){
@@ -819,7 +850,7 @@ function hud(){
   }
  }
  if(!shelter&&playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)&&!b.units.some(u=>u.rushing&&u.impactAt)){
-  banner('Mine under threat · Fall back to save miners',2.2)
+  banner(!timber.hidden&&!timber.disabled?'Mine under threat · Roll a log':'Mine under threat · Fall back to save miners',2.2)
   mineAlertAt=b.time
  }
  clashX=updateStrip(b,view)
@@ -960,6 +991,7 @@ function frame(now){
  if(name==='flank'){banner(value+' swords charging · Cover spears with bows',1.8);sound('rally');continue}
  if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
+ if(name==='timber'){if(!b.warning)banner(value?'Log hit '+value+' raider'+(value===1?'':'s'):'Log missed',1.45);continue}
  if(name==='terrain'){banner(value,2.4);sound(b.stage===6?'select':b.stage===14?'bell':'forge');continue}
  if(name==='volley'){
   if(!b.warning)banner(value?'Volley · '+value+' hit':'Volley missed',1.25)

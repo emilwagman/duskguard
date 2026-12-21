@@ -35,7 +35,9 @@ export function recorder(source){
   for(const [kind,x,,value,victim] of source.events){
    if(!minerLost&&kind==='fall'&&value===1&&victim?.type===0){
     minerLost=true
-    if(source.time<=30)remember(3,x,'First miner lost',source.stage===1?
+    if(source.stage===12&&source.terrain?.logs&&source.time>=source.terrain.ready)
+     remember(4,x,'Mine overrun','Roll a log as raiders reach the mine. Try the timing in Review before restarting.')
+    else if(source.time<=30)remember(3,x,'First miner lost',source.stage===1?
      'A miner fell early. Train a Swordsman before expanding.':
      'Train an Archer first. Fall back during raids to bring miners home.')
     moments.push({tick,x,label:'First miner lost'})
@@ -60,6 +62,7 @@ export function recorder(source){
     remember(4,x,'Ram at the gate','Lead a Knight and tap the ram. It rolls past your line even while under fire.')
    }
    if(kind==='fall'&&victim?.ram)note('Ram destroyed',x)
+   if(kind==='timber')note('Rolling log · '+value+' hit',-12)
    if(kind==='volley')note('Volley · '+value+' hit',x)
    if(kind==='firstBow')moments.push({tick,x,label:'First enemy arrow'})
    if(kind==='silenced')note('Tower banner cut',x)
@@ -114,6 +117,7 @@ export function recorder(source){
      else if(action==='train')state.train(arg)
      else if(action==='aim')commitAim(state,arg)
      else if(action==='strike')state.strike()
+     else if(action==='log')state.rollLog()
      else if(action==='cast')state.cast(arg)
     }
     if(current===target)return state
@@ -140,6 +144,11 @@ export function rehearse(source){
  const done=()=>!!state.result||ticks>=360
  return {
   state,
+  rollLog(){
+   if(done()||!state.rollLog())return false
+   started=true
+   return true
+  },
   order(i){
    if(done()||![0,1,2].includes(i))return
    started=true

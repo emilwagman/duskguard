@@ -645,3 +645,6 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
 #review div:first-child{max-width:100%;text-align:center}
 #review #rehearsal button:first-child{flex-grow:1.28}
 @media(max-width:365px){#review #rehearsal button{padding-inline:1px}#review #rehearsal{gap:2px;padding:3px}}
+#review #practice-log{min-height:44px}
+#review #practice-log:enabled{background:#86351e}
+#review #practice-log:disabled{opacity:.6}

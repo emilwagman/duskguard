@@ -1,13 +1,16 @@
+import {cancel} from './contact.js'
 // The battle clock drives cues and scenery together, including after a resume.
 const dressings=360
 const hints={
  6:'Fall back to heal by the mine while bandages last.',
  10:'Coals burn both armies. Hold back until they cool.',
+ 12:'Roll logs through raiders at the mine. Two logs per battle.',
  14:'At the bell, gate archers stop and melee blows hit harder.'
 }
 export function hint(stage){return hints[stage]||''}
 export function init(b){
- b.terrain=b.watch||b.daily||!hint(b.stage)?null:
+ b.terrain=b.watch||b.daily||!hint(b.stage)||b.stage===12&&b.oath?null:
+  b.stage===12?{logs:2,ready:30,rolled:null}:
   b.stage===6?{supply:dressings}:{}
  return b.terrain
 }
@@ -60,10 +63,42 @@ function abbey(b,dt){
  }
  b.terrain.checked=b.time
 }
+// The forge has two iron-bound timbers. Roll from the gate past the
+// mine, striking each raider once, even across a checkpoint or a seek.
+export function logTargets(b){
+ if(b.stage!==12||b.daily||b.oath||b.watch||!b.terrain?.logs||b.result)return 0
+ let n=0
+ for(const u of b.units)if(u.side<0&&u.hp>0&&u.x<=-10.5)n++
+ return n
+}
+export function rollLog(b){
+ if(!logTargets(b)||b.time<b.terrain.ready)return false
+ Object.assign(b.terrain,{rolled:b.time,ready:b.time+30,logs:b.terrain.logs-1,hits:0})
+ return true
+}
+const logX=t=>-20+9*t
+function roll(b,dt){
+ const s=b.terrain
+ if(s.rolled==null)return
+ const age=b.time-s.rolled
+ if(s.stopped===s.rolled)return
+ const x=logX(Math.min(2,age))
+ for(const u of b.units){
+  if(u.side>0||u.hp<=0||u.logHit===s.rolled||u.x>x+.5||u.x<logX(age-dt)-.8)continue
+  u.logHit=s.rolled;s.hits++
+  cancel(u)
+  u.hp-=u.type===4?48:78
+  u.flash=b.time;u.force=1
+  u.x+=1.35;u.cd=Math.max(u.cd,.97)
+  b.events.push(['heavy',u.x,u.z,u.side,u])
+ }
+ if(age>=2){s.stopped=s.rolled;b.events.push(['timber',x,0,s.hits])}
+}
 export function step(b,dt){
  if(!b.terrain||b.daily||b.watch||b.result)return
  if(b.stage===6)infirmary(b,dt)
  if(b.stage===10)forge(b,dt)
+ if(b.stage===12)roll(b,dt)
  if(b.stage===14)abbey(b,dt)
 }
 
@@ -125,11 +160,42 @@ function belfry({b,draw,still,light}){
  part(1,iron,1.08,.22,.28)
  if(open)light?.(0xfdb449,x,1.78,z,1.9,1.9)
 }
+// An octagonal trunk with two riveted bands. Each facet travels one
+// circumference per turn. The blue ranks step over it on the signal.
+export function logPosition(b){
+ const t=b.terrain?.rolled
+ if(b.stage!==12||t==null||b.time-t>=2.32)return null
+ return logX(b.time-t)
+}
+function timber({b,draw,still}){
+ const x=logPosition(b)
+ if(x==null)return
+ const split=Math.max(0,(b.time-b.terrain.rolled-2)/.32)
+ if(still){
+  draw(5,0xffdb91,x,.08,0,.2,.08,5)
+  return
+ }
+ const w=1-split,a=-(x+20)/.37
+ const y=.38+.044*Math.abs(Math.sin(a*4))-.39*split
+ for(let j=0;j<8;j++){
+  const theta=a+Math.PI*j/4,c=Math.cos(theta),s=Math.sin(theta)
+  const dx=x+c*.34,dy=y+s*.34
+  draw(0,[0x74452b,0x9c6135,0x623620][j%3],dx+split*c,dy+split*(1+s),0,.085,.303,5.1*w,theta)
+  for(const z of [-2,2]){
+   draw(0,iron,dx,dy,z,.13,.34,.23*w,theta)
+   draw(1,brass,x+c*.415,y+s*.415,z,.061*w)
+  }
+  draw(0,j%2?0xa67042:0xc6894a,x+c*.18,y+s*.18,2.56*w,.36,.19,.037,theta)
+ }
+ draw(0,0x64371c,x,y,2.6*w,.28,.28,.04,a)
+ draw(0,0xf6c568,x,y,2.63*w,.21,.066,.03,a)
+}
 export function paint(ctx){
  const {b,focus,width}=ctx
  if(!b.terrain||b.daily||b.watch)return
  const visible=x=>Math.abs(focus-x)<width/2+4
  if(b.stage===6&&visible(-18))shelter(ctx)
+ if(b.stage===12)timber(ctx)
  if(b.stage===10&&visible(1))coals(ctx)
  if(b.stage===14&&visible(16.5))belfry(ctx)
 }

@@ -1,3 +1,4 @@
+import {logPosition} from './terrainRules.js'
 import {liveries,embroider} from './heraldry.js'
 const sides=[-1,1]
 const black=0x171617, iron=0x353942, steel=0x76808a, edge=0xb6bdbe, silver=0xd6d9d4
@@ -532,8 +533,10 @@ function fighter({draw,b,t,selected,still},u,p){
   const shoulder=1.575+bob,hips=.978+bob*.63,headX=.051+lean-.066*damage,headY=1.982+bob-.042*damage-.068*stagger
   const heft=axe?1.24:heavy?1.27:guard?1.115:1
   const chosen=u===selected
+  const log=!still&&u.side===1?logPosition(b):null
+  const jump=log==null?0:.82*Math.max(0,1-((x-log)/1.88)**2)
   function part(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
-    draw(i,c,x+s*a*f,y*f,z+l*f,w*f,h*f,d*f,r*s,turn*s)
+    draw(i,c,x+s*a*f,y*f+(i===5?0:jump),z+l*f,w*f,h*f,d*f,r*s,turn*s)
   }
   function link(i,c,a,y,ax,ay,l,w,d=w){
     part(i,c,(a+ax)/2,(y+ay)/2,l,w,Math.hypot(ax-a,ay-y)+.018,d,-Math.atan2(ax-a,ay-y))
@@ -880,7 +883,7 @@ function fighter({draw,b,t,selected,still},u,p){
   }
   // The orthographic camera rises one unit per four units of depth.
   // Reserve helmet space even for healthy units that have no visible bar.
-  p.crown=(u.boss?2.82:heavy?2.65:2.46)*f-z*.25
+  p.crown=jump+(u.boss?2.82:heavy?2.65:2.46)*f-z*.25
 }
 
 function indicators({draw,selected,b},visible){

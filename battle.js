@@ -1,4 +1,4 @@
-import {init as initTerrain,step as stepTerrain} from './terrainRules.js'
+import {init as initTerrain,step as stepTerrain,rollLog} from './terrainRules.js'
 import {advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
 import {encounter,command,siegeStep} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
@@ -76,6 +76,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
  initTerrain(b)
+ b.rollLog=()=>rollLog(b)
  b.passReady=0;b.skillReady=0;b.guardUntil=0;b.guardReady=0;b.parries=0
  b.regroup=false
  b.rallyPoint=x=>{
