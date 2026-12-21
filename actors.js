@@ -91,7 +91,7 @@ function arrange(b,t){
       p.reach=Math.abs(facingX-p.x)
     }else if(u.moving&&Math.abs(u.x-p.lastX)>.0001)p.facing=Math.sign(u.x-p.lastX)
     // Keep facing the target through recovery, even if it fell on contact.
-    else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.side
+    else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.saluteAt!=null&&time-u.saluteAt>.18?-1:u.side
     const hold=order===1&&line!=null&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
     p.brace+=((hold?1:0)-p.brace)*(1-Math.exp(-dt*12))
     p.time=t;p.lastX=u.x
@@ -400,6 +400,10 @@ function fighter({draw,b,t,selected,still},u,p){
   const {pace,gait,brace}=p
   const step=Math.cos(tau*gait)*pace
   const breath=Math.sin(t*3.1+phase)
+  // Once safe, the miner turns to the archer and tips his cap.
+  const thanks=still||u.saluteAt==null?-1:b.time-u.saluteAt
+  const salute=smooth((thanks-.23)/.33)*(1-smooth((thanks-1.22)/.4))
+  const nodDown=smooth((thanks-.53)/.28)*(1-smooth((thanks-.89)/.32))
   const mining=miner&&!u.moving&&!u.load&&Math.abs(u.x+16)<.8
   // The delivery timer continues while walking. Strike just before loading,
   // even when a short walk leaves less than a full swing at the seam.
@@ -409,9 +413,9 @@ function fighter({draw,b,t,selected,still},u,p){
   const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
   const hipX=shift-.045*damage
   const lunge=hit*(guard?.148:heavy?.193:ranger?.012:.133)*(special?1.22:1)
-  const torso=(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)-damage*.179-.046*parry+(miner?.079:0)
+  const torso=nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)-damage*.179-.046*parry+(miner?.079:0)
   const lean=hipX+torso
-  const bob=-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
+  const bob=-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
   const shoulder=1.575+bob,hips=.978+bob*.63,headX=.051+lean-.066*damage,headY=1.982+bob-.042*damage-.068*stagger
   const heft=axe?1.24:heavy?1.27:guard?1.115:1
   const chosen=u===selected
@@ -554,8 +558,10 @@ function fighter({draw,b,t,selected,still},u,p){
     part(1,miner?hide:ranger?ink:hair,cx-.139,cy+.046,-.024,.329,.474,.497)
     part(1,skin,cx-.086,cy-.027,.234,.119,.149,.092)
     if(miner){
-      part(1,0xe3c691,cx-.055,cy+.211,0,.579,.288,.527,.113)
-      part(6,coat,cx-.023,cy+.16,0,.59,.109,.568)
+      const tip=salute*.31
+      if(salute>0)part(1,hair,cx-.032,cy+.17,0,.47,.216,.44)
+      part(1,0xe3c691,cx-.055-.08*tip,cy+.211+.32*tip,0,.579,.288,.527,.113+tip)
+      part(6,coat,cx-.023,cy+.16+.32*tip,0,.59,.109,.568,tip)
       part(0,oak,-.227+lean*.53,shoulder-.128,-.036,.315,.478,.4,.166)
       for(const j of sides)part(0,bronze,-.227+lean*.53,shoulder-.141+j*.153,-.036,.35,.049,.427,.166)
       if(mine){
@@ -645,7 +651,8 @@ function fighter({draw,b,t,selected,still},u,p){
     arm(-1,gx,gy)
     arm(1,shieldX,shieldY)
   }else{
-    arm(1,ranger?nock:gx,ranger?bowY:gy)
+    if(salute>0)arm(1,gx+(headX+.205-gx)*salute,gy+(headY+.252-gy)*salute)
+    else arm(1,ranger?nock:gx,ranger?bowY:gy)
     if(miner||heavy||axe)arm(-1,gx+.202*dx,gy+.202*dy)
     else if(ranger)arm(-1,bowX,bowY)
     else if(buckler)arm(-1,shieldX,shieldY)

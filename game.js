@@ -13,7 +13,7 @@ import {panCamera,returnDirection,distantFight,keepDanger,mineOutnumbered} from 
 import {installTouchGuard} from './touch.js'
 import {oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
-import {drill,recruitAfter} from './drill.js'
+import {drill,recruitAfter,rescue} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
 import {battle,roster,stages,troopName} from './battle.js'
 import {cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
@@ -452,20 +452,21 @@ function chronicle(){
 }
 let lesson
 const yard=$('#yard'),practice=$('#practice'),hint=$('#lesson-tip')
-function openLesson(){
+function openLesson(second=false){
  const type=recruitAfter(b)
  if(!type)return
- lesson=drill(type,armsIndex())
+ practiceAim.cancel()
+ lesson=second===true&&type===2?rescue(armsIndex()):drill(type,armsIndex())
  lesson.state.perks=b.perks
  const [name,cost]=roster[type]
  panel.close()
  $('#hud').hidden=true
  yard.hidden=false
- $('#new-troop').innerHTML=bust(type)+'<div><small>'+b.name+' won · New recruit</small><h1>'+name+' <span>◆ '+cost+'</span></h1></div>'
+ $('#new-troop').innerHTML=bust(type,lesson.state.stage)+'<div><small>'+(lesson.rescue?'Rescue · Stonebridge':b.name+' won · New recruit')+'</small><h1>'+name+' <span>◆ '+cost+'</span></h1></div>'
  hint.textContent=lesson.message
  practice.textContent=lesson.skill
  practice.disabled=false
- $('#lesson-help').textContent='Tap to try it or drag onto a foe.'
+ $('#lesson-help').textContent=lesson.rescue?'Tap Long shot or drag it to the axe.':'Tap to try it or drag onto a foe.'
  prepare(lesson.state.level);scout(0)
  sound('upgrade')
  practice.focus({preventScroll:true})
@@ -486,22 +487,27 @@ function trySkill(index){
 }
 const practiceAim=aimControl(practice,()=>lesson?.done?null:lesson?.state,pick,trySkill,text=>{hint.textContent=text})
 practice.onclick=()=>{
- if(lesson.done)openLesson()
+ if(lesson.done)openLesson(!!lesson.rescue||lesson.success&&lesson.state.selected.type===2)
  else trySkill()
 }
 function lessonFrame(dt){
  if(document.hidden)return
  practiceAim.update()
  const wasDone=lesson.done,state=lesson.state
- lesson.step(Math.min(dt,.04)*(lesson.fired&&!lesson.done&&!calm ? .45 : 1))
+ const pace=lesson.rescue&&!lesson.done?(state.aim?.target ? .25 : calm ? .32 : .55):1
+ lesson.step(Math.min(dt,.04)*(lesson.fired&&!lesson.done&&!calm ? .45 : pace))
  for(const [name,x,z,side,victim] of state.events){
   if(name==='direct')continue
   burst(name,x,z,side,victim)
   sound(name)
  }
  if(!wasDone&&lesson.done){
-  vibrate(20);practice.disabled=false;practice.textContent='Try again'
-  $('#lesson-help').textContent='In battle, select your troop and drag its skill.'
+  practiceAim.cancel()
+  const next=lesson.success&&!lesson.rescue&&state.selected.type===2
+  vibrate(20);practice.disabled=false
+  practice.textContent=next?'Save the miner':lesson.rescue&&lesson.success?'Play again':'Try again'
+  $('#lesson-help').textContent=next?'Optional challenge · Hit a moving target.':lesson.rescue&&!lesson.success?'Try again or continue to your results.':'In battle, select your troop and drag its skill.'
+  if(lesson.rescue&&lesson.success)sound('upgrade')
  }
  if(!state.aim)caption(hint,lesson.message)
  render(state,state.time,dt)

@@ -39,6 +39,11 @@ function swordReserve(b){
  // Leave room for the regular recruit and keep the normal army cap.
  return Math.max(0,Math.min(size,16-enemies))
 }
+export function equipWoodsman(u,power){
+ u.woodsman=true;u.range=2.05;u.delay=2.05
+ u.hp=u.max=215*power;u.damage=82*power
+ return u
+}
 export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,initialSeed){
  const [name,brief,limit,deck,interval,strength]=stages[stage-1]
  const level=Math.ceil(stage/3),power=strength*[.80,1,1.095][difficulty]*(watch?1:stage===1?1.32:stage<=3?1.015:stage<8?1.04:.99)
@@ -241,9 +246,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // The woodsman's broad axe punishes a packed line. He has no shield.
  // Keep the original decks for challenges, including the no-bows oath.
  if((stage===2||stage===3)&&difficulty>0&&!b.daily&&!b.oath&&wave%(stage===2?7:6)===2&&b.units.filter(v=>v.side<0).length<16){
-  const u=add(-1,1)
-  u.woodsman=true;u.range=2.05;u.delay=2.05
-  u.hp=u.max=215*power;u.damage=82*power
+  const u=equipWoodsman(add(-1,1),power)
   if(wave===2)b.events.push(['woodsman',u.x,u.z])
  }
  add(-1,k)

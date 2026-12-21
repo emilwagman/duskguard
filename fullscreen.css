@@ -612,3 +612,11 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #title:has(#fo
 html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #level::before,html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #level::after{display:none}
 html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts:not([hidden]){position:absolute;inset:8px 9px auto;justify-content:space-between;margin:0}
 html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{flex:0 0 19%}
+
+@media(max-height:300px) and (orientation:landscape){
+ #yard #new-troop{height:42px}
+ #yard #new-troop svg{width:44px;height:40px}
+ #yard #new-troop h1{font-size:18px;margin:0}
+ #yard #lesson-tip{position:absolute;inset:calc(max(5px,env(safe-area-inset-top)) + 46px) 2% auto;margin:auto;width:fit-content;max-width:96%;padding:3px 12px;border-radius:4px;background:#0a132cdb;font-size:14px}
+ #yard #lesson-help{font-size:11px;margin:0 0 3px}
+}

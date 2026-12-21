@@ -1,5 +1,5 @@
-import {battle,roster,stages} from './battle.js'
-import {commitAim,flight,advanceCharge,aimedSkills} from './contact.js'
+import {battle,roster,stages,equipWoodsman} from './battle.js'
+import {commitAim,flight,advanceCharge,aimedSkills,attack} from './contact.js'
 
 // Use the campaign roster boundary so reordering battles cannot award a
 // recruit early. Only a first clear automatically opens the practice field.
@@ -56,6 +56,54 @@ export function drill(type,arms=0){
   for(const u of hits)if(u.hp<=0)state.events.push(['fall',u.x,u.z,u.side,u])
   state.units=state.units.filter(u=>u.hp>0)
  }
- return {state,fire,step,skill:aimedSkills[type],get fired(){return fired},get done(){return done},
+ return {state,fire,step,get success(){return success},skill:aimedSkills[type],get fired(){return fired},get done(){return done},
  get message(){return !done?exercises[type][0]:success?exercises[type][1]:type===2?'You hit the guard. Aim at the archer behind him.':'Aim for the center to hit all three.'}}
+}
+
+// A second, optional shot after Westford. Freeze the economy and recruits.
+// The first blow decides the exercise, including arrows still in flight.
+export function rescue(arms=0){
+ const state=battle(2,[0,0,0],1,false,false,113)
+ const miner=state.units.find(u=>u.type===0)
+ const hero=state.selected=state.units.find(u=>u.side===1&&u.type===2)
+ const foe=state.units.find(u=>u.side<0&&u.type===1)
+ equipWoodsman(foe,foe.max/roster[1][2])
+ state.units=[hero,miner,foe]
+ state.arms=arms;state.veins=0
+ hero.x=-3.9;miner.x=-1.85;foe.x=4.05
+ miner.z=foe.z=.3
+ let done=false,fired=false,success=false
+ function fire(index=state.units.indexOf(foe)){
+  if(done||fired||state.units[index]!==foe||!commitAim(state,index))return false
+  fired=true
+  return true
+ }
+ function step(dt){
+  state.events.length=0
+  state.time+=dt
+  if(done)return
+  flight(state,dt)
+  if(foe.hp<=0){
+   success=done=true
+   state.events.push(['fall',foe.x,foe.z,foe.side,foe])
+   miner.saluteAt=state.time
+   state.units.pop()
+   return
+  }
+  foe.moving=foe.x-miner.x>foe.range
+  if(foe.moving){
+   foe.x=Math.max(miner.x+foe.range,foe.x-3*dt)
+   foe.walk+=10*dt
+  }else attack(state,foe,miner)
+  if(miner.hp<miner.max){
+   done=true
+   state.shots.length=0
+  }
+ }
+ return {state,step,fire,rescue:true,skill:aimedSkills[2],
+  get done(){return done},get fired(){return fired},get success(){return success},
+  get message(){
+   if(done)return success?'Miner saved! One aimed shot stops a Woodsman.':'The axe landed first. Shoot while he’s running.'
+   return fired?'Arrow away!':'Stop the Woodsman before he hits the miner.'
+  }}
 }
