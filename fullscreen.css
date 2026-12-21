@@ -620,3 +620,10 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
  #yard #lesson-tip{position:absolute;inset:calc(max(5px,env(safe-area-inset-top)) + 46px) 2% auto;margin:auto;width:fit-content;max-width:96%;padding:3px 12px;border-radius:4px;background:#0a132cdb;font-size:14px}
  #yard #lesson-help{font-size:11px;margin:0 0 3px}
 }
+/* A warm shield is a timing cue. The blue highlight still means a standing order. */
+#hud #orders button.incoming{
+ background:linear-gradient(#fff0b0,#f1b650 53%,#ce812f);
+ color:#31200c;text-shadow:0 1px #fff3c1;
+ box-shadow:inset 0 0 0 2px #fff5c9,inset 0 0 0 4px #9f6021
+}
+#hud #orders button.incoming svg.sigil{color:#402610;filter:drop-shadow(0 1px #ffefb6)}

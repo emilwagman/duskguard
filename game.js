@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {liveRate,commitAim,aimedSkills} from './contact.js'
+import {guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -229,7 +229,7 @@ function guide(back,section=0){
   [
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
    ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
-   ['Time a parry','Switch to Hold just before impact. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
+   ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
   ],[],
   [
@@ -379,7 +379,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  if(restore){playing=true;banner('Battle restored',2);render(b,sceneTime,.1);pause()}
 }
 function begin(){
- if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Tap your blue Archer to lead the first shot.':b.stage===3?'Tap Hold just before a hit. Swordsmen strike back up close.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
+ if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Tap your blue Archer to lead the first shot.':b.stage===3?'Tap Hold when the shield turns gold to strike back.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
 }
 function finish(){
  lineDrag.cancel();aiming.cancel()
@@ -758,7 +758,10 @@ function hud(){
  const hold=orders[1],cooldown=Math.max(0,b.guardReady-b.time)
  hold.style.setProperty('--guard',Math.round(100*(1-cooldown/6))+'%')
  hold.classList.toggle('braced',b.order===1&&b.time<b.guardUntil)
- hold.title=cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
+ const imminent=playing&&guardCue(b)
+ hold.classList.toggle('incoming',!!imminent)
+ hold.setAttribute('aria-label',imminent?'Hold now to parry':'Hold')
+ hold.title=imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
  $('#spell').disabled=b.mana<18;caption($('#spell'),b.mana<18?'Volley '+Math.ceil(18-b.mana):'Volley!')
  $('#manual').hidden=!b.selected
  if(b.selected){
@@ -838,7 +841,7 @@ function frame(now){
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
  if(name==='terrain'){banner(value,2.4);sound(b.stage===6?'select':b.stage===14?'bell':'forge');continue}
  if(name==='riposte'){if(!b.warning)banner('Riposte · Sword strikes back',1.25);continue}
- if(name==='parry'){banner('Parried · Attacker staggered',1.25);if(!calm)impactPause=.059;vibrate(21)}
+ if(name==='parry'){if(!b.warning&&!b.events.some(e=>e[0]==='riposte'))banner('Parried · Attacker staggered',1.25);if(!calm)impactPause=.059;vibrate(21)}
  if(name==='wagon'){banner('Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
  if(name==='crossing'){banner('Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
  if(name==='cutoff'){banner('Road secured · Patrol cut off',3);sound('upgrade');continue}

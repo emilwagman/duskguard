@@ -58,7 +58,7 @@ export function recorder(source){
     if(hits>=2)remember(2,x,'Arrows hit '+hits+' fighters',hits+' fighters took arrows. Tap Hold at the horn, then Attack after impact.')
    }
    if(kind==='salvo')note(value.split(' · ')[0],x)
-   if(kind==='parry')note(source.events.some(e=>e[0]==='repel')?'Aldren staggered':'Parry',x)
+   if(kind==='parry')note(source.events.some(e=>e[0]==='repel')?'Aldren staggered':source.events.some(e=>e[0]==='riposte')?'Riposte':'Parry',x)
    if(kind==='hammer')note(value?'Hammer blocked':'Hammer strike',x)
    if(kind==='rally')note(source.stage===15?'The Marshal arrives':'Gate reinforcements',x)
    if(kind==='denied')note('Ford held',x)

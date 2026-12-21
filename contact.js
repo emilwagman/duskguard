@@ -176,3 +176,35 @@ export function advanceCharge(b,u,dt){
  }
  if(victims.length)b.events.push(['direct',victims[0].x,victims[0].z,u.type])
 }
+
+// Tapping Hold stops our advance. Count only the enemy's travel time,
+// then its windup. A moving target or a kill can still spoil the swing.
+export function guardCue(b){
+ if(b.order!==2||b.time<b.guardReady||b.result||b.warning>0||b.aim)return null
+ let first=null,soonest=.81
+ for(const u of b.units){
+  if(u.side!==-1||u.hp<=0||!u.type||u.type===2||u.overhead)continue
+  if(u.marshal&&!u.impactAt&&b.time>=(u.nextHammer||0))continue
+  let nearest=null,d=Math.abs(u.x-b.bases[0].x)
+  for(const v of b.units){
+   if(v.side!==1||v.hp<=0)continue
+   const gap=Math.abs(v.x-u.x)
+   if(gap<d){nearest=v;d=gap}
+  }
+  if(!nearest||!nearest.type||nearest.type===2||nearest.goal!=null||nearest.charge!=null)continue
+  const approach=Math.max(0,d-u.range)/(u.type===1?3:u.type===3?1.8:1.45)
+  const wait=u.impactAt!=null?u.impactAt-b.time:Math.max(approach,u.cd)+preparation(u)
+  if(!(wait>0&&wait<soonest))continue
+  // Ignore a blow likely to be interrupted by a projectile or a
+  // committed swing. Do not spend the player's cooldown on a dying foe.
+  let health=u.hp
+  for(const a of b.shots)if(a.to===u&&a.t+wait>=a.duration)health-=a.damage||0
+  for(const v of b.units){
+   if(v.side!==1||!v.type||v.hp<=0||Math.abs(v.x-u.x)>v.range)continue
+   const impact=v.impactAt??(b.time+Math.max(0,v.cd)+preparation(v))
+   if(impact+(v.type===2?.105+Math.abs(v.x-u.x)*.023:0)<=b.time+wait)health-=v.damage
+  }
+  if(health>0){first=u;soonest=wait}
+ }
+ return first
+}

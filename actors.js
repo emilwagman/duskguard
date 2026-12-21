@@ -397,7 +397,10 @@ function fighter({draw,b,t,selected,still},u,p){
   const recover=heavy?.69:guard?.45:.38
   const hit=bound?finish:aimed?0:winding?cut:1-smooth((elapsed-follow)/(recover-follow))
   const sweep=winding||bound||aimed?0:hit*smooth(elapsed/follow)
-  const reverse=blade&&u.swing%3===2&&!special&&!aimed
+  // Catch the sword high, then extend the wrist into the counter.
+  const counter=blade&&u.counterUntil!=null&&u.directAt===u.blocked&&driven<.32
+  const thrust=counter?smooth((driven-.028)/.096)*(1-smooth((driven-.15)/.17)):0
+  const reverse=blade&&u.swing%3===2&&!special&&!aimed&&!counter
   const stab=blade&&(u.swing%3===0&&!special||aimed||bound||driven<.4)
   // After a successful counter the Marshal buckles and uses his hammer
   // as a prop. blocked and hit coincide only on his repelled overhead.
@@ -618,10 +621,10 @@ function fighter({draw,b,t,selected,still},u,p){
   const extend=guard?.16:heavy?.062:stab?.216:.115
   const reach=extend+.21*distance
   const overhead=heavy&&u.overhead?wind:0
-  const gx=.427+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
-  const gy=1.169+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
+  const gx=.427+.145*thrust+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
+  const gy=1.169-.23*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
   const angle=miner?(mining?-.27+2.52*dig:.411):
-    blade?.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
+    counter?.69+.97*thrust:blade?.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.536*p.ready-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
   const dx=Math.sin(angle),dy=Math.cos(angle)
@@ -736,7 +739,8 @@ function fighter({draw,b,t,selected,still},u,p){
       part(3,cuttingEdge,ax,ay,.28,weapon?.181:.157,.333,.107,-angle)
       part(0,weapon>=2?gilt:armored?brass:iron,gx+.128*dx,gy+.128*dy,.287,weapon>=2?.585:.424,.086,.144,-angle)
       if(weapon===3)part(1,gilt,gx-.214*dx,gy-.214*dy,.28,.203)
-      if(blade&&!oldIron&&u.side===1)link(0,0xfff8de,gx+.17*dx,gy+.17*dy,ax,ay,.358,.041)
+      if(thrust>.2)link(0,0xffdb79,gx+.12*dx,gy+.12*dy,ax,ay,.37,.09*thrust)
+      else if(blade&&!oldIron&&u.side===1)link(0,0xfff8de,gx+.17*dx,gy+.17*dy,ax,ay,.358,.041)
       else if(armored)link(0,silver,gx+.17*dx,gy+.17*dy,ax,ay,.342,.035)
     }else{
       part(0,iron,ax,ay,.278,.434,.218,.193,-angle)
