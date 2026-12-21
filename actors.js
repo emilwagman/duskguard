@@ -676,8 +676,13 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const special=u.special>6.48
   const follow=heavy?.155:guard?.1:.095
   const recover=heavy?.69:guard?.45:.38
-  const hit=(1-settle)*(bound?finish:aimed?0:winding?cut:1-smooth((elapsed-follow)/(recover-follow)))
-  const sweep=winding||bound||aimed?0:hit*smooth(elapsed/follow)
+  // A timed guard arrests the cut. Rock the shoulder back as the caught
+  // weapon rebounds, with a shorter recovery for the lighter sword.
+  const caught=u.deflectedAt!=null&&u.deflectedAt===u.hit&&!winding&&!aimed
+  const stop=caught?1-smooth((elapsed-.025)/.115):0
+  const rebound=caught&&!still?smooth((elapsed-.022)/.132)*(1-smooth((elapsed-.19)/(heavy?.42:.27))):0
+  const hit=(caught?.63*stop:1)*(1-settle)*(bound?finish:aimed?0:winding?cut:1-smooth((elapsed-follow)/(recover-follow)))
+  const sweep=caught||winding||bound||aimed?0:hit*smooth(elapsed/follow)
   // Catch the sword high, then extend the wrist into the counter.
   const counter=blade&&driven<.32&&(u.directAt===u.thrustAt||u.counterUntil!=null&&u.directAt===u.blocked)
   // A manual thrust lands on the input tick. Keep the high catch for a parry.
@@ -730,13 +735,16 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const distance=clamp((p.reach??u.range??0)/f-(guard?1.8:heavy?2.1:1.3),-.22,.35)
   const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
   const strideOut=Math.max(0,extension)
-  const hipX=shift-.084*shove+.18*strideOut
+  // Short weapons catch close to the body. A spearman also slides the
+  // shaft back through his grip, keeping the point on the guard.
+  const rock=stop*(heavy?0:guard?.31:axe?.26:.29)+rebound*.12
+  const hipX=shift-rock*.51-.084*shove+.18*strideOut
   const lunge=hit*(guard?.148:heavy?.193:ranger?.012:.133)*(special?1.22:1)
   // An arrow whistles over the practice guard and he ducks too late.
   const pass=still||u.duckAt==null?-2:b.time-u.duckAt
   const duck=smooth((pass+.095)/.144)*(1-smooth((pass-.13)/.34))
   const crouch=ranger?p.crouch||0:duck
-  const torso=.079*inspect-.064*ease-.11*rally+.26*slump-.084*pump+.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
+  const torso=-rock*.49-.191*rebound-.112*stop+.079*inspect-.064*ease-.11*rally+.26*slump-.084*pump+.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
   const lean=hipX+torso
   const bob=.075*pump-.21*slump-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
   const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=.107*slump+.051+lean-.084*shove,headY=1.982-.116*slump+bob-.042*damage-.068*stagger
@@ -984,13 +992,13 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const extend=guard?.16:heavy?.062:stab?.216:.115
   const reach=extend+.21*distance
   const overhead=heavy&&(u.overhead||u.rushing)?wind:0
-  const gx=.187*rally+.183*inspect-.118*ease+(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
-  const gy=.646*rally+.32*inspect-.175*ease+.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
+  const gx=-(heavy?.09:.255)*stop-.114*rebound+.187*rally+.183*inspect-.118*ease+(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
+  const gy=.415*rebound+.646*rally+.32*inspect-.175*ease+.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
   const grip=miner?(mining?-.27+2.52*dig:.411):
     counter?.69+.87*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
-    guard?.557+.536*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
+    guard?.557+.18*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.18*p.ready)+.04*step-.821*bash+sling*wind*(.965-.18*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
-  const angle=grip+.71*ease-.19*inspect-.226*rally-.45*reply+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
+  const angle=grip-(guard?.36:blade?.28:.49)*rebound+.71*ease-.19*inspect-.226*rally-.45*reply+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
   const dx=Math.sin(angle),dy=Math.cos(angle)
   const drawstring=(1-settle)*(aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045))
   const raised=(1-settle)*(aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit)
@@ -1081,17 +1089,18 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     // Leave the throwing hand empty during flight. Recover the next shaft
     // under the shield rather than displaying two spears on the same hand.
     if(!thrown||driven>=.31){
-      const ax=gx+1.313*dx,ay=gy+1.313*dy
+      const slide=.376*stop+.159*p.ready*(1-hit)*(1-sling)*(1-stop)*(1-brace)
+      const length=1.313-slide,ax=gx+length*dx,ay=gy+length*dy
       p.tipX=x+s*(bash?shieldX+.383:ax+.312*dx)*f
       p.tipY=(bash?shieldY:ay+.312*dy)*f
       p.tipZ=z+(bash?.51:-.19)*f
-      link(0,oak,gx-.846*dx,gy-.846*dy,ax,ay,-.19,.079)
+      link(0,oak,gx-(.846+slide)*dx,gy-(.846+slide)*dy,ax,ay,-.19,.079)
       part(3,cuttingEdge,ax,ay,-.19,weapon?.217:.143,.633,.124,-angle)
       if(weapon>=2)part(6,gilt,ax-.203*dx,ay-.203*dy,-.19,.163,.288,.166,-angle)
       if(weapon===3)part(0,brass,ax-.147*dx,ay-.147*dy,-.19,.463,.096,.117,-angle)
       part(6,steel,ax-.221*dx,ay-.221*dy,-.19,.116,.169,.118,-angle)
       part(6,brass,ax-.334*dx,ay-.334*dy,-.19,.099,.063,.101,-angle)
-      part(2,iron,gx-.878*dx,gy-.878*dy,-.19,.105,.172,.105,Math.PI-angle)
+      part(2,iron,gx-(.878+slide)*dx,gy-(.878+slide)*dy,-.19,.105,.172,.105,Math.PI-angle)
     }
   }else{
     const length=miner?.812:axe?1.275:heavy?1.161:oldIron?.744:.965,ax=gx+dx*length,ay=gy+dy*length

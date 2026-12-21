@@ -173,6 +173,7 @@ export function attack(b,u,target){
  }
  // A timely shield wall catches the whole swing, including a Knight's cleave.
  if(target.side===1&&b.order===1&&b.guardUntil>b.time&&[1,3,4].includes(target.type)){
+  u.deflectedAt=b.time
   hurt(b,target,damage*.12,'parry',u.x)
   assist(b,'parry',target)
   u.cd+=.45

@@ -262,6 +262,17 @@ export function burst(name,x=focus,z=0,side=1,victim){
   rain(x,z,-1)
  }
  if(Math.abs(focus-x)<width/2)shake=Math.max(shake,name==='heavy'?.115:name==='block'?.044:0)
+ // The guard sends a short fan of hot metal back toward the attacker.
+ // Replace the random debris here so a successful parry has one clear shape.
+ if(name==='parry'&&victim){
+  x+=side*.24
+  for(let i=0;i<7&&fx.length<235;i++){
+   const a=-1.38+i*.48,speed=i%2?4.7:3.1
+   fx.push({x,y:1.48,z:z+.87,vx:side*cos(a)*speed,vy:sin(a)*speed+.9,
+    age:0,life:i%2?.24:.16,ember:true,guard:true,c:i%2?0xffbe49:0xfffce4})
+  }
+  return
+ }
  const big=name==='victory'||name==='defeat'
  const n={hit:4,shaft:3,parry:11,block:6,heavy:13,fall:3,ore:14,gold:5,train:0,victory:64,defeat:48}[name]||0
  if(big||name==='heavy'||name==='train')dust(x,z,.17,big?4:1.04)
@@ -284,7 +295,7 @@ function debris(b,dt){
   }else{
    p.vy-=16*dt
    if(p.ember){
-    draw(5,p.c,p.x,p.y,p.z,(1-a)*.24,.037,.045,Math.atan2(p.vy,p.vx))
+    draw(p.guard?7:5,p.c,p.x,p.y,p.z,(1-a)*(p.guard?.72:.24),p.guard?.099:.037,.045,Math.atan2(p.vy,p.vx))
     light(0xff9a32,p.x,p.y,p.z,.28*(1-a))
    }else draw(1,p.c,p.x,p.y,p.z,.142,.118,.15,p.age*9)
   }
