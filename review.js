@@ -1,4 +1,4 @@
-import {mineOrder} from './orders.js'
+import {axeSortie,mineOrder} from './orders.js'
 import {commitAim,aimedSkills} from './contact.js'
 import {battle} from './battle.js'
 import {daily} from './daily.js'
@@ -88,7 +88,8 @@ export function recorder(source){
    if(kind==='hammer'&&!value)remember(4,x,'Hammer strike','The hammer landed. Tap Hold just before impact with infantry in front.')
    if(kind==='salvo'){
     const hits=source.events.filter(e=>e[0]==='incoming').length
-    if(hits>=2)remember(2,x,'Arrows hit '+hits+' fighters',hits+' fighters took arrows. Tap Hold at the horn, then Attack after impact.')
+    if(victim>0&&axeSortie(source))remember(2,x,'Woodsman counterattack','Hold through the horn to stop the counterattack. If the Woodsman gets through, drag Long shot onto him.')
+    else if(hits>=2)remember(2,x,'Arrows hit '+hits+' fighters',hits+' fighters took arrows. Tap Hold at the horn, then Attack after impact.')
    }
    if(kind==='salvo')note(value.split(' · ')[0],x)
    if(kind==='parry')note(source.events.some(e=>e[0]==='repel')?'Aldren staggered':source.events.some(e=>e[0]==='riposte')?'Riposte':'Parry',x)

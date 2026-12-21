@@ -48,7 +48,15 @@ export function command(b,order){
  }else if(order!==1)b.line=null
  b.order=order
 }
-export function encounter(b,dt,add){
+export function equipWoodsman(u,power){
+ u.woodsman=true;u.range=2.05;u.delay=2.05
+ u.hp=u.max=215*power;u.damage=82*power
+ return u
+}
+export function axeSortie(b){
+ return (b.stage===6||b.stage===7)&&b.duel&&!b.daily
+}
+export function encounter(b,dt,add,power){
  // Westford teaches the horn once, when the first push reaches the gate.
  const west=b.stage===1
  if(west&&(b.daily||b.oath||!b.difficulty||b.bases[1].spent||b.bases[1].empty&&!b.warning))return
@@ -117,7 +125,12 @@ export function encounter(b,dt,add){
   if(sortie&&hits&&!blocked){
    const space=17-b.units.filter(u=>u.side<0).length
    swords=Math.max(0,Math.min(space,level<3?3:4,hits+1))
-   for(let i=0;i<swords;i++)add(-1,1,20+i*.32)
+   for(let i=0;i<swords;i++){
+    const u=add(-1,1,20+i*.32)
+    // A missed block changes the patrol leader, never the head count.
+    // Even an unupgraded aimed Long shot can bring him down.
+    if(i===0&&axeSortie(b))equipWoodsman(u,Math.min(power,.81))
+   }
   }
   b.blocks+=Number(blocked>0)
   if(blocked)assist(b,'guard',{x:b.targetX,z:0})
@@ -132,7 +145,10 @@ export function encounter(b,dt,add){
    b.events.push(['salvo',b.targetX,0,blocked?keep.empty?'Blocked · Attack the gate':'Blocked · Attack while the tower reloads':swords?'Counterattack · Train more swords':hits?'Volley hit':'Volley evaded',swords])
    return
   }
-  b.events.push(['salvo',b.targetX,0,blocked?'Shields held · Attack to advance':swords?'Gate opens · '+swords+' swords charging':hits?'Volley hit · Hold to block the next':'Volley evaded',swords])
+  const axe=swords>0&&axeSortie(b)
+  const counter=axe&&b.units.some(u=>u.side===1&&u.type===2&&u.hp>0)&&b.time>=b.skillReady
+   ?'Aim Long shot at the axe':b.mana>=18?'Volley the gate':'Train Archers'
+  b.events.push(['salvo',b.targetX,0,blocked?'Shields held · Attack to advance':axe?'Woodsman charging · '+counter:swords?'Gate opens · '+swords+' swords charging':hits?'Volley hit · Hold to block the next':'Volley evaded',swords])
   b.salvo=time+(sortie?24:[0,31,34,23,35,23][level])
  }else if(west){
   if(b.units.some(u=>u.side===1&&u.type&&u.hp>0&&u.x>=14)){

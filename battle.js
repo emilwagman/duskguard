@@ -1,6 +1,7 @@
 import {init as initTerrain,step as stepTerrain,rollLog} from './terrainRules.js'
 import {advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
-import {encounter,command,siegeStep} from './orders.js'
+export {equipWoodsman} from './orders.js'
+import {encounter,command,siegeStep,equipWoodsman} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
 export const volleyRadius=5.25
 // A quick tap covers the densest group. If groups tie, protect home.
@@ -52,11 +53,6 @@ function swordReserve(b){
  const size=b.stage<=5?2:b.stage<=7?4:b.stage===10?4:6
  // Leave room for the regular recruit and keep the normal army cap.
  return Math.max(0,Math.min(size,16-enemies))
-}
-export function equipWoodsman(u,power){
- u.woodsman=true;u.range=2.05;u.delay=2.05
- u.hp=u.max=215*power;u.damage=82*power
- return u
 }
 export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,initialSeed){
  const [name,brief,limit,deck,interval,strength]=stages[stage-1]
@@ -270,7 +266,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.events.push(['volley',b.barrage.x,0,hits])
   b.barrage=null
  }
- encounter(b,dt,add)
+ encounter(b,dt,add,power)
  stepTerrain(b,dt)
  siegeStep(b,dt)
  if(b.queue.length&&(b.queue[0].t-=dt)<=0){
