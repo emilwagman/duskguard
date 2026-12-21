@@ -202,7 +202,12 @@ export function attack(b,u,target){
 // frame after resuming a checkpoint. Reviews retain their chosen speed.
 export function liveRate(b,preferred){
  if(b.aim)return .35
- if(preferred===2&&(thrustTarget(b)||capeCharge(b)||b.capeRisk?.()))return 1
+ if(preferred===2&&b.stage===1&&b.time<22&&b.order!==0&&!b.daily&&!b.watch&&!b.oath&&!b.result){
+  const bow=b.units.find(u=>u.type===2&&u.side<0&&u.hp>0)
+  if(bow&&(bow.hit==null?b.units.some(v=>v.side===1&&v.type&&v.hp>0&&Math.abs(v.x-bow.x)<10.5):
+     bow.swing===1&&b.time-bow.hit<.42))return 1
+ }
+ if(preferred===2&&(thrustTarget(b)||bridgeShot(b)||capeCharge(b)||b.capeRisk?.()))return 1
  if((b.stage===1||b.stage===3&&b.duel&&!b.daily)&&b.warning>0||b.stage===10&&(mineOrder(b)!=null||b.time-b.terrain?.cover<.85))return 1
  return preferred===2&&(b.stage===15||b.stage===4||b.stage===5||b.stage===8)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
 }
@@ -213,6 +218,16 @@ export const reach=[0,5,11.5,7.5,5.8]
 export const aimedSkills=['','Lunge','Long shot','Javelin','Charge']
 export function inReach(u,v){
  return !!u&&u.hp>0&&u.side===1&&u.type>0&&v?.side===-1&&v.hp>0&&Math.abs(v.x-u.x)<=reach[u.type]+(v.type===-1?1.5:0)
+}
+// Stonebridge follows the first bow drill. A player can still take the
+// opening shot after buying a recruit. Respect movement and target orders.
+export function bridgeShot(b){
+ if(b.stage!==2||b.time>=3||b.watch||b.daily||b.oath||b.result||b.rehearsing||
+    b.order===0||b.line!=null||b.aim||b.time<b.skillReady||b.marked)return
+ const bow=b.selected||b.units.find(u=>u.type===2&&u.side===1&&u.hp>0)
+ if(bow?.type!==2||bow.goal!=null||!b.units.some(u=>u.caller&&u.hp>0))return
+ const target=b.units.find(u=>u.outrider)
+ if(inReach(bow,target))return {bow,target}
 }
 export function commitAim(b,index){
  const u=b.selected,v=index===-1?b.bases[1]:b.units[index]

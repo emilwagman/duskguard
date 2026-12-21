@@ -1,3 +1,4 @@
+import {bridgeShot} from './contact.js'
 // Velocity is measured in CSS pixels per millisecond. Use event timestamps
 // so touch sampling and frame rate can vary independently on slower phones.
 export function panCamera(read,write,reduced=false){
@@ -58,6 +59,24 @@ export function panCamera(read,write,reduced=false){
 
 // Keep the return cue and the tracking camera pointed at the same group.
 export function followPoint(b,width){
+ const home=companyFocus(b,width)
+ // Give the first enemy archer room to draw on narrow screens. Keep
+ // the foremost defender visible, then return to the ordinary framing.
+ if(b.stage!==1||width>=23||b.order===0||b.selected||b.line!=null||
+    b.daily||b.watch||b.oath||b.result)return home
+ const bow=b.units.find(u=>u.type===2&&u.side===-1&&u.hp>0)
+ if(!bow)return home
+ const gap=bow.x-home
+ if(gap<=width*.32)return home
+ let front=-Infinity
+ for(const u of b.units)if(u.side===1&&u.type&&u.hp>0)front=Math.max(u.x,front)
+ if(!Number.isFinite(front))return home
+ const ease=n=>Math.min(1,Math.max(0,n))
+ const weight=ease((15-(bow.x-front))/4)*ease((23-width)/4)*ease((gap-width*.32)/1.4)
+ const target=Math.min(front+width*.5-.72,(front+bow.x)*.5)
+ return home+Math.max(0,target-home)*weight
+}
+function companyFocus(b,width){
  if(b.stage===12&&b.terrain?.rolled!=null&&!b.selected&&b.order===1&&b.line==null&&width<20){
   const age=b.time-b.terrain.rolled
   if(age<3){
@@ -66,6 +85,7 @@ export function followPoint(b,width){
    return home+(-11-home)*t*t*(3-2*t)
   }
  }
+ if(b.stage===2&&b.selected&&bridgeShot(b))return -10.85
  // Keep the receiver of the opening arrow in view through impact.
  // Ease back to the mine only after the swords have met.
  if(b.stage===2&&b.time<7&&!b.oath&&!b.watch&&!b.daily&&b.order===1&&b.line==null&&

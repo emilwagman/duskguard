@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {capeCharge,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {bridgeShot,capeCharge,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -757,8 +757,8 @@ function shieldBreak(){
  if(!b.warning)banner('Tower shield broken',1.25)
 }
 function aimStrike(index){
+ const opening=openingShot()||index>=0&&bridgeShot(b)?.target===b.units[index]
  if(!commitAim(b,index))return
- const opening=openingShot()
  begin()
  recording.command('aim',index)
  vibrate(12);sound(b.selected.type===2||b.selected.type===3?'bow':'swing')
@@ -768,6 +768,8 @@ function aimStrike(index){
 }
 const aiming=aimControl($('#strike'),()=>b,pick,aimStrike,banner,true)
 $('#strike').onclick=()=>{
+ const guide=bridgeShot(b)
+ if(guide&&b.selected){aimStrike(b.units.indexOf(guide.target));return}
  if(openingShot()&&b.selected?.type===2){
   const target=b.marked||b.units.find(u=>u.outrider)
   if(target){aimStrike(b.units.indexOf(target));return}
@@ -802,7 +804,7 @@ function chooseSoldier(nearby){
  const actions={resume}
  const cards=group.map(({u},i)=>{
   const ally=u.side===1
-  const verb=ally?'Lead':b.selected?'Pursue':'View'
+  const verb=ally?'Lead':b.selected&&bridgeShot(b)?.target===u?'Long shot':b.selected?'Pursue':'View'
   const name=troopName(u)
   actions['choose'+i]=()=>{resume();commitTap({unit:u})}
   return '<button id="choose'+i+'" class="'+(ally?'blue':'red')+'">'+
@@ -846,6 +848,7 @@ function commitTap({unit,x}){
    if(!b.warning)banner('Rich load · +12 on delivery',1.1)
   }
  }else if(unit?.side===-1){
+  if(b.selected&&unit===bridgeShot(b)?.target){aimStrike(b.units.indexOf(unit));return}
   const name=troopName(unit)
   if(b.selected){
    lead('mark',b.units.indexOf(unit));banner('Pursuing '+name,1.3)
@@ -856,7 +859,7 @@ function commitTap({unit,x}){
  }else if(unit){
   lead('select',b.units.indexOf(unit))
   if(unit.type===2&&openingShot()){
-   banner('Tap Long shot to reach the red Archer',Infinity)
+   banner('Tap the red Archer or Long shot',Infinity)
    hud();return
   }
   begin()
@@ -1213,6 +1216,12 @@ function frame(now){
  }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
  }
+ const shot=bridgeShot(b)
+ if(playing&&shot)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
+ if(b.stage===2&&b.time>=2.6&&b.time<6&&!b.selected&&!b.result&&!b.daily&&!b.oath&&!b.watch&&
+    b.units.some(u=>u.caller&&u.hp>0)&&!b.units.some(u=>u.outrider)){
+  banner('Keep Will alive · Horn in '+Math.ceil(6-b.time)+'s',.15)
+ }
  if(playing&&capeCharge(b))banner(b.selected?'Drag Crush onto the back row':'Tap your Knight · Four in reach',.2)
  const support=playing&&!b.result&&!b.aim&&b.patrolCounter()
  if(support&&b.wave<=6){
@@ -1266,7 +1275,7 @@ function frame(now){
  const speedLabel=b.aim?'Aim':pace===rate?rate+'×':'2×↓'
  if(speed.textContent!==speedLabel)speed.textContent=speedLabel
  sceneTime+=dt*pace
- render(b,sceneTime,dt,b.result?1.35-ending:0)
+ render(b,sceneTime,dt,b.result?1.35-ending:0,shot)
  if(now>=next){hud();next=now+95}
 }
 let camp,campSize=-1,campTime=0,campLast=0

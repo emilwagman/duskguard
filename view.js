@@ -524,7 +524,7 @@ function siege(b,t){
  }
 }
 const blueHour=new T.Color(0x9eafff),firstSun=new T.Color(0xffcc88)
-export function render(b,t,dt,after=0){
+export function render(b,t,dt,after=0,shot=null){
  setRoad(b.level)
  if(b.level===5){
   const dawn=sunrise(b)
@@ -560,7 +560,7 @@ export function render(b,t,dt,after=0){
   }
   frames=elapsed=0
  }
- const ctx={draw,b,t,focus,width,height,after,selected:b.result?null:b.selected,beginFighter,endFighter,light,still,quality}
+ const ctx={draw,b,t,focus,width,height,after,shot,selected:b.result?null:b.selected,beginFighter,endFighter,light,still,quality}
  landscape(ctx)
  terrain({...ctx,t:still?0:t})
  weather(ctx)
@@ -572,7 +572,14 @@ export function render(b,t,dt,after=0){
  if(!b.pageant)siege(b,still?0:t)
  overlays(b,t)
  destination(b)
- aimGuide(b)
+ if(shot&&!b.selected){
+  const p=actorPosition(shot.bow)
+  const y=p.crown+1.6+(still?0:.08*sin(5*t))
+  for(const s of [-1,1]){
+   draw(5,0x382012,p.x+s*.145,y,4.52,.5,.226,.044,s*.59)
+   draw(5,0xffda62,p.x+s*.145,y+.039,4.58,.416,.129,.049,s*.59)
+  }
+ }else aimGuide(shot?{selected:shot.bow,aim:shot}:b)
  if(!still){casualties(b,dt);strikes(b)}
  projectiles(b,dt)
  debris(b,dt)

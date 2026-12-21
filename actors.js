@@ -497,7 +497,7 @@ function batteringRam({draw,b,still},u,p){
  p.crown=2.98-z*.25
 }
 
-function fighter({draw,b,t,selected,still,after=0},u,p){
+function fighter({draw,b,t,selected,still,after=0,shot},u,p){
   const {x,z,phase}=p,k=u.type,s=p.facing
   const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
@@ -538,7 +538,7 @@ function fighter({draw,b,t,selected,still,after=0},u,p){
   // follow through before returning to guard. A heavy head trails the hands.
   const winding=u.impactAt>b.time&&u.windAt<=b.time
   const charge=winding?clamp((b.time-u.windAt)/(u.impactAt-u.windAt)):0
-  const aimed=b.selected===u&&b.aim
+  const aimed=b.selected===u&&(b.aim||(shot?.bow===u&&shot))
   const bound=u.charge!=null
   const driven=b.time+end-(u.directAt??-10)
   const thrown=guard&&driven>=0&&driven<.52
