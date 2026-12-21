@@ -1,3 +1,4 @@
+import {inkPass} from './ink.js'
 import {campFrame,campProps} from './camp.js'
 import {volleyRadius} from './battle.js'
 import {fordSiege,holdsFord} from './orders.js'
@@ -51,6 +52,7 @@ const pools=shape.map((g,i)=>{
  scene.add(mesh)
  return mesh
 })
+const ink=inkPass(R,pools)
 const obj=new T.Object3D(),color=new T.Color()
 let pose
 function draw(i,c,x,y,z,w,h=w,d=w,r=0,a=0){
@@ -162,7 +164,8 @@ export function pick(e,b,padding=0,nearby=null){
 // visible poses finishes the fall independently of targeting and selection.
 const poses=new Map()
 let fallen=[],salvo=[],footfalls=new WeakMap(),frameId=0
-function beginFighter(u,p){
+function beginFighter(u,p,b){
+ ink.begin(u,b)
  const scale=u.type===4?1.22:1
  shadow(p.x,p.z,1.96*scale,1.04*scale)
  shadow(p.x,p.z,1.01*scale,.61*scale)
@@ -178,7 +181,7 @@ function beginFighter(u,p){
   }
  }
 }
-function endFighter(){pose=null}
+function endFighter(){ink.end();pose=null}
 function casualties(b,dt){
  for(const [u,p] of poses)if(p.frame!==frameId){
   poses.delete(u)
@@ -526,6 +529,7 @@ export function render(b,t,dt){
  convoy(ctx)
  terrainRules.paint(ctx)
  if(b.engine)trebuchet(ctx)
+ ink.reset(quality>=.86)
  actors(ctx)
  if(!b.pageant)siege(b,still?0:t)
  overlays(b,t)
@@ -535,6 +539,7 @@ export function render(b,t,dt){
  projectiles(b,dt)
  debris(b,dt)
  submit(camera)
+ ink.render(camera)
 }
 const portraitCamera=new T.OrthographicCamera(-1,1,1,-1,.1,180)
 export function renderCamp(b,t){

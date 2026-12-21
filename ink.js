@@ -1,0 +1,115 @@
+import * as T from './three.js'
+
+// One ID per soldier, shared across every piece of equipment. Only render
+// the central band of the road. The normal scene keeps its hardware MSAA.
+export function inkPass(renderer,pools){
+ const mask=new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ const figures=new T.Scene(),edges=new T.Scene()
+ const ids=new T.ShaderMaterial({
+  vertexShader:`
+   attribute float soldier;
+   varying float id;
+   varying float shade;
+   void main(){
+    id=soldier/255.;
+    shade=clamp(.5-instanceMatrix[3].z*.23,0.,1.);
+    gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+    gl_Position.y=(gl_Position.y+.125)*1.6;
+   }`,
+  fragmentShader:`
+   varying float id;
+   varying float shade;
+   void main(){gl_FragColor=vec4(id,shade,0.,1.);}`
+ })
+ const groups=pools.map((src,i)=>{
+  if(i===5||i===7)return null
+  const mesh=new T.InstancedMesh(src.geometry,ids,src.instanceMatrix.count)
+  const attr=new T.InstancedBufferAttribute(new Uint8Array(src.instanceMatrix.count),1)
+  mesh.geometry.setAttribute('soldier',attr)
+  mesh.frustumCulled=false
+  figures.add(mesh)
+  return {src,mesh,attr,start:0}
+ }).filter(Boolean)
+ const pixel=new T.Vector2()
+ const material=new T.ShaderMaterial({
+  transparent:true,depthTest:false,depthWrite:false,
+  uniforms:{image:{value:mask.texture},pixel:{value:pixel}},
+  vertexShader:`
+   varying vec2 at;
+   void main(){
+    at=uv;
+    gl_Position=vec4(position.x,position.y*.625-.125,0.,1.);
+   }`,
+  fragmentShader:`
+   uniform sampler2D image;
+   uniform vec2 pixel;
+   varying vec2 at;
+   float sampleId(vec2 p){return floor(texture2D(image,p).r*255.+.5);}
+   void main(){
+    vec2 center=texture2D(image,at).rg;
+    float c=floor(center.r*255.+.5);
+    vec4 n=vec4(sampleId(at+vec2(pixel.x,0.)),sampleId(at-vec2(pixel.x,0.)),
+                sampleId(at+vec2(0.,pixel.y)),sampleId(at-vec2(0.,pixel.y)));
+    vec4 d=vec4(sampleId(at+pixel),sampleId(at-pixel),
+                sampleId(at+vec2(pixel.x,-pixel.y)),sampleId(at+vec2(-pixel.x,pixel.y)));
+    float high=max(max(n.x,n.y),max(n.z,n.w));
+    float other=max(max(d.x,d.y),max(d.z,d.w));
+    float key=max(high,other);
+    if(key>253.5 && key>c){
+     vec3 rim=key>254.5?vec3(1.,.876,.46):vec3(1.,.347,.147);
+     gl_FragColor=vec4(rim,high==key?.98:.56);
+    }else if(c>253.5){
+     gl_FragColor=vec4(vec3(1.,.87,.55),.09);
+    }else if(key>c){
+     float weight=dot(step(vec4(c+.5),n),vec4(.25));
+     gl_FragColor=vec4(vec3(.032,.025,.065),high>c?.47+.36*weight:.17);
+    }else if(c>0.){
+     gl_FragColor=vec4(vec3(.062,.066,.148),.36*center.g*center.g);
+    }else discard;
+   }`
+ })
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
+ quad.frustumCulled=false
+ edges.add(quad)
+ let serial=0,id=0,active=false
+ return {
+  reset(enable){
+   active=enable;serial=0
+   if(active)for(const g of groups){g.start=g.src.count;g.mesh.count=0}
+  },
+  begin(u,b){
+   if(active)id=u===b.selected?255:u===(b.aim?.target??b.marked)?254:++serial
+  },
+  end(){
+   if(!active)return
+   for(const g of groups){
+    const end=g.src.count-g.start
+    g.attr.array.fill(id,g.mesh.count,end)
+    g.mesh.count=end
+   }
+  },
+  render(camera){
+   if(!active||!groups.some(g=>g.mesh.count))return
+   const w=renderer.domElement.width,h=Math.ceil(renderer.domElement.height*.625)
+   mask.setSize(w,h)
+   pixel.set(1/w,1/h)
+   for(const {src,mesh,attr,start} of groups){
+    mesh.visible=mesh.count>0
+    if(!mesh.visible)continue
+    const m=mesh.instanceMatrix
+    m.array.set(src.instanceMatrix.array.subarray(start*16,(start+mesh.count)*16))
+    for(const a of [m,attr]){
+     a.clearUpdateRanges()
+     a.addUpdateRange(0,mesh.count*a.itemSize)
+     a.needsUpdate=true
+    }
+   }
+   renderer.setRenderTarget(mask)
+   renderer.render(figures,camera)
+   renderer.setRenderTarget(null)
+   renderer.autoClear=false
+   renderer.render(edges,camera)
+   renderer.autoClear=true
+  }
+ }
+}

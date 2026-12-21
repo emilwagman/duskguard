@@ -638,6 +638,8 @@ function fighter({draw,b,t,selected,still},u,p){
     part(6,trim,headX,headY+.102,0,.584,.068,.578,0,.393)
     part(1,brass,headX-.079,headY+.004,.241,.096)
     if(guard){
+      // A dyed band above the kettle brim remains visible over a raised shield.
+      part(6,silk,headX-.017,headY+.193,0,.605,.132,.608,0,.39)
       part(6,iron,headX-.021,headY+.072,0,.82,.098,.741,-.032,.39)
       part(6,trim,headX-.021,headY+.115,0,.811,.054,.737,-.032,.39)
     }
@@ -705,7 +707,8 @@ function fighter({draw,b,t,selected,still},u,p){
     }else if(armored){
       // Iron skullcaps leave the footmen's faces visible among the spears.
       part(1,plate,cx-.046,cy+.153,0,.591,.454,.586)
-      part(6,stage>=13?gilt:trim,cx-.019,cy+.137,0,.624,.08,.597,0,.39)
+      part(6,silk,cx-.037,cy+.216,0,.626,.124,.612,0,.39)
+      part(6,stage>=13?gilt:trim,cx-.019,cy+.137,0,.628,.055,.614,0,.39)
       part(1,plate,cx-.177,cy-.024,.184,.236,.319,.19,.28)
     }else{
       part(1,hair,cx-.041,cy+.198,0,.558,.293,.534)
@@ -897,7 +900,17 @@ function indicators({draw,selected,b},visible){
       p.lostAt=b.time
     }
     p.life=ratio
-    if(u!==selected&&u!==b.marked&&!u.boss&&!u.ram&&ratio>=1)continue
+    const key=u===selected||u===b.marked||u===b.aim?.target||u.boss||u.ram
+    if(!key&&ratio>=1)continue
+    // Use compact meters in dense ranks. Keep critical health and fresh
+    // damage legible and restore the usual bar when a fighter breaks away.
+    let neighbors=0
+    if(!key)for(const v of visible){
+      if(v!==u&&v.type&&Math.abs(formation.get(v).x-p.x)<3.5)neighbors++
+      if(neighbors>=5)break
+    }
+    p.compact=neighbors>=5
+    if(p.compact&&ratio>=.3&&b.time-u.flash>1.6)continue
     // Keep unit order within each priority so moving ranks don't swap rows.
     p.priority=u===selected?0:u===b.marked?1:u.boss?2:ratio<.3?3:4
     labels.push(u)
@@ -906,7 +919,8 @@ function indicators({draw,selected,b},visible){
   const placed=[]
   for(const u of labels){
     const p=formation.get(u),x=p.x,chosen=u===selected||u===b.marked
-    const w=chosen?1.31:u.ram?2:u.boss?1.57:.84,h=chosen?.139:u.boss?.13:.105
+    const w=chosen?1.31:u.ram?2:u.boss?1.57:p.compact?.60:.84
+    const h=chosen?.139:u.boss?.13:p.compact?.087:.105
     let floor=p.crown
     for(const v of visible){
       const other=formation.get(v)
@@ -939,7 +953,7 @@ function indicators({draw,selected,b},visible){
     // visible strip of team colour at the smallest landscape size.
     const ratio=p.life>0?Math.max(.06/w,p.life):0
     const lost=Math.max(0,(p.was??ratio)-ratio)*(1-smooth((b.time-(p.lostAt??-1)-.045)/.28))
-    draw(5,black,x,y,z,w+.096,h+.078,.04)
+    draw(5,black,x,y,z,w+(p.compact?.064:.096),h+(p.compact?.053:.078),.04)
     if(lost>.005)draw(5,0xffdea6,x+w*(ratio+lost*.5-.5),y,z+.045,w*lost,h,.032)
     if(ratio>0)draw(5,u.side===1?0x69beff:0xff6952,x-w*(1-ratio)/2,y,z+.045,w*ratio,h,.032)
   }
@@ -957,7 +971,7 @@ export function actors(context){
     const p=actorPosition(u)
     if(Math.abs(p.x-focus)<width*.5+3.45){
       visible.push(u)
-      context.beginFighter?.(u,p)
+      context.beginFighter?.(u,p,b)
       if(u.nell)nell(context,u,p)
       else if(u.ram)batteringRam(context,u,p)
       else fighter(context,u,p)
