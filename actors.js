@@ -596,6 +596,7 @@ function batteringRam({draw,b,still},u,p){
  // when the wheels stop. Both are part of the ram's single hit target.
  box(dark,1.52,1.34,0,.14,.15,1.83)
  for(const lane of [-.54,.56]){
+  if(u.released&&lane>0)continue
   const stride=still||!u.moving?0:Math.sin(phase*1.6+lane*3)
   const hip=2.16+shift*.32
   const shoulder=hip-.24+shift*.3

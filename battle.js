@@ -25,8 +25,11 @@ export function fireReady(b){
 // Do not suggest waiting if the ram will pass the safe release point
 // before Volley recharges. A ram advances 1.45 road units per second.
 export function burnWindow(b){
- if(b.stage!==12||b.selected||b.barrage||!fireReady(b)||
-    !b.terrain?.logs||b.time<b.terrain.ready)return
+ if(b.selected||b.barrage||!fireReady(b))return
+ if(b.stage===11&&b.duel){
+  return b.units.find(u=>u.ram&&u.hp>56&&!u.released)
+ }
+ if(b.stage!==12||!b.terrain?.logs||b.time<b.terrain.ready)return
  const ram=forgeTarget(b)
  const wait=Math.max(0,18-b.mana)
  if(ram&&ram.x>-14+1.45*wait&&ram.hp>56)return ram
@@ -96,7 +99,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // Separate the crossing signal from the first gate horn.
  if(stage===7&&b.duel)b.muster=58
  if(stage===8&&b.duel)b.brief='Tap Hold. Save ◆ 345 for a Knight, then drag Crush into the back row. Volley can also hit the group.'
- if(stage===11&&b.duel)b.brief='Drag Volley onto a ram or the enemy gate for Fire arrows once. Hold the flag with two to stop the second ram.'
+ if(stage===11&&b.duel)b.brief='Tap Burn ram or lead a Knight to intercept. Two hits free a Woodsman. Cross with two to stop the second ram.'
  if(stage===13&&b.duel)b.brief='At 1:00 their trebuchet fires every 20s. Keep two fighters across the ford to stop it.'
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
@@ -619,6 +622,16 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
     gate.hp-=u.damage;gate.flash=b.time
     u.impactAt=null;u.hit=b.time;u.cd=2
     b.events.push(['ramHit',gate.x,0,u.damage])
+    if(stage===11&&b.duel&&!b.daily&&gate.hp>0){
+     // The second blow frees the rear crewman to attack the mine.
+     u.blows=(u.blows||0)+1
+     if(u.blows===1)b.events.push(['crewWarning',u.x,u.z])
+     if(u.blows===2&&b.units.filter(v=>v.side<0&&v.hp>0).length<17){
+      const raider=equipWoodsman(add(-1,1,u.x+2.16),power)
+      raider.sapper=u.released=true;raider.cd=.4;raider.leftRam=b.time
+      b.events.push(['sapper',raider.x,raider.z])
+     }
+    }
    }
   }
   continue

@@ -283,6 +283,7 @@ function guide(back,section=0){
    ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. Train one Swordsman for each shield. The count above the map includes recruits in training. A sword hit breaks one. Tap a marked Spearman, then a tower shield in reach. Throw again after seven seconds.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Ash Ridge','Train an Archer before expanding. Tap the gold bell or Fall back to shelter miners. Tap the blue bell or Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
+   ['Iron Hill','Tap Burn ram to spend Fire arrows or lead a Knight to intercept. After a second hit a Woodsman leaves the ram to raid the mine. Use Long shot to stop him.'],
    ['Black Forge','On Standard and Veteran, tap Break ram to shatter a ram’s axle. For a longer roll, save Volley. Tap Burn ram near the mine, then Fire log while it burns. You can also drag Volley onto the ram. Releasing a burning log restores Volley. The first is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
    ['Stop the ram','On Iron Hill in Standard and Veteran, tap a Knight and then the ram. It rolls past soldiers and hits the gate for 190. Capture the flag to stop a second ram.'],
    ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
@@ -770,7 +771,7 @@ function results(){
  }
  let win=b.result===1,final=win&&b.stage===15
  let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
- let tips=b.stage===14&&b.duel&&!b.daily&&b.sent&&!b.captured?'Cross with two before the patrol arrives. A Spearman on Hold can break the Abbey Knight’s charge and restore Volley.':b.stage===4&&b.duel?'Train a Spearman early. Hold near the Knight or drag Bash onto him to throw a javelin.':b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15&&b.bases[1].dawnAt!=null?'Hold before Aldren’s hammer lands. Time it in the final 0.9 seconds with a melee fighter to stagger him.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
+ let tips=b.stage===11&&b.duel&&!b.daily?'Save Volley for Burn ram. After two hits, use Long shot on the Woodsman at the mine.':b.stage===14&&b.duel&&!b.daily&&b.sent&&!b.captured?'Cross with two before the patrol arrives. A Spearman on Hold can break the Abbey Knight’s charge and restore Volley.':b.stage===4&&b.duel?'Train a Spearman early. Hold near the Knight or drag Bash onto him to throw a javelin.':b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15&&b.bases[1].dawnAt!=null?'Hold before Aldren’s hammer lands. Time it in the final 0.9 seconds with a melee fighter to stagger him.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
  const setback=recording.setback()
  if(setback)tips=clock(setback.time)+' · '+setback.advice
  const signal=recording.dockRetry()
@@ -1050,7 +1051,7 @@ function logButton(el,s){
 }
 const beacon=$('#beacon')
 beacon.onclick=()=>{
- if(playing&&b.stage===12){
+ if(playing&&(b.stage===11||b.stage===12)){
   const ram=burnWindow(b)
   if(!ram||b.mana<18)return
   const {focus,width}=position()
@@ -1313,7 +1314,9 @@ function frame(now){
  if(name==='embers'){sound('upgrade');burst('heavy',x,z);if(!b.warning)banner('Fire log · Volley restored',1.6);continue}
  if(name==='scorched'){if(!b.warning&&value)banner('Fire log · '+value+' hit',1.4);continue}
  if(name==='axle'){vibrate([24,32,14]);if(!calm)impactPause=.065;banner(b.terrain.embers===b.terrain.rolled?'Fire log · Axle broken':'Axle broken · Ram stopped',2);continue}
- if(name==='ram'){sound('watch');banner(fireReady(b)?'Drag Volley onto the ram for Fire arrows':'Tap a Knight, then the ram to intercept',3.3);continue}
+ if(name==='crewWarning'){banner('Next hit frees a Woodsman · Guard the mine',2.8);continue}
+ if(name==='sapper'){sound('watch');banner('Woodsman at the mine · Fall back',2);continue}
+ if(name==='ram'){sound('watch');banner(fireReady(b)?'Save Volley · Tap Burn ram when ready':'Tap a Knight, then the ram to intercept',3.3);continue}
  if(name==='ramHit'){sound('breach');burst('heavy',x+2,0);vibrate(28);banner('Ram struck your gate · −'+value+' HP',1.8);continue}
  if(name==='fall'&&victim?.ram){sound('breach');burst('heavy',x,z);if(!b.warning&&victim.logHit==null)banner('Ram destroyed',1.6);continue}
  if(name==='wall'){banner(b.stage===7?'Tower shields block arrows':b.stage>=12?'Tower shield · Use a sword or javelin':b.stage===9||b.stage===10?'Tower shield · Send two Swordsmen':'Tower shields · Train Swordsmen',3.3);sound('watch');continue}

@@ -239,6 +239,7 @@ export function liveRate(b,preferred){
   const age=b.time-(cue===1?b.terrain.blueAt:cue===0?b.terrain.alarmAt:undefined)
   if(age>=1-1e-8&&age<2)return .5
  }
+ if(b.stage===11&&b.units.some(u=>u.sapper&&b.time-u.leftRam<1.1)&&axeShot(b))return .5
  if(b.selected&&axeShot(b))return .5
  if(b.stage===5&&b.time>=60&&b.time<62&&b.selected&&lookoutShot(b)?.target.ambusher)return .5
  if(b.guidedSword&&b.selected===b.guidedSword&&firstClash(b))return .5
@@ -290,9 +291,9 @@ function readyBow(b,target){
 // The first axe on each approach is the live counterpart of the rescue
 // drill. Respect explicit orders and leave the horn warning uncontested.
 export function axeShot(b){
- if((b.stage!==2&&b.stage!==3)||!b.duel||b.daily||b.rehearsing||b.result||b.order===0||
+ if((b.stage!==2&&b.stage!==3&&b.stage!==11)||!b.duel||b.daily||b.rehearsing||b.result||b.order===0||
     b.warning>0||b.aim||b.marked||b.time<b.skillReady)return
- const target=b.units.find(v=>v.firstAxe&&v.hp>0)
+ const target=b.units.find(v=>(v.firstAxe||v.sapper)&&v.hp>0)
  if(!target)return
  const bow=readyBow(b,target)
  if(bow)return {bow,target,axe:true}
