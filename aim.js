@@ -3,7 +3,7 @@ import {inReach,aimedSkills} from './contact.js'
 
 // Capture the skill button so lifting over an order never triggers it.
 // A plain tap remains a native click for keyboard and assistive input.
-export function aimControl(button,read,pick,fire,banner){
+export function aimControl(button,read,pick,fire,banner,panEdges=false){
  let drag=null,ignore=false
  function cancel(){
   if(!drag)return
@@ -29,7 +29,7 @@ export function aimControl(button,read,pick,fire,banner){
   const v=held||unit||(gate.hp>0&&pick(e,{units:[gate]}).unit)
   if(!held){drag.lockX=e.clientX;drag.lockY=e.clientY}
   const target=inReach(u,v)?v:null
-  b.aim={x:v?.x??x,z:v?.z??0,target}
+  b.aim={x:v?.x??x,z:v?.z??0,target,clientX:panEdges?e.clientX:undefined}
   button.dataset.aim=target?'locked':'free'
   const name=target?.boss?'Commander':target?.type===-1?'Gate':roster[target?.type]?.[0]
   const label=target?aimedSkills[u.type]+' · '+name+' · '+Math.ceil(target.hp)+' HP':v?'Out of reach':'Drag onto an enemy'

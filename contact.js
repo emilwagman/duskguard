@@ -113,7 +113,7 @@ export function liveRate(b,preferred){
 
 // A drag commits to one projectile or to a point on the road. Only the
 // latter can miss when the enemy withdraws before the charge reaches it.
-const reach=[0,5,11.5,7.5,5.8]
+export const reach=[0,5,11.5,7.5,5.8]
 export const aimedSkills=['','Lunge','Long shot','Javelin','Charge']
 export function inReach(u,v){
  return !!u&&u.hp>0&&u.side===1&&u.type>0&&v?.side===-1&&v.hp>0&&Math.abs(v.x-u.x)<=reach[u.type]+(v.type===-1?1.5:0)

@@ -358,7 +358,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  if(restore){playing=true;banner('Battle restored',2);render(b,sceneTime,.1);pause()}
 }
 function begin(){
- if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===3?'Switch to Hold just before a blow to parry.':'Tap a fighter to lead it. Flick to scout.',2.8)}
+ if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Tap your blue Archer to lead the first shot.':b.stage===3?'Switch to Hold just before a blow to parry.':'Tap a fighter to lead it. Flick to scout.',2.8)}
 }
 function finish(){
  aiming.cancel()
@@ -514,7 +514,7 @@ function results(){
  const note=win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
  buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+roster[reward][0]+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>start(b.stage+1);if(b.fresh&&b.stage%3===0)council(march,b.level-1);else march()},epilogue,letter:()=>letters(b.stage,results)})
 }
-const skills=['','Cleave','Snipe','Bash','Crush']
+const skills=['','Cleave','Long shot','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
  let el=document.createElement('button');el.innerHTML=icon(i)+name+'<b>◆ '+cost+'</b><sup></sup><em></em>'
  el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');if(b.stage===1&&b.queue.length>=3&&!b.queueTip){b.queueTip=true;banner('Tap your gold to manage training',2.4)}hud()}}
@@ -534,10 +534,10 @@ const aiming=aimControl($('#strike'),()=>b,pick,index=>{
  vibrate(12);sound(b.selected.type===2||b.selected.type===3?'bow':'swing')
  banner(aimedSkills[b.selected.type],.55)
  hud()
-},banner)
+},banner,true)
 $('#strike').onclick=()=>{
  const index=b.events.length
- if(!b.strike()){banner('Move closer to a target',1.5);return}
+ if(!b.strike()){banner(b.selected?.type===2?'Drag Long shot for more range':'Move closer to a target',1.5);return}
  if(!calm&&b.selected.type!==2)impactPause=.044
  vibrate(12)
  recording.command('strike')
@@ -582,7 +582,9 @@ canvas.onpointerup=e=>{
   }
  }else if(unit){
   lead('select',b.units.indexOf(unit));begin()
-  banner(unit.type===1?'Tap past a nearby foe to flank · Drag Cleave to lunge':'Drag '+skills[unit.type]+' to a foe and lift · Tap for quick strike',2.4)
+  if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
+  else if(unit.type===1)banner('Tap past a nearby foe to flank · Drag Cleave to lunge',2.4)
+  else banner('Tap to '+skills[unit.type]+' · Drag for '+aimedSkills[unit.type],2.4)
  }else if(b.selected)lead('move',x)
  hud()
 }
@@ -679,7 +681,7 @@ function hud(){
  caption($('#manual span'),roster[u.type][0]+' '+Math.ceil(u.hp))
  const wait=b.skillReady-b.time
  $('#strike').disabled=wait>0
- caption($('#strike'),wait>0?Math.ceil(wait)+'s':skills[u.type])
+ caption($('#strike'),wait>0?Math.ceil(wait)+'s':b.aim?aimedSkills[u.type]:skills[u.type])
  }
  const contest=b.crossing&&!b.sent&&b.time>=b.muster-18
  const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120

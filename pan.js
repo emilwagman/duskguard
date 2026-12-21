@@ -111,3 +111,15 @@ export function mineOutnumbered(b){
  }
  return workers>0&&raiders>=2&&raiders>guards
 }
+
+// While dragging a ranged skill, the edge of a narrow viewport should
+// reveal the full reach of the weapon, with space to aim at the last rank.
+export function aimFocus(from,focus,width,reach,pointer,dt){
+ const travel=reach+1.5-width*.40
+ if(travel<=0||!Number.isFinite(pointer))return focus
+ const edge=Math.max(-1,Math.min(1,(Math.abs(pointer-.5)-.38)/.09))
+ if(edge<=0)return focus
+ const dir=pointer>.5?1:-1
+ const left=travel-(focus-from)*dir
+ return focus+dir*Math.max(0,Math.min(left,edge*dt*12))
+}

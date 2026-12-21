@@ -1,5 +1,6 @@
 import {fordSiege,holdsFord} from './orders.js'
-import {followPoint} from './pan.js'
+import {followPoint,aimFocus} from './pan.js'
+import {reach} from './contact.js'
 import {convoy} from './convoy.js'
 import {weather} from './weather.js'
 import {blades} from './trails.js'
@@ -428,7 +429,10 @@ function siege(b,t){
 }
 export function render(b,t,dt){
  frameId++
- if(follow){
+ const ranged=b.selected&&(b.selected.type===2||b.selected.type===3)
+ if(!win&&ranged&&b.aim){
+  focus=aimFocus(b.selected.x,focus,width,reach[b.selected.type],b.aim.clientX/canvas.clientWidth,dt)
+ }else if(follow&&(win||!ranged||!b.shots.some(a=>a.aimed))){
   const goal=win?win*18:followPoint(b,width)
   focus+=(goal-focus)*(1-Math.exp(-dt*4.5))
  }
