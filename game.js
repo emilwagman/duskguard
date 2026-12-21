@@ -11,7 +11,7 @@ import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
 import {finishFocus,scoutReturn,followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
-import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fieldObjective} from './orders.js'
+import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fieldObjective,marchCue,crossingOpen} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport,saltLine} from './hud.js'
@@ -334,7 +334,7 @@ function guide(back,section=0){
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
    ['Enemy scouts','On North Pass and Salt Road, three or more unsupported swords can draw two Woodsmen. Unsupported bows can bring an extra shield. Start training the highlighted recruit or a Spearman before the countdown ends to turn them back. Only the first training slot counts.'],
-   ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. Train one Swordsman for each shield. The count above the map includes recruits in training. A sword hit breaks one. Tap a marked Spearman, then a tower shield in reach. Throw again after seven seconds.'],
+   ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. Train one Swordsman for each shield. The sword count includes recruits in training. A sword hit breaks one. Tap a marked Spearman, then a tower shield in reach. Throw again after seven seconds.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Ash Ridge','Train an Archer before expanding. Tap the gold bell or Fall back to shelter miners. Tap the blue bell or Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
    ['Iron Hill','Tap Burn ram to spend Fire arrows or lead a Knight to intercept. After a second hit a Woodsman leaves the ram to raid the mine. Use Long shot to stop him.'],
@@ -1129,7 +1129,7 @@ orders.forEach((v,i)=>v.onclick=()=>{begin();releaseSword();b.command(i);recordi
  if(b.selected)banner('Tap Release to bring your soldier back too',2.4)
  else if(b.units.some(u=>u.side===1&&u.type&&u.x>-10))banner('Tap Hold to stop the retreat and form a line',2)
 }
-if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Drag Hold onto the road to regroup',1.75);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
+if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Drag Hold onto the road to regroup',1.75);if(i===2)banner(crossingOpen(b)?'Keep two past the flag for 4s':b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
 // A first Volley can land a whole screen away. Give the player a
 // glimpse of the impact and yield immediately to manual scouting.
 let passReturn=null
@@ -1522,9 +1522,11 @@ function hud(){
  hold.classList.toggle('braced',b.order===1&&b.time<b.guardUntil)
  const volley=playing&&b.warning>0&&b.order!==1
  orders[0].classList.toggle('incoming',rally===0)
- const imminent=rally===1||volley||rally==null&&playing&&!ridgeShot(b)&&guardCue(b)
+ // During the Salt Road push a melee parry is optional. A horn still interrupts it.
+ const pushing=b.stage===7&&b.duel&&!b.daily&&crossingOpen(b)&&!b.selected
+ const imminent=rally===1||volley||rally==null&&playing&&!pushing&&!ridgeShot(b)&&guardCue(b)
  const reload=b.bases[1].reloadUntil-b.time
- orders[2].classList.toggle('incoming',reload>0&&b.order===1)
+ orders[2].classList.toggle('incoming',!imminent&&(reload>0&&b.order===1||playing&&marchCue(b)))
  hold.classList.toggle('incoming',!!imminent)
  hold.setAttribute('aria-label',rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':'Hold')
  hold.title=rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
@@ -1728,8 +1730,8 @@ function frame(now){
  if(name==='escorted'){sound('bell');banner('Pass clear · The wagon is moving',2.4);continue}
  if(name==='detour'){sound('rally');banner('Wagon moving again · Hold the gate',3);continue}
  if(name==='wagon'){banner(winterEscort(b)?'Last wagon · Keep two fighters on the road':'Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
- if(name==='crossing'){banner(b.stage===14&&b.duel&&!b.daily?'Stop the Abbey Knight · Cross with two for 4s':b.stage===7&&b.duel&&!b.daily?'Stop tower shields · Cross with two for 4s':b.stage===11&&b.duel&&!b.daily?'Stop the next ram · Cross with two for 4s':'Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
- if(name==='cutoff'){banner(b.stage===11&&b.duel&&!b.daily?'Road secured · Second ram cut off':'Road secured · Patrol cut off',3);sound('upgrade');continue}
+ if(name==='crossing'){banner(b.stage===14&&b.duel&&!b.daily?'Stop the Abbey Knight · Cross with two for 4s':b.stage===7&&b.duel&&!b.daily?marchCue(b)?'Tap Attack to race for the flag':'Keep two past the flag for 4s to stop shields':b.stage===11&&b.duel&&!b.daily?'Stop the next ram · Cross with two for 4s':'Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
+ if(name==='cutoff'){banner(b.stage===7&&b.duel&&!b.daily?'Flag secured · Shields stopped':b.stage===11&&b.duel&&!b.daily?'Road secured · Second ram cut off':'Road secured · Patrol cut off',3);sound('upgrade');continue}
  if(name==='ford'){sound('watch');banner('Stop their trebuchet. Send two fighters past the flag.',4);continue}
  if(name==='denied'){sound('upgrade');banner('Ford held · Enemy shot stopped',1.8);continue}
  if(name==='engine'){sound('rally');banner('Your trebuchet fires at their gate with two fighters past the flag.',5);continue}
@@ -1741,7 +1743,7 @@ function frame(now){
  if(name==='rally')banner(b.stage===15?'The Marshal has joined the defense':'Enemy reinforcements at the keep')
  if(name==='lastPatrol'){if(!b.warning)banner('Last patrol · The red tower is out of arrows',2.8);continue}
  if(name==='horn'){sound('gateHorn');continue}
- if(name==='salvo'){if(victim)sound('watch');banner(value,2.1);continue}
+ if(name==='salvo'){if(victim)sound('watch');banner(marchCue(b)?'Tap Attack to resume the crossing':value,2.1);continue}
  if(name==='reserve'&&b.stage<=3&&value==='21'){sound('watch');banner('Patrol incoming · Mix swords and bows',3);continue}
  if(name==='reserve'&&b.events.some(e=>e[0]==='ram'||e[0]==='ridgeStart'&&b.stage===14))continue
  if(name==='reserve'){sound('watch');banner(captains[b.level-1][0]+' sends '+[...value].map(i=>roster[i][0]).join(' + '));continue}
@@ -1789,7 +1791,7 @@ function frame(now){
  }
  if(playing&&b.stage===7&&!b.captured&&b.time>=b.muster-4&&b.time<b.muster+4&&!b.warning&&!b.selected&&!shot){
   const line=saltLine(b)
-  if(line)banner(b.sent?'Shields block arrows · '+line.prompt:line.prompt,.18)
+  if(line)banner((b.sent?'Shields block arrows · ':'Shields coming · ')+line.prompt,.18)
  }
  if(playing&&shot?.ridge){
   const braced=b.order===1&&shot.target.impactAt&&ridgeGuard(b,shot.target)

@@ -1,4 +1,4 @@
-import {mineOrder} from './orders.js'
+import {mineOrder,fordSiege,holdsFord,crossingLost,siegeActive} from './orders.js'
 import {breakShield,cancel,loose} from './contact.js'
 // The battle clock drives cues and scenery together, including after a resume.
 const dressings=360
@@ -275,4 +275,29 @@ export function paint(ctx){
  if(b.stage===10&&b.difficulty&&!b.oath&&visible(-16.35))belfry(ctx)
  if(b.stage===10&&visible(1))coals(ctx)
  if(b.stage===14&&visible(16.5))belfry(ctx)
+}
+
+// A second of holding the crossing earns a quarter of the pennant.
+// Use the battle clock so replay, pause and reduced motion agree.
+export function roadFlag({b,t,still,draw}){
+ const ford=fordSiege(b)||siegeActive(b)
+ if(!b.crossing&&!ford)return
+ const held=ford?holdsFord(b):b.captured
+ const lost=!held&&!ford&&(b.sent||crossingLost(b))
+ const blue=0x275fbe,neutral=0xf5c15b
+ const color=held?blue:lost?0xa82d2a:neutral
+ const fill=held?1:lost||ford?0:Math.min(1,b.control/4)
+ draw(0,0x56391c,0,1.88,-3.3,.09,3.8,.09)
+ draw(1,0xe7be70,0,3.82,-3.3,.18,.26,.18)
+ for(let j=0;j<12;j++){
+  const phase=t*4-j*.51
+  const fold=still?0:(.014+.009*j)*Math.sin(phase)
+  const x=.104+j*.137,y=3.22+fold,z=-3.3+(still?0:.092*Math.cos(phase))
+  const height=.91-.015*j-.09*Math.max(0,j-7)
+  const cloth=j+1<=12*fill?blue:color
+  draw(0,cloth,x,y,z,.144,height,.08)
+  if(held&&j<9)draw(0,0xffdc81,x,y,z+.055,.144,j===2||j===3?height:.145,.035)
+  if(lost&&j<7)for(const d of [-1,1])draw(0,0xffede0,x,y+d*(j-3)*.094,z+.055,.144,.139,.035)
+ }
+ if(!lost)for(let j=-4;j<=4;j++)draw(5,j+5<=fill*9?0x83baff:color,0,.052,j*.66,.077,.034,.42)
 }

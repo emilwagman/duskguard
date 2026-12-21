@@ -23,7 +23,7 @@ export function missionBrief(stage,brief,story){
  if(!story&&stage===5)return 'Guard the wagon for 95s. Advance past the mine or use Long shot to silence the lookout.'
  if(!story&&stage===12)return 'Defend for 145s. Break the two rams with Knights or roll a log under their wheels.'
  if(!story&&stage===9)return 'Take the port in 155s. Hit the dock beacon with Volley to stop the landing.'
- if(!story&&stage===7)return 'Keep two troops past the flag for 4s to stop the tower shields. Swords and javelins break them.'
+ if(!story&&stage===7)return 'Send two fighters past the flag to stop enemy shields.'
  if(!story&&stage===14)return 'Cross with two for 4s to stop the Abbey Knight. If he charges, brace a Spearman on Hold or throw a javelin.'
  if(!story)return brief
  return ({
@@ -198,8 +198,8 @@ export function encounter(b,dt,add,power){
  }
  const crossing=b.crossing
  const reserve=crossing?({4:[1,1,2],7:[3,3],11:[4,2],14:[4,3]})[stage]:[null,null,[1,1],[2,1],[3],[1,2],[4,1]][level+Number(stage===15)]
- if(crossing&&!b.sent&&time>=b.muster-18){
-  if(time-dt<b.muster-18)b.events.push(['crossing',0,0])
+ if(crossing&&!b.sent&&time+1e-8>=crossingStart(b)){
+  if(time-dt+1e-8<crossingStart(b))b.events.push(['crossing',0,0])
   if(across(b)>=2){
    b.control+=dt
    if(b.control+1e-8>=4){
@@ -318,6 +318,24 @@ export function siegeActive(b){
 export function holdsFord(b){
  return b.locked===b.nextStone?b.aimed:across(b)===2
 }
+export function crossingOpen(b){
+ return !!b.crossing&&!b.sent&&!b.result&&b.time+1e-8>=crossingStart(b)&&!crossingLost(b)
+}
+function crossingStart(b){
+ return b.muster-(b.stage===7&&b.duel&&!b.daily?36:18)
+}
+export function marchCue(b){
+ if(b.stage!==7||!b.duel||b.daily||b.sent||b.result||b.order!==1||b.regroup||
+    b.warning||b.selected||b.aim||b.previewVolley!=null||b.previewLine!=null||
+    b.time+1e-8<crossingStart(b)||b.time>=b.muster-18||across(b)>=2)return false
+ let fighters=0,front=false
+ for(const u of b.units){
+  if(u.side!==1||u.hp<=0||!u.type)continue
+  fighters++
+  if(u.type!==2)front=true
+ }
+ return fighters>=3&&front
+}
 function across(b){
  let n=0
  for(const u of b.units)if(u.side===1&&u.type>0&&u.hp>0&&u.x>=0&&++n===2)break
@@ -330,7 +348,7 @@ export function crossingLost(b){
 // One countdown beside the flag. Keep the impact target fixed after launch.
 export function fieldObjective(b){
  if(b.result||b.watch)return null
- if(b.crossing&&!b.sent&&b.time>=b.muster-18){
+ if(b.crossing&&!b.sent&&b.time+1e-8>=crossingStart(b)){
   const left=Math.max(1,Math.ceil(b.muster-b.time-1e-8))
   if(crossingLost(b)){
    const special=b.duel&&!b.daily
@@ -338,8 +356,8 @@ export function fieldObjective(b){
    return {label:threat+' · '+left+'s',urgent:true}
   }
   const capture=Math.max(1,Math.ceil(4-b.control-1e-8))
-  const task=across(b)===1?'Across 1/2':'Cross with 2'
-  return {label:b.control?'Securing '+capture+'s':task+' · '+left+'s',urgent:left<=6}
+  const task=across(b)===1?'Send 1 more past the flag':'Send 2 past the flag'
+  return {label:b.control?'Securing '+capture+'s':task+' · '+Math.max(1,left-4)+'s',urgent:left<=10}
  }
  const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
  if(!siegeActive(b)||b.time>=b.nextStone)return null

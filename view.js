@@ -1,7 +1,7 @@
 import {figureLight,inkPass,partMatrix} from './ink.js'
 import {campFrame,campProps} from './camp.js'
 import {volleyRadius,fireTarget} from './battle.js'
-import {crossingLost,mineOrder,beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord,siegeActive} from './orders.js'
+import {mineOrder,beaconLit,aimsAtBeacon,dockX,harbour} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
 import {firstClash,bridgeFollow,bridgeShot,hornGuide,axeShot,secondTarget,lookoutShot,shieldShot,reach,ridgeGuard,ridgeShot,shotRise} from './contact.js'
 import {convoy} from './convoy.js'
@@ -498,20 +498,7 @@ function overlays(b,t){
    for(const s of [-1,1])draw(5,aimed?0x9bffbe:0xffe491,x+s*.21,4.78+.09*f,z,.58,.15,.14,s*.62)
   }
  }
- const ford=fordSiege(b)||siegeActive(b)
- if(b.crossing||ford){
-  const lost=!ford&&(b.sent||crossingLost(b))
-  const color=(ford?holdsFord(b):b.captured)?0x376cc1:lost?0x993028:0xf5c15b
-  draw(0,0x56391c,0,1.88,-3.3,.09,3.8,.09)
-  draw(1,0xe7be70,0,3.82,-3.3,.18,.26,.18)
-  for(let j=0;j<10;j++){
-   const fold=still?0:.1*sin(t*4-j*.57)
-   draw(0,color,.09+j*.14,3.31+fold,-3.3+fold,.145,.69-j*.05,.065)
-  }
-  if(!lost){
-   for(let j=-4;j<=4;j++)draw(5,!ford&&j+4<b.control*2.25?0x83baff:color,0,.052,j*.66,.077,.034,.42)
-  }
- }
+ terrainRules.roadFlag({b,t,still,draw})
 
  const line=b.previewLine??(b.order===1?b.line:null)
  if(line!=null){
