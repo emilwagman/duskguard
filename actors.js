@@ -746,11 +746,15 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const pass=still||u.duckAt==null?-2:b.time-u.duckAt
   const duck=smooth((pass+.095)/.144)*(1-smooth((pass-.13)/.34))
   const crouch=ranger?p.crouch||0:duck
-  const torso=-rock*.49-.191*rebound-.112*stop+.079*inspect-.064*ease-.11*rally+.26*slump-.084*pump+.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
+  // Distinct resting silhouettes that give way to the same contact poses.
+  const atEase=(1-pace)*(1-clamp(Math.max(wind,hit,stagger,slump,cheer,dig,salute,p.ready)))
+  const levy=blade&&!armored
+  const posture=atEase*(miner?.066:levy?.048:ranger?-.057:0)
+  const torso=posture-rock*.49-.191*rebound-.112*stop+.079*inspect-.064*ease-.11*rally+.26*slump-.084*pump+.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
   const lean=hipX+torso
-  const bob=.075*pump-.21*slump-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
-  const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=.107*slump+.051+lean-.084*shove,headY=1.982-.116*slump+bob-.042*damage-.068*stagger
-  const heft=axe?1.24:heavy?1.27:guard?1.115:1
+  const bob=(miner?-.107:ranger?.047:levy?-.038:0)*atEase+.075*pump-.21*slump-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
+  const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=-(ranger?.125*wind:0)+.107*slump+.051+lean-.084*shove,headY=1.982-.116*slump+bob-.042*damage-.068*stagger
+  const heft=miner?1.26:ranger?.93:axe?1.24:heavy?1.27:guard?1.115:1
   const chosen=!b.result&&u===selected
   const log=!still&&u.side===1?logPosition(b):null
   const hop=blade&&won&&u.hp>u.max*.25?clamp((beat-.14)/.46):0
@@ -779,9 +783,9 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     const length=.25*p.stride/f
     const travel=cycle<.5?1-4*cycle:2*smooth(swing)-1
     // Plant the leading foot on contact and roll the rear boot onto its toe.
-    const weight=(1-pace)*(a===1?.147*effort:.075*wind+.093*stagger)
+    const weight=(1-pace)*(a===1?.147*effort:(ranger?0:.075*wind)+.093*stagger)
     const catchFoot=a===-s*incoming?catchStep:0
-    const ankle=a*.17*catchFoot+(a===1?.26*strideOut:0)+a*.22*crouch+length*travel*pace+(1-pace)*a*(.176+.104*p.ready+.06*brace)+a*weight
+    const ankle=a*.17*catchFoot+(a===1?.26*strideOut:0)+a*.22*crouch+length*travel*pace+(1-pace)*a*(.176+(1-p.ready)*(miner?.085:ranger?.107:levy?.124:0)+.104*p.ready+.06*brace)+a*weight
     const lift=.071*Math.sin(Math.PI*catchFoot)+(heavy?.158:.219)*Math.sin(Math.PI*swing)*pace+
       (1-pace)*(a===1?.062*Math.sin(effort*Math.PI):.042*effort)
     const ay=.105+lift
@@ -899,7 +903,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     // Exaggerated profiles. The jaw, nose and brow face the opposing line.
     const nod=-.071*inspect+.042*rally+.024*step+.016*breath+.055*wind-.032*hit
     const cx=headX,cy=headY+nod
-    const beard=axe||miner||style===1||style===3
+    const beard=axe||miner||!ranger&&(style===1||style===3)
     // Keep eyes legible at landscape height. Scale the head about
     // the collar without moving the hands, the quiver or the backpack.
     function face(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
@@ -907,7 +911,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       part(i,c,cx+(a-cx)*size,cy+(y-cy+.23)*size-.23,l*size,w*size,h*size,d*size,r,turn)
     }
     face(1,skin,cx,cy,0,.496,.546,.489)
-    face(1,skin,cx+.228,cy-.024,.063,.154,.128,.145)
+    face(1,miner?0xe19060:skin,cx+.228,cy-.024,.09,miner?.198:.154,miner?.157:.128,.145)
     face(1,beard?hair:skin,cx+.05,cy-.159,.018,.391,beard?.306:.215,.414,.16)
     // Equipment previews hold their pose indefinitely, including at t=0.
     const blink=!still&&!b.fitting&&(damage>.58||((t+1.2+phase*1.7)%4.13<.106&&wind<.12))
@@ -916,8 +920,15 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     face(1,0xfff0cc,cx+.136,cy+.003+gaze,.227,.153,blink?.018:.135,.057)
     face(1,0x21181a,cx+.167,cy+.005+gaze,.257,blink?.141:.093,blink?.029:.116,.048,-.066)
     face(1,0xdc8457,cx+.041,cy-.061,.236,.093,.055,.035)
-    if(!beard)face(0,0x52291f,cx+.194,cy-.106,.156,.109,cheer>.2?.064:.031,.049,.12+cheer*.22)
-    face(0,0x381e19,cx+.139,cy+.093+gaze+.045*cheer,.254,.178,.057,.058,-.26-wind*.25+.28*cheer)
+    if(miner){
+      // A sweep of whiskers lifts when the worker tips his cap.
+      face(1,hair,cx+.167,cy-.117,.19,.218,.088,.096,.29+.35*salute)
+      face(1,hair,cx+.263,cy-.102,.103,.119,.079,.102,-.46)
+    }else if(!beard){
+      face(0,0x52291f,cx+.194,cy-.106,.156,.109,cheer>.2?.064:.031,.12,.12+cheer*.22-(ranger?.47*atEase:0))
+    }
+    const arch=atEase*(miner?.46:ranger?.39:0)
+    face(0,0x381e19,cx+.139,cy+.093+gaze+.045*cheer+.051*arch,.254,.178,.057,.058,arch-.26-wind*.25+.28*cheer)
     face(1,miner?hide:ranger?ink:hair,cx-.139,cy+.046,-.024,.329,.474,.497)
     face(1,skin,cx-.086,cy-.027,.234,.119,.149,.092)
     if(miner){
@@ -950,8 +961,8 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     }else if(ranger){
       // Folded wool cap and a pale goose feather. The feather bends
       // backwards as the bow comes up and springs back on release.
-      face(1,cloth,cx-.082,cy+.213,0,.68,.362,.58,.19)
-      face(6,coat,cx-.03,cy+.139,0,.652,.099,.612,.048,.39)
+      face(1,cloth,cx-.127,cy+.213,0,.68,.362,.58,.19)
+      face(6,coat,cx-.058,cy+.139,0,.652,.099,.612,.048,.39)
       const flex=still?0:.042*Math.sin(5.6*t+phase)-.091*pace-.082*wind+.062*hit
       const gilded=u.side===1&&(b.feather||b.bases?.[0]?.feather)
       if(gilded){
@@ -971,6 +982,11 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     }else{
       face(1,hair,cx-.041,cy+.198,0,.558,.293,.534)
       face(1,hair,cx+.108,cy+.233,0,.339,style===2?.324:.201,.445,.34)
+      if(levy){
+        // Wind catches the forelock on a run.
+        face(1,hair,cx+.125,cy+.295+.027*pace,.105,.264,.111,.196,.62+.22*pace)
+        face(1,hair,cx-.043,cy+.114,.193,.142,.197,.137,.46)
+      }
       if(blade&&!buckler&&!(u.caller&&!b.daily)){
         // A loose neckerchief lets the first levy wear company colours
         // before they can afford chain or a shield.
@@ -1005,12 +1021,12 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     counter?.69+.87*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.18*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.18*p.ready)+.04*step-.821*bash+sling*wind*(.965-.18*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
-  const angle=grip-(guard?.36:blade?.28:.49)*rebound+.71*ease-.19*inspect-.226*rally-.45*reply+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
+  const angle=grip+(miner&&!mining?.241*atEase:0)-(guard?.36:blade?.28:.49)*rebound+.71*ease-.19*inspect-.226*rally-.45*reply+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
   const dx=Math.sin(angle),dy=Math.cos(angle)
   const drawstring=(1-settle)*(aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045))
   const raised=(1-settle)*(aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit)
-  const bowX=-.155*ease+.661+lean+.045*raised-.064*sweep,bowY=shoulder-.19*ease+.57*pump-.19*slump+.119*crouch-.211+.229*raised
-  const nock=bowX-.244-drawstring*.471
+  const bowX=-.155*ease+.744+lean+.045*raised-.064*sweep,bowY=shoulder-.19*ease+.57*pump-.19*slump+.119*crouch-.211+.229*raised
+  const nock=bowX-.276-drawstring*.45
   function arm(a,hx,hy){
     const l=a*.269
     const ux=hx-lean,uy=hy-shoulder,span=Math.max(.001,Math.hypot(ux,uy))
@@ -1077,7 +1093,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     // let the wood spring a little past neutral after release.
     const pulse=still||aimed||winding||elapsed<0||elapsed>.21?0:
       .17*Math.sin(elapsed*89)*Math.exp(-elapsed*13)
-    const flex=drawstring+pulse,inner=.046+.069*flex,outer=.23+.157*flex
+    const flex=drawstring+pulse,inner=.046+.069*flex,outer=.23+.146*flex
     const mid=Math.sqrt(.548**2-inner**2),end=mid+Math.sqrt(.492**2-outer**2)
     const tip=bowX-inner-outer
     for(const a of sides){
@@ -1086,7 +1102,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       link(0,oak,bowX-inner,my,tip,ey,.266,.072)
       if(weapon)link(0,weapon>=2?gilt:edge,bowX-inner,my,tip,ey,.269,.093)
       if(weapon===3)part(1,gilt,tip,ey,.266,.12)
-      link(0,0xeee0bf,tip,ey,nock,bowY,.283,.015)
+      link(0,0xeee0bf,tip,ey,nock,bowY,a>0?.102:.283,.019)
     }
     if((aimed||winding)&&drawstring>.02){
       link(0,oak,nock,bowY,nock+.98,bowY,.326,.032)
