@@ -1,5 +1,5 @@
 import {mineOrder} from './orders.js'
-import {cancel,loose} from './contact.js'
+import {breakShield,cancel,loose} from './contact.js'
 // The battle clock drives cues and scenery together, including after a resume.
 const dressings=360
 const hints={
@@ -126,6 +126,7 @@ function roll(b,dt){
    b.events.push(['axle',u.x,u.z])
    continue
   }
+  if(u.pavise)breakShield(b,u)
   if(ignited(s))s.scorched++
   u.hp-=(u.type===4?48:78)+(ignited(s)?64:0)
   u.flash=b.time;u.force=1

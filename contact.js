@@ -228,7 +228,9 @@ export function inReach(u,v){
 // Salt Road uses the same range and cooldown as a manually aimed throw.
 // Prefer the front shield and the closest available Spearman.
 export function shieldShot(b,any=false,requested=null){
- if(b.stage!==7||!b.duel||b.daily||b.result||b.time<b.skillReady||!b.sent||b.captured)return
+ const salt=b.stage===7&&b.duel&&b.sent&&!b.captured
+ const marches=b.stage>=12&&b.stage<=14&&b.difficulty&&!b.watch&&!b.oath
+ if(!(salt||marches)||b.daily||b.result||b.time<b.skillReady)return
  if(!any&&(b.aim||b.marked||b.selected&&b.selected.type!==3))return
  let target,bow
  for(const v of b.units){

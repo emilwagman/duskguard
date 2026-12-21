@@ -159,18 +159,32 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // On the coastal road the garrison can spare one tower shield.
  // Store the deadline on the gate so continuing a save preserves the warning.
  b.shieldWarning=()=>Math.max(0,(b.bases[1].shieldAt||0)-b.time)
- function coastalPatrol(){
-  if((stage!==9&&stage!==10)||!difficulty||watch||oath||b.daily)return
+ // The final provinces recognise a spear screen. A sword or knight
+ // in the line or first in training deters the shield patrol.
+ function needsShield(){
+  if(stage<=10)return exposedBows(4)
+  if(b.queue[0]?.i===1||b.queue[0]?.i===4)return false
+  let bows=0,spears=0
+  for(const u of b.units){
+   if(u.side!==1||u.hp<=0||!u.type)continue
+   if(u.type===2)bows++
+   else if(u.type===3)spears++
+   else return false
+  }
+  return bows>=3&&bows>spears
+ }
+ function shieldPatrol(){
+  if((stage!==9&&stage!==10&&(stage<12||stage>14))||!difficulty||watch||oath||b.daily)return
   const gate=b.bases[1]
-  if(gate.hp<=0||gate.shieldAt===0||b.time<46)return
+  if(gate.hp<=0||gate.shieldAt===0||b.time<(stage===12?65:46))return
   if(gate.shieldAt==null){
-   if(b.time<=78&&exposedBows(4)){
+   if(b.time<=(stage===12?87:78)&&needsShield()){
     gate.shieldAt=b.time+9
     b.events.push(['shieldScout',gate.x,0])
    }
    return
   }
-  if(!exposedBows(4)){
+  if(!needsShield()){
    gate.shieldAt=0
    b.events.push(['withdraw',gate.x,0])
   }else if(!b.shieldWarning()){
@@ -411,7 +425,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(stage===10&&b.terrain&&type&&b.time<7.5)b.terrain.guarded=true
   b.events.push(['train',-20,0])
  }
- coastalPatrol()
+ shieldPatrol()
  // Once scouts see support committed they retire for this wave.
  const alert=b.bases[1].scoutReport
  if(alert&&(b.queue[0]?.i===alert||b.queue[0]?.i===3||

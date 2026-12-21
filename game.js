@@ -268,6 +268,7 @@ function guide(back,section=0){
    ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Auto-return brings you back to combat after a quiet pause. Toggle it in Controls. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
    ['Cape Guard','A line of three or more Archers without melee support can draw a charge. Queue any melee fighter before the countdown ends. If the Knight rides out, brace a Spearman on Hold.'],
    ['Tidehaven and Ash Ridge','On Standard and Veteran, four Archers without melee cover can draw a tower shield. Get a melee fighter into the first training slot within nine seconds. If the shield arrives, send two Swordsmen or throw a javelin.'],
+   ['Tower shield patrol','From Black Forge through Abbey Road on Standard and Veteran, three or more Archers outnumbering your Spearmen can draw a tower shield. A Swordsman or Knight in the field or first in training deters it. Tap the marked Spearman, then Javelin to break it. A rolling log works too.'],
    ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls guards. The first brings a tower shield. Break it with a sword or javelin. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. At Tidehaven, tap Hit beacon to spend Volley on the fire before the raiders land.'],
@@ -467,7 +468,7 @@ function drawPractice(r,dt){
  const status=d.done?(s.result<0?'Keep lost':s.result>0?'Victory':'Practice complete'):d.started?'Practice · '+d.left+'s':'Practice · Choose an order'
  caption($('#log-info'),status)
  const practiceLog=$('#practice-log')
- practiceLog.hidden=d.done||axle&&d.started||s.stage!==12||!s.terrain?.logs
+ practiceLog.hidden=d.done||shields||axle&&d.started||s.stage!==12||!s.terrain?.logs
  if(!practiceLog.hidden)logButton(practiceLog,s)
  const counts=trialSummary(d)
  caption($('#log-previous'),d.done&&r.previous?'Prior run · '+r.previous:'')
@@ -483,7 +484,7 @@ function drawPractice(r,dt){
  shieldButton.hidden=!shields||d.started||d.done
  if(shields){
   caption(shieldButton,s.selected?'Javelin':'Spearman')
-  caption($('#log-info'),d.outcome||'Practice · Salt Road')
+  caption($('#log-info'),d.outcome||'Practice · '+s.name)
   caption($('#log-previous'),'')
  }else if(axle){
   caption($('#log-info'),d.outcome||'Practice · Black Forge')
@@ -1109,7 +1110,7 @@ function hud(){
  const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
  const firing=b.engine&&(early||b.time>=120)&&b.time<b.nextStone
  const aim=holdsFord(b)
- caption($('#callout'),reload>0&&!b.selected&&!b.bases[1].empty?'Tower reloading · '+Math.ceil(reload)+'s':wall&&!b.selected?(b.stage===7&&b.skillReady>b.time?'Javelin in '+Math.ceil(b.skillReady-b.time)+'s · Send swords':b.stage===9||b.stage===10?'Shield · Two swords or a javelin':'Break shields · Swords or javelins'):contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
+ caption($('#callout'),reload>0&&!b.selected&&!b.bases[1].empty?'Tower reloading · '+Math.ceil(reload)+'s':wall&&!b.selected&&!shieldShot(b)?((b.stage===7||b.stage>=12&&b.stage<=14)&&b.skillReady>b.time?'Javelin in '+Math.ceil(b.skillReady-b.time)+'s · Send swords':b.stage>=12&&b.stage<=14?'Shield · Sword or javelin':b.stage===9||b.stage===10?'Shield · Two swords or a javelin':'Break shields · Swords or javelins'):contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
  updateForts(b.bases)
 }
 function frame(now){
@@ -1236,7 +1237,7 @@ function frame(now){
  if(name==='ram'){sound('watch');banner(fireReady(b)?'Drag Volley onto the ram for Fire arrows':'Tap a Knight, then the ram to intercept',3.3);continue}
  if(name==='ramHit'){sound('breach');burst('heavy',x+2,0);vibrate(28);banner('Ram struck your gate · −'+value+' HP',1.8);continue}
  if(name==='fall'&&victim?.ram){sound('breach');burst('heavy',x,z);if(!b.warning&&victim.logHit==null)banner('Ram destroyed',1.6);continue}
- if(name==='wall'){banner(b.stage===9||b.stage===10?'Tower shield · Send two Swordsmen':'Tower shields · Train Swordsmen',3.3);sound('watch');continue}
+ if(name==='wall'){banner(b.stage>=12?'Tower shield · Use a sword or javelin':b.stage===9||b.stage===10?'Tower shield · Send two Swordsmen':'Tower shields · Train Swordsmen',3.3);sound('watch');continue}
  if(name==='deflected'){if(!b.warning)banner('Arrows blocked · Use swords or javelins',2);sound('block');continue}
  if(name==='shatter'){shieldBreak();continue}
  if(name==='coast'){sound('watch');banner('Four swords coming · Save ◆ 345 for a Knight',3.6);continue}
@@ -1329,8 +1330,8 @@ function frame(now){
   banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
  if(playing&&!b.result&&b.shieldWarning()){
-  const waiting=b.queue.findIndex(q=>q.i&&q.i!==2)
-  banner((waiting>1?'Tap gold · Move melee up':waiting===1?'Melee next · Scouts watching':'Stop tower shield · Train a Swordsman')+' · '+Math.ceil(b.shieldWarning())+'s',.2)
+  const waiting=b.queue.findIndex(q=>b.stage>=12?q.i===1||q.i===4:q.i&&q.i!==2)
+  banner((waiting>1?'Tap gold · Move '+roster[b.queue[waiting].i][0]+' up':waiting===1?roster[b.queue[waiting].i][0]+' next · Scouts watching':'Stop tower shield · Train a Swordsman')+' · '+Math.ceil(b.shieldWarning())+'s',.2)
  }
  if((b.stage===5||b.stage===8)&&playing&&!b.aim){
   if(!b.result&&b.capeRisk())banner('Stop charge · Train a Swordsman · '+Math.ceil(b.wave)+'s',.2)
