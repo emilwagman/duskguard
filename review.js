@@ -166,6 +166,10 @@ function record(source){
     note(label,x)
     remember(2,x,label,'Start training '+(value===2?'an Archer':'a Swordsman')+' or a Spearman before the scout countdown ends. Only the first slot counts.')
    }
+   if(kind==='reserve'&&value==='21'&&victim){
+    note('Extra patrol',x)
+    remember(2,x,'Extra patrol','Start training '+(victim===1?'a Swordsman':'an Archer')+' before the patrol arrives. Tap gold and choose Next if the recruit is behind others.')
+   }
    if(kind==='withdraw')note('Patrol stopped',x)
    if(kind==='call')note('Will calls an Archer',x)
    if(kind==='fall'&&victim?.caller&&victim.callAt==null&&!source.daily){

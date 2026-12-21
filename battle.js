@@ -145,9 +145,25 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const roll=()=>{const v=seed/2147483647;seed=seed*16807%2147483647;return v}
  let rally=false,serial=0,wave=0,rank=0
  b.flankSize=()=>wave%2===1?swordReserve(b):0
+ // At the bridge and mill the sixth wave can bring two extra defenders.
+ // Give a full wave to react. A casualty at muster cannot summon a patrol.
+ const earlyPatrol=()=>b.duel&&!b.daily&&(stage===2||stage===3)
  // North Pass and Salt Road scouts report an unsupported line. The first
  // recruit in training is committed, so it counts before it walks out.
+ function missingEscort(){
+  let swords=false,bows=false,enemies=0
+  for(const u of b.units){
+   if(u.hp<=0)continue
+   if(u.side<0)enemies++
+   else if(u.type===1)swords=true
+   else if(u.type===2)bows=true
+  }
+  if(swords===bows||enemies>14)return 0
+  const missing=swords?2:1
+  return b.queue[0]?.i===missing?0:missing
+ }
  function scoutLine(){
+  if(earlyPatrol())return wave%6===5?missingEscort():0
   if(!b.duel||b.daily||(stage!==6&&stage!==7)||wave<7||wave%2!==1)return 0
   let bows=0,blades=0,red=0
   for(const u of b.units){
@@ -217,6 +233,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  b.capeRisk=()=>!!b.bases[1].capeScout&&exposedBows()
  b.patrolCounter=()=>b.bases[1].scoutReport||0
+ b.patrolTime=()=>b.bases[1].patrolLeft??b.wave
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
   state:{wagonWait:b.wagonWait,waiting:b.waiting,barrage:b.barrage,regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
@@ -247,10 +264,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const [,,hp,damage,range,delay]=roster[type],factor=side===1?1:power
  const max=side===1?outfitted(hp,perks[1]):hp*factor
  const u={side,type,x:x??-side*20,z:((serial++*7)%11-5)*.32,hp:max,max,damage:side===1?outfitted(damage,perks[2]):damage*factor,range,delay,cd:0,walk:0}
- if(stage===1&&b.time>0&&Math.abs(u.x)>=19.5){
+ if((stage===1||earlyPatrol())&&b.time>0&&Math.abs(u.x)>=19.5){
   const gate=b.bases[side===1?0:1]
   gate.openedAt=b.time
-  if(side<0)u.exitGateAt=b.time
+  if(stage===1&&side<0)u.exitGateAt=b.time
  }
  b.units.push(u);return u}
  b.bases=[1,-1].map(side=>{const max=side===1?1000:1550+stage*115;return {side,x:-21*side,z:0,hp:max,max,arrows:1.75,type:-1}})
@@ -483,7 +500,21 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(alert&&(b.queue[0]?.i===alert||b.queue[0]?.i===3||
     b.units.some(u=>u.hp>0&&u.side===1&&(u.type===alert||u.type===3)))){
   delete b.bases[1].scoutReport
+  delete b.bases[1].patrolLeft
   b.events.push(['withdraw',20,0])
+ }else if(alert&&earlyPatrol()){
+  // Only the optional patrol waits. Ordinary troops keep marching.
+  const gate=b.bases[1]
+  if(!b.warning)gate.patrolLeft-=dt
+  const exposed=missingEscort()===alert
+  if(!exposed||gate.patrolLeft<=1e-8){
+   if(exposed){
+    add(-1,2);add(-1,1)
+    b.events.push(['reserve',20,0,'21',alert])
+   }
+   delete gate.patrolLeft
+   delete gate.scoutReport
+  }
  }
  function sendMarshal(){
   const leader=add(-1,4,19.5)
@@ -523,8 +554,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const capeRush=wave===9&&b.capeRisk()
  if(stage===8&&wave===9)delete b.bases[1].capeScout
  const reportAtMuster=b.patrolCounter()
- const support=reportAtMuster&&reportAtMuster===scoutLine()?reportAtMuster:0
- delete b.bases[1].scoutReport
+ const support=!earlyPatrol()&&reportAtMuster&&reportAtMuster===scoutLine()?reportAtMuster:0
+ if(!earlyPatrol())delete b.bases[1].scoutReport
  let k=+deck[(wave++ + rank)%deck.length]
  if(support){
   if(support===2)equipWoodsman(add(-1,1),Math.min(power,.81))
@@ -543,7 +574,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.events.push(['capeScout',20,0])
  }
  const report=scoutLine()
- if(report){b.bases[1].scoutReport=report;b.events.push(['scouts',20,0,report])}
+ if(report){
+  b.bases[1].scoutReport=report
+  if(earlyPatrol())b.bases[1].patrolLeft=Math.min(7,b.wave)
+  b.events.push(['scouts',20,0,report])
+ }
  // The garrison can see the troops on the field. Reserve one levy per cycle for a counter.
  let charge=false
  if(stage>=2&&wave%2===0){
@@ -551,7 +586,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  for(const v of b.units)if(v.side>0)field[v.type]++
  // At the bridge and hill a mixed patrol sorties against an unsupported
  // line. Leave Story forgiving and give a wiped-out company time to regroup.
- if((stage===2||stage===3)&&difficulty>0&&wave%6===0&&
+ if((stage===2||stage===3)&&difficulty>0&&wave%6===0&&!earlyPatrol()&&
     Boolean(field[1])!==Boolean(field[2])&&b.units.filter(v=>v.side<0).length<=14){
   add(-1,2);add(-1,1)
   b.events.push(['reserve',20,0,'21'])

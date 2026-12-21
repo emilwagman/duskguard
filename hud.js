@@ -205,6 +205,22 @@ export function musterReport(b){
  return fighters+' fighter'+(fighters===1?'':'s')+' · '+miners+' miner'+(miners===1?'':'s')+' · '+b.queue.length+' queued'
 }
 
+export function patrolPrompt(b){
+ const need=b.patrolCounter()
+ if(!need||b.warning||b.result||b.selected||b.aim||b.patrolTime()<=0)return ''
+ const seconds=Math.ceil(b.patrolTime()-1e-8)
+ const early=b.stage===2||b.stage===3
+ if(!early&&b.wave>6)return ''
+ const pos=b.queue.findIndex(q=>q.i===need||q.i===3)
+ const action=pos>1?'Tap gold to move up':pos===1?'Next in training':pos===0?'Training':
+  b.count()>=b.cap?'Army full':need===2?'Train an Archer':'Train a Swordsman'
+ if(early){
+  if(pos===1&&b.queue[0].t>b.patrolTime())return 'Patrol in '+seconds+'s · Queue too slow'
+  if(pos>=0||b.count()>=b.cap)return 'Patrol in '+seconds+'s · '+action
+  return action+' to stop the patrol · '+seconds+'s'
+ }
+ return (need===2?'Woodsmen':'Shields')+' · '+action+' · '+seconds+'s'
+}
 export function westfordCue(b){
  if(b.stage!==1||b.daily||b.watch||b.oath||b.result||b.selected||b.warning||b.order!==1||b.regroup)return
  const swords=b.units.filter(u=>u.side===1&&u.type===1&&u.hp>0)

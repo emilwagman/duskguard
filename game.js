@@ -14,7 +14,7 @@ import {installTouchGuard} from './touch.js'
 import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fieldObjective,marchCue,crossingOpen} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
-import {dress,bust,musterReport,saltLine,westfordCue} from './hud.js'
+import {dress,bust,musterReport,saltLine,westfordCue,patrolPrompt} from './hud.js'
 import {battle,firstShift,volleyCenter,minerLoad,mineReport,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
 import {fitting,forgePoints,equipRank,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
@@ -333,6 +333,7 @@ function guide(back,section=0){
   ],[],
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
+   ['Stop a patrol','At Stonebridge and Windmill Hill, scouts can send an extra Swordsman and Archer if you only have one kind of fighter. Start training the highlighted recruit before the countdown ends. Tap gold to move them up the queue.'],
    ['Enemy scouts','On North Pass and Salt Road, three or more unsupported swords can draw two Woodsmen. Unsupported bows can bring an extra shield. Start training the highlighted recruit or a Spearman before the countdown ends to turn them back. Only the first training slot counts.'],
    ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. Train one Swordsman for each shield. The sword count includes recruits in training. A sword hit breaks one. Tap a marked Spearman, then a tower shield in reach. Throw again after seven seconds.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
@@ -1523,7 +1524,7 @@ function hud(){
  const opening=playing&&westfordCue(b)
  const support=opening==='hire'?1:!playing&&b.stage===4&&b.duel&&!b.daily?3:playing&&!b.result&&(b.shieldWarning()||b.capeRisk()?1:spearNeeded?3:musterKnight?4:counter?(counter.highlight?1:0):wall&&(b.stage!==7||b.daily)?1:b.patrolCounter())
  recruits.forEach((v,i)=>{
- v.classList.toggle("support",support>0&&support===i)
+ v.classList.toggle("support",support>0&&support===i&&(!(b.stage===2||b.stage===3)||!b.warning&&!b.selected&&!b.aim))
  v.disabled=!b.can(i)
  const q=b.queue.filter(a=>a.i===i),a=b.queue[0]
  caption(v.querySelector('sup'),q.length||'')
@@ -1759,7 +1760,7 @@ function frame(now){
  if(name==='lastPatrol'){if(!b.warning)banner('Last patrol · The red tower is out of arrows',2.8);continue}
  if(name==='horn'){sound('gateHorn');continue}
  if(name==='salvo'){if(victim)sound('watch');banner(marchCue(b)?'Tap Attack to resume the crossing':value,2.1);continue}
- if(name==='reserve'&&b.stage<=3&&value==='21'){sound('watch');banner('Patrol incoming · Mix swords and bows',3);continue}
+ if(name==='reserve'&&b.stage<=3&&value==='21'){sound('watch');banner('Extra patrol · Swordsman and Archer',3);continue}
  if(name==='reserve'&&b.events.some(e=>e[0]==='ram'||e[0]==='ridgeStart'&&b.stage===14))continue
  if(name==='reserve'){sound('watch');banner(captains[b.level-1][0]+' sends '+[...value].map(i=>roster[i][0]).join(' + '));continue}
  sound(name==='incoming'?'shaft':name,(x-position().focus)/position().width*2)
@@ -1832,12 +1833,8 @@ function frame(now){
  }
  if(playing&&hornTarget(b)&&!b.warning&&!b.units.some(u=>u.overhead))banner('Tap Rally · Hit three to restore Volley',.16)
  if(playing&&capeCharge(b))banner(b.selected?'Drag Crush onto the back row':'Tap your Knight · Four in reach',.2)
- const support=playing&&!b.result&&!b.aim&&b.patrolCounter()
- if(support&&b.wave<=6){
-  const threat=support===2?'Woodsmen':'Shields'
-  const response=b.queue.some(q=>q.i===support||q.i===3)?'Move support up':support===2?'Train an Archer':'Train a Swordsman'
-  banner(threat+' · '+response+' · '+Math.ceil(b.wave)+'s',.2)
- }
+ const warning=playing&&patrolPrompt(b)
+ if(warning)banner(warning,.2)
  if(!b.result&&b.wave<=4.5&&b.flankSize()){
   banner('Sword rush · Train bows · '+Math.ceil(b.wave)+'s',.2)
  }

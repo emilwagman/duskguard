@@ -443,10 +443,10 @@ function towerCap(piece,level,x,h,t){
   return h+.334
 }
 export function gateLift(b,u){
-  if(b.stage!==1||u.hp<=0||b.result)return 0
+  if(!(b.stage===1||(b.stage===2||b.stage===3)&&b.duel&&!b.daily)||u.hp<=0||b.result)return 0
   const age=b.time-(u.openedAt??-10)
   const open=age>=0?1-smooth((age-.42)/.43):0
-  const wait=u.side===1?b.queue?.[0]?.t:u.sortie?u.exitAt-b.time:u.empty?null:b.wave
+  const wait=u.side===1?b.queue?.[0]?.t:u.sortie?u.exitAt-b.time:u.empty?null:Math.min(b.wave,b.warning?Infinity:u.patrolLeft??Infinity)
   return Math.max(open,wait!=null&&wait>=0?smooth(1-wait/.4):0)
 }
 function gatehouse({b,draw,t,still},u){

@@ -323,6 +323,8 @@ function readyBow(b,target){
 // The first axe on each approach is the live counterpart of the rescue
 // drill. Respect explicit orders and leave the horn warning uncontested.
 export function axeShot(b){
+ // A patrol request owns the automatic hint. Direct control still works.
+ if((b.stage===2||b.stage===3)&&!b.selected&&b.patrolCounter?.())return
  if((b.stage!==2&&b.stage!==3&&b.stage!==11)||!b.duel||b.daily||b.rehearsing||b.result||b.order===0||
     b.warning>0||b.aim||b.marked||b.time<b.skillReady)return
  const target=b.units.find(v=>(v.firstAxe||v.sapper)&&v.hp>0)
