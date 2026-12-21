@@ -60,6 +60,12 @@ export function flight(b,dt){
     a.to.signal=false;a.to.dropped=b.time;a.to.quietUntil=b.time+9
     b.events.push(['silenced',a.to.x,0])
    }
+   if(a.drawAt!=null&&a.to.hp<=0&&a.to.type>0){
+    // Match the exact bow that released the arrow, even after a save.
+    const archer=b.units.find(u=>u.type===2&&u.side===1&&u.hp>0&&u.directAt===a.drawAt)
+    if(archer)archer.secondUntil=b.time+2
+   }
+   if(a.second)b.events.push(['second',a.to.x,a.to.z,2,a.to])
    if(a.aimed&&!a.javelin)assist(b,'bow',a.to)
    if((a.aimed||a.quick)&&!a.signal)b.events.push(['direct',a.to.x,a.to.z,a.javelin?3:2,a.to])
   }
@@ -260,6 +266,7 @@ export function commitAim(b,index){
   const shot=b.shots.at(-1)
   if(!spear&&v.signal&&v.hp>v.max*.5)shot.signal=true
   shot.javelin=spear;shot.aimed=true
+  if(!spear&&v.type>0)shot.drawAt=b.time
   u.hit=b.time
  }else{
   u.chargeGate=v.type===-1
@@ -272,6 +279,19 @@ export function commitAim(b,index){
 export function openThrust(b,u,v){
  if(u.type!==1||v.type<=0||v.ram||v.hp<=0)return
  u.cutAt=v.exposedAt=b.time
+}
+// The extra arrow is a normal hit. It cannot chain, hit a gate or spend
+// the next Long shot. Respect a player's mark even when it is out of range.
+export function secondTarget(b){
+ const u=b.selected
+ if(b.result||u?.type!==2||u.hp<=0||u.goal!=null||!(u.secondUntil>b.time)||b.time>=b.skillReady)return null
+ let target=null,range=u.range+1.6
+ for(const v of b.units){
+  if(v.side!==-1||v.hp<=0||v.pavise||b.marked&&b.marked!==v)continue
+  const gap=Math.abs(v.x-u.x)
+  if(gap<=range){range=gap;target=v}
+ }
+ return target
 }
 export function thrustLeft(b){
  const age=b.time-b.selected.cutAt

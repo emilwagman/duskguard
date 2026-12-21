@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {hammerReady,hammerWindow,shieldShot,bridgeShot,capeCharge,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {hammerReady,hammerWindow,shieldShot,bridgeShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -288,7 +288,7 @@ function guide(back,section=0){
  let html='<section class="fieldbook"><div class="book-head">'+(splash.open&&save.cleared?'<button id="drills">Practice</button>':'<small>Field guide</small>')+'<button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
   html+='<p>Press and hold a crowd to choose a fighter. Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap the wall above defenders to focus the gate. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
-  const tips=['Tap ◆◆ at the mine to swing for +18 gold or ◆ on the walk back for +12. Paid at the gate. Three bonuses per battle. Up to four Miners.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes. After Cleave or Lunge, tap the gold Thrust button to hit one wounded foe again.','Punishes swords. Drag Long shot to bring down a Woodsman or reach a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
+  const tips=['Tap ◆◆ at the mine to swing for +18 gold or ◆ on the walk back for +12. Paid at the gate. Three bonuses per battle. Up to four Miners.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes. After Cleave or Lunge, tap the gold Thrust button to hit one wounded foe again.','Punishes swords. Drag Long shot to bring down a Woodsman or reach a bowman behind the line. An aimed kill gives that Archer two seconds to fire a Second shot at a nearby foe.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
  buttons(html+'</section>',{back,drills:practiceMenu,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
@@ -532,7 +532,7 @@ function drawReview(dt){
 }
 function resume(){panel.close();if(playing)music(b.level)}
 function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||false,day=restore?.daily){
- lastWrite=0
+ openingBow=null;lastWrite=0
  pan.cancel()
  accumulator=impactPause=0
  const challenge=day?daily(new Date(day)):null
@@ -797,6 +797,7 @@ function shieldBreak(){
  sound('shatter');vibrate(22)
  if(!b.warning)banner('Tower shield broken',1.25)
 }
+let openingBow=null
 function aimStrike(index){
  const opening=openingShot()||index>=0&&(bridgeShot(b)||shieldShot(b,false,b.units[index]))?.target===b.units[index]
  if(!commitAim(b,index))return
@@ -804,7 +805,8 @@ function aimStrike(index){
  recording.command('aim',index)
  vibrate(12);sound(b.selected.type===2||b.selected.type===3?'bow':'swing')
  banner(aimedSkills[b.selected.type],.55)
- if(opening)lead('select',-1)
+ if(opening&&b.selected.type===2)openingBow=b.selected
+ else if(opening)lead('select',-1)
  hud()
 }
 const aiming=aimControl($('#strike'),()=>b,pick,aimStrike,banner,true)
@@ -815,16 +817,18 @@ $('#strike').onclick=()=>{
   const target=b.marked||b.units.find(u=>u.outrider)
   if(target){aimStrike(b.units.indexOf(target));return}
  }
- const index=b.events.length,follow=thrustTarget(b)
+ const index=b.events.length,follow=thrustTarget(b),second=secondTarget(b)
  if(!b.strike()){banner(b.marked?'Target out of reach · Keep pursuing':b.selected?.type===2?'Drag Long shot for more range':'Move closer to a target',1.5);return}
  if(!calm&&b.selected.type!==2)impactPause=.044
  vibrate(12)
+ if(second&&!b.warning)banner('Second shot',.7)
  if(follow&&!b.warning)banner(follow.hp<=0?'Thrust · Finishing blow':'Thrust · Second hit',.9)
  recording.command('strike')
  for(const [name,x,z,side,victim] of b.events.slice(index)){if(name==="shatter"){shieldBreak();continue}sound(name);burst(name,x,z,side,victim)}
  hud()
 }
 function lead(action,arg){
+ openingBow=null
  b.lead(action,arg);recording.command(action,arg);track();sound('select')
 }
 $('#release').onclick=()=>{lead('select',-1);if(openingShot())briefing();hud()}
@@ -889,6 +893,7 @@ function commitTap({unit,x}){
    if(!b.warning)banner('Rich load · +12 on delivery',1.1)
   }
  }else if(unit?.side===-1){
+  if(openingBow&&unit===secondTarget(b)){$('#strike').click();return}
   if(b.selected&&(unit===bridgeShot(b)?.target||unit===shieldShot(b,false,unit)?.target)){aimStrike(b.units.indexOf(unit));return}
   const name=troopName(unit)
   if(b.selected){
@@ -1082,11 +1087,12 @@ function hud(){
  let u=b.selected
  caption($('#manual span'),(u.caller?'Will':roster[u.type][0])+' '+Math.ceil(u.hp))
  const wait=b.skillReady-b.time
- const thrust=thrustTarget(b)
- $('#strike').classList.toggle('thrust',!!thrust)
+ const thrust=thrustTarget(b),second=secondTarget(b)
+ $('#strike').classList.toggle('thrust',!!(thrust||second))
+ if(second)$('#strike').style.setProperty('--remaining',(u.secondUntil-b.time)/2)
  if(thrust)$('#strike').style.setProperty('--remaining',thrustLeft(b))
- $('#strike').disabled=wait>0&&!thrust
- caption($('#strike'),thrust?'Thrust':wait>0?Math.ceil(wait)+'s':shieldShot(b)?'Javelin':b.aim?aimedSkills[u.type]:skills[u.type])
+ $('#strike').disabled=wait>0&&!thrust&&!second
+ caption($('#strike'),second?'Second shot':thrust?'Thrust':wait>0?Math.ceil(wait)+'s':shieldShot(b)?'Javelin':b.aim?aimedSkills[u.type]:skills[u.type])
  }
  const contest=b.crossing&&!b.sent&&b.time>=b.muster-18
  const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
@@ -1172,6 +1178,10 @@ function frame(now){
   continue
  }
  if(name==='ally')continue
+ if(name==='second'){
+  if(!b.warning)banner(victim.hp<=0?'Second shot · Enemy down':'Second shot · Hit',1.1)
+  vibrate(14);continue
+ }
  if(name==='direct'){
   if(value===3&&(victim?.staggerUntil>b.time||victim?.shatteredAt===b.time))continue
   if(value===4&&hits>1&&!b.warning)banner('Charge · '+hits+' hit',1.3)
@@ -1271,11 +1281,19 @@ function frame(now){
    sound('upgrade')
   }
  }
+ // The opening tip hands the bow back after the bonus window. Keep
+ // direct control if the player issued a movement or targeting order.
+ if(!b.result&&openingBow&&b.selected===openingBow&&b.time>=openingBow.directAt+.52&&
+    !secondTarget(b)&&!b.aim){
+  openingBow=null;b.lead('select',-1);recording.command('select',-1);track()
+ }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
  }
  const shot=bridgeShot(b)||shieldShot(b)
  if(playing&&shot?.shield&&!b.warning)banner(b.selected?'Tap the tower shield or Javelin':'Tap the marked Spearman to break a shield',.15)
  else if(playing&&shot&&!shot.shield)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
+ if(playing&&!b.warning&&secondTarget(b)&&!b.units.some(u=>u.overhead))
+  banner(openingBow?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)
  if(b.stage===2&&b.time>=2.6&&b.time<6&&!b.selected&&!b.result&&!b.daily&&!b.oath&&!b.watch&&
     b.units.some(u=>u.caller&&u.hp>0)&&!b.units.some(u=>u.outrider)){
   banner('Keep Will alive · Horn in '+Math.ceil(6-b.time)+'s',.15)

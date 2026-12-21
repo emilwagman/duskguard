@@ -74,6 +74,7 @@ export function recorder(source){
    if(!contact&&['hit','shaft','heavy'].includes(kind)){
     contact=true;note('First contact',x)
    }
+   if(kind==='second')moments.push({tick,x,label:'Second shot'})
    if(kind==='direct'){
     // An arrow's damage event precedes the named skill on the same tick.
     // Replace a generic opening label, preserving unrelated highlights.

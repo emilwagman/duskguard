@@ -1,5 +1,5 @@
 import {init as initTerrain,step as stepTerrain,rollLog} from './terrainRules.js'
-import {breakShield,impact,openThrust,thrustTarget,advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
+import {breakShield,impact,secondTarget,openThrust,thrustTarget,advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
 export {equipWoodsman} from './orders.js'
 import {hitBeacon,missionBrief,encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
@@ -291,6 +291,15 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const u=b.selected
  if(b.result||!u)return false
  if(b.time<b.skillReady){
+  const foe=secondTarget(b)
+  if(foe){
+   delete u.secondUntil
+   cancel(u)
+   u.hit=b.time;u.aimX=foe.x
+   loose(b,u,foe,u.damage)
+   b.shots.at(-1).second=true
+   return true
+  }
   const v=thrustTarget(b)
   if(!v)return false
   delete u.cutAt
