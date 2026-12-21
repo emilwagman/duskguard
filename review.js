@@ -1,5 +1,5 @@
 import {axeSortie,mineOrder} from './orders.js'
-import {commitAim,aimedSkills} from './contact.js'
+import {commitAim,aimedSkills,shieldShot} from './contact.js'
 import {battle} from './battle.js'
 import {daily} from './daily.js'
 
@@ -13,6 +13,11 @@ export function recorder(source){
  // Capture the first alarm before the next player command, including an
  // order issued on that same tick. The usual review still shows the loss.
  let raid=null,windup=null,missed=null
+ let shield=null
+ function shieldLesson(){
+  if(!shield||source.result!==-1||shield.tick<clips[0].tick)return null
+  return {shield:true,tick:shield.tick,practice:()=>fromSnapshot(copy(shield.snapshot),source.arms,false,true)}
+ }
  function hammerLesson(){
   if(source.result!==-1||!missed||missed.tick<clips[0].tick)return null
   return {hammer:true,tick:missed.tick,practice:()=>fromSnapshot(copy(missed.snapshot),source.arms,true)}
@@ -48,6 +53,7 @@ export function recorder(source){
  capture();alarm()
  function step(){
   tick++;alarm()
+  if(!shield&&shieldShot(source,true))shield={tick,snapshot:copy(source.checkpoint())}
   for(const [kind,x,,value,victim] of source.events){
    if(!missed&&source.stage===15&&source.duel&&!source.daily){
     if(kind==='windup')windup={tick,snapshot:copy(source.checkpoint())}
@@ -125,9 +131,12 @@ export function recorder(source){
    if(kind==='stone')note(value?'Gate struck':'Road struck',x)
    if(kind==='wall'){
     note('Tower shields',x)
-    remember(3,x,'Tower shields','Cross with two soldiers for four seconds before the patrol arrives. If you miss it, train Swordsmen or drag Bash onto a shield to throw a javelin.')
+    remember(3,x,'Tower shields',source.stage===7?'Cross with two for four seconds. If the shields arrive, train two Swordsmen or tap a Spearman and then the shield.':'Start training a melee fighter when the scouts arrive. If the tower shield marches out, send two Swordsmen or throw a javelin.')
    }
-   if(kind==='shatter')note('Shield broken',x)
+   if(kind==='shatter'){
+    note('Shield broken',x)
+    if(!source.units.some(u=>u.pavise))shield=null
+   }
    if(kind==='cutoff')note('Patrol cut off',x)
    if(kind==='breach')note('Gate breached',x)
    if(kind==='terrain')note(value.split(' · ')[0],x)
@@ -175,7 +184,7 @@ export function recorder(source){
   }
   return {seek,first:clips[0].tick,last:tick,moments:moments.filter(m=>m.tick>=clips[0].tick)}
  }
- return {step,command,reader,setback,raidLesson,hammerLesson}
+ return {step,command,reader,setback,raidLesson,hammerLesson,shieldLesson}
 }
 
 // A short, isolated rehearsal. The original reader retains its own live
@@ -184,7 +193,7 @@ export function rehearse(source){
  if(source.result||source.daily||source.oath||source.watch)return null
  return fromSnapshot(copy(source.checkpoint()),source.arms)
 }
-function fromSnapshot(c,arms,hammer=false){
+function fromSnapshot(c,arms,hammer=false,shield=false){
  const state=battle(c.stage,c.perks,c.difficulty,false,false,c.seed)
  state.restore(c)
  state.arms=arms
@@ -195,6 +204,18 @@ function fromSnapshot(c,arms,hammer=false){
  const done=()=>ticks>=settledAt||!!state.result||ticks>=360
  return {
   state,
+  throwAtShield(){
+   if(!shield||started||done())return false
+   const guide=shieldShot(state)
+   if(!guide)return false
+   if(!state.selected){
+    state.lead('select',state.units.indexOf(guide.bow))
+    return true
+   }
+   started=commitAim(state,state.units.indexOf(guide.target))
+   if(started)state.lead('select',-1)
+   return started
+  },
   rollLog(){
    if(done()||!state.rollLog())return false
    started=true
@@ -209,6 +230,11 @@ function fromSnapshot(c,arms,hammer=false){
    if(!started||done())return
    state.step(1/30)
    for(const [kind,,,side,victim] of state.events)if(kind==='fall'&&side===1&&victim?.type===0)workersLost++
+   if(shield&&!outcome){
+    if(state.events.some(e=>e[0]==='shatter'))outcome='Shield broken'
+    else if(!state.shots.some(a=>a.javelin))outcome='Target fell'
+    if(outcome)settledAt=ticks+26
+   }
    if(hammer&&!outcome){
     const blow=state.events.find(e=>e[0]==='hammer'||e[0]==='repel')
     if(blow)outcome=blow[0]==='repel'?'Parried':blow[3]?'Blocked':'Hit'

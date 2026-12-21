@@ -219,6 +219,24 @@ export const aimedSkills=['','Lunge','Long shot','Javelin','Charge']
 export function inReach(u,v){
  return !!u&&u.hp>0&&u.side===1&&u.type>0&&v?.side===-1&&v.hp>0&&Math.abs(v.x-u.x)<=reach[u.type]+(v.type===-1?1.5:0)
 }
+// Salt Road uses the same range and cooldown as a manually aimed throw.
+// Prefer the front shield and the closest available Spearman.
+export function shieldShot(b,any=false,requested=null){
+ if(b.stage!==7||!b.duel||b.daily||b.result||b.time<b.skillReady||!b.sent||b.captured)return
+ if(!any&&(b.aim||b.marked||b.selected&&b.selected.type!==3))return
+ let target,bow
+ for(const v of b.units){
+  if(!v.pavise||requested&&requested!==v||target&&v.x>=target.x)continue
+  let nearest
+  for(const u of b.units){
+   if(u.type!==3||!any&&b.selected&&u!==b.selected||!inReach(u,v))continue
+   if(!nearest||Math.abs(u.x-v.x)<Math.abs(nearest.x-v.x))nearest=u
+  }
+  if(nearest){target=v;bow=nearest}
+ }
+ if(target)return {bow,target,shield:true}
+}
+
 // Stonebridge follows the first bow drill. A player can still take the
 // opening shot after buying a recruit. Respect movement and target orders.
 export function bridgeShot(b){

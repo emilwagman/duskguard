@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {hammerReady,hammerWindow,bridgeShot,capeCharge,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {hammerReady,hammerWindow,shieldShot,bridgeShot,capeCharge,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -276,7 +276,7 @@ function guide(back,section=0){
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
    ['Enemy scouts','On North Pass and Salt Road, three or more unsupported swords can draw two Woodsmen. Unsupported bows can bring an extra shield. Start training the highlighted recruit or a Spearman before the countdown ends to turn them back. Only the first training slot counts.'],
-   ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. A sword hit breaks one. You can also select a Spearman and drag Bash onto a shield to throw a javelin.'],
+   ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. A sword hit breaks one. Tap a marked Spearman, then a tower shield in reach. Throw again after seven seconds.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Ash Ridge','Train an Archer before expanding. If the mine is outnumbered, Fall back. With a miner behind the gate and raiders at the mine, tap Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
    ['Black Forge','Roll a log when raiders reach the mine. The first log is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
@@ -398,6 +398,19 @@ function tryOrders(){
  prepare(b.level)
  sound('select')
 }
+const shieldButton=$('#practice-shield')
+function practiceThrow(){
+ const d=review?.drill
+ if(d?.throwAtShield())sound(d.started?'bow':'select')
+}
+shieldButton.onclick=practiceThrow
+deck.onclick=e=>{
+ if(e.target!==deck||!review?.raid?.shield)return
+ const d=review.drill,guide=shieldShot(d.state)
+ if(!guide)return
+ const target=d.state.selected?guide.target:guide.bow
+ if(pick(e,{units:[target]},8).unit===target)practiceThrow()
+}
 const retryRaid=$('#raid-retry')
 retryRaid.onclick=()=>{
  if(!review?.raid||!review.drill?.done)return
@@ -431,6 +444,7 @@ function drawPractice(r,dt){
    d.advance();r.fraction--
    if(hammerWindow(s,before))sound('braceNow')
    for(const [name,x,z,side,victim] of s.events){
+    if(name==='shatter'){sound('shatter');vibrate(22)}
     if(['hit','parry','heavy','block','fall','shaft','bow'].includes(name)){
      sound(name);burst(name,x,z,side,victim)
     }
@@ -440,7 +454,10 @@ function drawPractice(r,dt){
  }
  const front=Math.max(-17,...s.units.filter(u=>u.type&&u.side===1).map(u=>u.x))
  const foe=Math.min(18,...s.units.filter(u=>u.side<0).map(u=>u.x))
- const target=r.raid?.hammer?(s.units.find(u=>u.marshal)?.x??front)-1:r.raid?-16:(front+Math.min(front+7,foe))*.5
+ const shields=r.raid?.shield
+ const guide=shields&&shieldShot(s)
+ if(guide)r.shieldX=(guide.bow.x+guide.target.x)/2
+ const target=shields?r.shieldX:r.raid?.hammer?(s.units.find(u=>u.marshal)?.x??front)-1:r.raid?-16:(front+Math.min(front+7,foe))*.5
  scout(r.camera==null?target:r.camera+(target-r.camera)*(1-Math.exp(-dt*5)))
  r.camera=position().focus
  const status=d.done?(s.result<0?'Keep lost':s.result>0?'Victory':'Practice complete'):d.started?'Practice · '+d.left+'s':'Practice · Choose an order'
@@ -459,7 +476,12 @@ function drawPractice(r,dt){
  const marshal=duel&&s.units.find(u=>u.overhead)
  const remaining=marshal?marshal.impactAt-s.time:0
  const parry=duel&&!d.outcome&&remaining<=.87&&hammerReady(s,marshal)
- if(duel){
+ shieldButton.hidden=!shields||d.started||d.done
+ if(shields){
+  caption(shieldButton,s.selected?'Javelin':'Spearman')
+  caption($('#log-info'),d.outcome||'Practice · Salt Road')
+  caption($('#log-previous'),'')
+ }else if(duel){
   caption($('#log-info'),d.outcome||(d.done?'Practice complete':d.started?'Hammer · '+Math.max(.1,remaining).toFixed(1)+'s':'Practice · Aldren'))
   caption($('#log-previous'),'')
  }else if(r.raid){
@@ -468,16 +490,16 @@ function drawPractice(r,dt){
   caption($('#log-info'),headline)
   caption($('#log-previous'),d.done?'Miners lost · Battle '+r.raid.lost+' · Practice '+n:'')
  }
- const recap=duel?(d.outcome?({Hit:'Reset and Hold before impact',Blocked:'Shields held · No guards called',Parried:s.bases[1].hp>0?'Tower silenced · Aldren staggered':'Aldren staggered',Avoided:'Hammer avoided'})[d.outcome]:!d.started?'Tap Attack to start, then Hold':s.order===1?'Stay on Hold':parry?'Hold now to parry':'Hold to block the hammer'):r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null
+ const recap=shields?(d.outcome?s.units.some(u=>u.pavise)?'Throw again after 7s or send swords':'Now arrows can get through':d.started?'Javelin away':s.selected?'Tap the shield or Javelin':'Tap the marked Spearman'):duel?(d.outcome?({Hit:'Reset and Hold before impact',Blocked:'Shields held · No guards called',Parried:s.bases[1].hp>0?'Tower silenced · Aldren staggered':'Aldren staggered',Avoided:'Hammer avoided'})[d.outcome]:!d.started?'Tap Attack to start, then Hold':s.order===1?'Stay on Hold':parry?'Hold now to parry':'Hold to block the hammer'):r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null
  caption($('#log-line'),recap??(!d.done&&rally!=null?minePrompt(rally):!d.done&&s.time-s.terrain?.cover<1.6?'Covering fire · Miners returning':!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts))
  retryRaid.hidden=!r.raid||!d.done
  for(const [i,v] of practiceOrders.entries()){
-  v.hidden=!retryRaid.hidden
+  v.hidden=!!shields||!retryRaid.hidden
   v.disabled=d.done||!!d.outcome
   v.classList.toggle('chosen',d.started&&s.order===i)
   v.classList.toggle('ready',duel?(!d.started?i===2:i===1&&parry):rally!=null?i===rally:i===1&&!!guardCue(s))
  }
- render(s,s.time,dt)
+ render(s,s.time,dt,0,guide||null)
 }
 function drawReview(dt){
  const r=review
@@ -739,8 +761,8 @@ function results(){
  if(b.fresh&&win&&b.stage%3===0&&!final)msg+='<br><strong>'+allies[b.level-1].name+' joins your council</strong>'
  if(b.awards?.length)msg+=(b.fresh&&!final&&b.stage%3===0?' · ':'<br>')+'<strong>'+(b.awards.length>1?'Banners':'Banner')+' · '+b.awards.join(' & ')+'</strong>'
  const reward=practiceAfter(b)
- const raid=recording.raidLesson()||recording.hammerLesson()
- const note=raid?'<button id="raid-lesson">Practice ' + (raid.hammer?'hammer':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
+ const raid=recording.raidLesson()||recording.hammerLesson()||recording.shieldLesson()
+ const note=raid?'<button id="raid-lesson">Practice ' + (raid.hammer?'hammer':raid.shield?'javelin':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
  buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>enterCampaign(b.stage+1);if(b.fresh&&b.stage%3===0){const meet=()=>council(march,b.level-1);if(points())fitGear(save.perks.findIndex(v=>v<3),meet);else meet()}else march()},epilogue,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Long shot','Bash','Crush']
@@ -776,7 +798,7 @@ function shieldBreak(){
  if(!b.warning)banner('Tower shield broken',1.25)
 }
 function aimStrike(index){
- const opening=openingShot()||index>=0&&bridgeShot(b)?.target===b.units[index]
+ const opening=openingShot()||index>=0&&(bridgeShot(b)||shieldShot(b,false,b.units[index]))?.target===b.units[index]
  if(!commitAim(b,index))return
  begin()
  recording.command('aim',index)
@@ -787,7 +809,7 @@ function aimStrike(index){
 }
 const aiming=aimControl($('#strike'),()=>b,pick,aimStrike,banner,true)
 $('#strike').onclick=()=>{
- const guide=bridgeShot(b)
+ const guide=bridgeShot(b)||shieldShot(b)
  if(guide&&b.selected){aimStrike(b.units.indexOf(guide.target));return}
  if(openingShot()&&b.selected?.type===2){
   const target=b.marked||b.units.find(u=>u.outrider)
@@ -823,7 +845,7 @@ function chooseSoldier(nearby){
  const actions={resume}
  const cards=group.map(({u},i)=>{
   const ally=u.side===1
-  const verb=ally?'Lead':b.selected&&bridgeShot(b)?.target===u?'Long shot':b.selected?'Pursue':'View'
+  const verb=ally?'Lead':b.selected&&bridgeShot(b)?.target===u?'Long shot':b.selected&&shieldShot(b,false,u)?.target===u?'Javelin':b.selected?'Pursue':'View'
   const name=troopName(u)
   actions['choose'+i]=()=>{resume();commitTap({unit:u})}
   return '<button id="choose'+i+'" class="'+(ally?'blue':'red')+'">'+
@@ -867,7 +889,7 @@ function commitTap({unit,x}){
    if(!b.warning)banner('Rich load · +12 on delivery',1.1)
   }
  }else if(unit?.side===-1){
-  if(b.selected&&unit===bridgeShot(b)?.target){aimStrike(b.units.indexOf(unit));return}
+  if(b.selected&&(unit===bridgeShot(b)?.target||unit===shieldShot(b,false,unit)?.target)){aimStrike(b.units.indexOf(unit));return}
   const name=troopName(unit)
   if(b.selected){
    lead('mark',b.units.indexOf(unit));banner('Pursuing '+name,1.3)
@@ -882,7 +904,7 @@ function commitTap({unit,x}){
    hud();return
   }
   begin()
-  if(unit.type===3&&b.units.some(v=>v.pavise))banner('Drag Bash onto a tower shield to break it',2.8)
+  if(unit.type===3&&!shieldShot(b)&&b.units.some(v=>v.pavise))banner('Drag Bash onto a tower shield to break it',2.8)
   else if(unit.type===3&&b.units.some(v=>v.rushing))banner('Drag Bash to the Knight to throw a javelin',2.4)
   else if(unit.type===2&&b.bases[1].signal&&unit.x>=8)banner('Drag Long shot to the red banner · Fewer arrows for 9s',2.8)
   else if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
@@ -1052,13 +1074,13 @@ function hud(){
  $('#strike').classList.toggle('thrust',!!thrust)
  if(thrust)$('#strike').style.setProperty('--remaining',thrustLeft(b))
  $('#strike').disabled=wait>0&&!thrust
- caption($('#strike'),thrust?'Thrust':wait>0?Math.ceil(wait)+'s':b.aim?aimedSkills[u.type]:skills[u.type])
+ caption($('#strike'),thrust?'Thrust':wait>0?Math.ceil(wait)+'s':shieldShot(b)?'Javelin':b.aim?aimedSkills[u.type]:skills[u.type])
  }
  const contest=b.crossing&&!b.sent&&b.time>=b.muster-18
  const early=fordSiege(b)&&b.time>=40&&b.nextStone<=120
  const firing=b.engine&&(early||b.time>=120)&&b.time<b.nextStone
  const aim=holdsFord(b)
- caption($('#callout'),reload>0&&!b.selected&&!b.bases[1].empty?'Tower reloading · '+Math.ceil(reload)+'s':wall&&!b.selected?(b.stage===9||b.stage===10?'Shield · Two swords or a javelin':'Break shields · Swords or javelins'):contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
+ caption($('#callout'),reload>0&&!b.selected&&!b.bases[1].empty?'Tower reloading · '+Math.ceil(reload)+'s':wall&&!b.selected?(b.stage===7&&b.skillReady>b.time?'Javelin in '+Math.ceil(b.skillReady-b.time)+'s · Send swords':b.stage===9||b.stage===10?'Shield · Two swords or a javelin':'Break shields · Swords or javelins'):contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
  updateForts(b.bases)
 }
 function frame(now){
@@ -1236,8 +1258,9 @@ function frame(now){
  }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
  }
- const shot=bridgeShot(b)
- if(playing&&shot)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
+ const shot=bridgeShot(b)||shieldShot(b)
+ if(playing&&shot?.shield&&!b.warning)banner(b.selected?'Tap the tower shield or Javelin':'Tap the marked Spearman to break a shield',.15)
+ else if(playing&&shot&&!shot.shield)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
  if(b.stage===2&&b.time>=2.6&&b.time<6&&!b.selected&&!b.result&&!b.daily&&!b.oath&&!b.watch&&
     b.units.some(u=>u.caller&&u.hp>0)&&!b.units.some(u=>u.outrider)){
   banner('Keep Will alive · Horn in '+Math.ceil(6-b.time)+'s',.15)
