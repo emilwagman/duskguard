@@ -22,7 +22,7 @@ export function earnedDrills(cleared){
  return list
 }
 const exercises={
- 2:['Shoot over the guard. Tap the red archer.','Over the guard, straight to the bowman.'],
+ 2:['Tap the red archer.','Over the guard, straight to the bowman.'],
  3:['Tap the Knight to throw a javelin.','Charge stopped! He’s staggered for two seconds.'],
  4:['Tap the last soldier to hit all four.','Four down! Charge the rear of a packed line.']
 }
@@ -143,11 +143,11 @@ export function drill(type,arms=0){
  }
  return {state,fire,draw,step,followUp,second,bowAction,get success(){return success},skill:aimedSkills[type],get fired(){return fired},get done(){return done},
  get message(){
-  if(followUp())return 'Tap the guard or Second shot.'
+  if(followUp())return 'Tap the guard for a free shot.'
   if(bowAction()?.phase==='flight')return 'Second shot away!'
   if(bowAction()?.phase==='hit')return state.feather?'Two hits!':'Two hits! Repeat at Stonebridge for a gold feather.'
   if(bowAction()?.phase==='expired')return 'Archer down! Retry to hit the guard too.'
-  return !done?type===2&&fired?'Arrow away!':exercises[type][0]:success?exercises[type][1]:type===2?'You hit the guard. Aim at the archer behind him.':hitCount+' of 4 · Aim farther back.'}}
+  return !done?type===2&&fired?'Arrow away!':exercises[type][0]:success?exercises[type][1]:type===2?'Try the archer behind the guard.':hitCount+' of 4 · Aim farther back.'}}
 }
 
 // A second, optional shot after Westford. Freeze the economy and recruits.

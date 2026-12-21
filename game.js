@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl,nearbyRanks} from './aim.js'
-import {hornGuide,hornTarget,hornReady,firstClash,hammerReady,hammerWindow,shieldShot,bridgeShot,axeShot,lookoutShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {hornGuide,hornTarget,hornReady,firstClash,hammerReady,hammerWindow,shieldShot,bridgeFollow,bridgeShot,axeShot,lookoutShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -667,10 +667,13 @@ function drawCards(){
    image.setAttribute('aria-hidden','true')
    el.prepend(image)
   }
-  const {scene}=fitting(b.stage-1,b.arms,b.perks,i?1:0,i).pair[0]
-  scene.card=true;scene.feather=b.feather
-  renderDispatch(image,scene)
+  drawRecruit(image,b,i)
  }
+}
+function drawRecruit(image,state,i){
+  const {scene}=fitting(state.stage-1,state.arms,state.perks,i?1:0,i).pair[0]
+  scene.card=true;scene.feather=state.feather
+  renderDispatch(image,scene)
 }
 function shiftHud(){
  const phase=shift.phase
@@ -838,15 +841,17 @@ function openLesson(second=false){
  panel.close()
  $('#hud').hidden=true
  yard.hidden=false
- $('#new-troop').innerHTML=bust(type,lesson.state.stage)+'<div><small>'+(lesson.rescue?'Nell · Westford mine':study?'Practice':b.name+' won · New recruit')+'</small><h1>'+name+' <span>◆ '+cost+'</span></h1></div>'
- if(lesson.steel)$('#new-troop').innerHTML=bust(1,3)+'<div><small>'+(study?'Practice · Riposte':'Stonebridge won · New blade')+'</small><h1>Stonebridge steel</h1></div>'
+ $('#new-troop').innerHTML='<canvas aria-hidden="true"></canvas>'+'<div><small>'+(lesson.rescue?'Nell · Westford mine':study?'Practice':'New recruit')+'</small><h1>'+name+' <span>◆ '+cost+'</span></h1></div>'
+ if(lesson.steel)$('#new-troop').innerHTML='<canvas aria-hidden="true"></canvas>'+'<div><small>'+(study?'Practice · Riposte':'Stonebridge won · New blade')+'</small><h1>Stonebridge steel</h1></div>'
  hint.textContent=lesson.message
  practice.textContent=lesson.skill
  practice.disabled=false
- $('#lesson-help').textContent=lesson.steel?'Tap Hold just before his sword lands.':lesson.rescue?'Tap the Woodsman or use Long shot.':type===2?'Or drag Long shot onto your target.':type===4?'Drag Charge to preview the hit count.':'In battle, drag Bash onto the Knight.'
+ $('#lesson-help').textContent=lesson.steel?'Tap Hold just before his sword lands.':lesson.rescue?'Tap the Woodsman or use Long shot.':type===2?'':type===4?'Drag Charge to preview the hit count.':'In battle, drag Bash onto the Knight.'
  prepare(lesson.state.level);scout(0)
+ drawRecruit($('#new-troop canvas'),lesson.state,type)
  sound('upgrade')
- practice.focus({preventScroll:true})
+ $('#lesson-tip').setAttribute('tabindex','-1')
+ $('#lesson-tip').focus({preventScroll:true})
 }
 function closeLesson(){
  practiceAim.cancel()
@@ -914,7 +919,7 @@ function lessonFrame(dt){
   const next=lesson.success&&!lesson.rescue&&state.selected.type===2
   vibrate(20);practice.disabled=false
   practice.textContent=next?'Save Nell':lesson.success?'Play again':'Try again'
-  $('#lesson-help').textContent=lesson.steel?'From Windmill Hill onward · One counter per sword per parry.':next?'Save Rowan’s sister to light her lamp in camp.':lesson.rescue?lesson.success?'One Long shot stops a Woodsman.':'Shoot before the axe falls.':state.selected.type===4?'In battle, drag Crush to charge.':state.selected.type===3?'Drag Bash to throw. Tap it to fight up close.':'In battle, select your Archer and drag Long shot.'
+  $('#lesson-help').textContent=lesson.steel?'From Windmill Hill onward · One counter per sword per parry.':next?'Save Rowan’s sister to light her lamp in camp.':lesson.rescue?lesson.success?'One Long shot stops a Woodsman.':'Shoot before the axe falls.':state.selected.type===4?'In battle, drag Crush to charge.':state.selected.type===3?'Drag Bash to throw. Tap it to fight up close.':''
   if(lesson.rescue&&lesson.success&&!save.lamp){save.lamp=true;persist()}
   if(lesson.success&&state.honourAt==null)sound('upgrade')
  }
@@ -933,7 +938,7 @@ function lessonFrame(dt){
   againBow.hidden=timed
   caption(againBow,action.phase==='hit'?'Again':'Retry')
   extraArrow.style.setProperty('--remaining',action.left||0)
-  caption($('#lesson-help'),timed?'Long shot kills give you two seconds.':'Save Rowan’s sister to light her lamp in camp.')
+  caption($('#lesson-help'),timed?'':'Rescue Nell to earn a camp lamp.')
   if(transfer)(ready?extraArrow:practice).focus({preventScroll:true})
  }
  if(!state.aim)caption(hint,lesson.message)
@@ -1104,7 +1109,7 @@ function chooseSoldier(nearby){
   const body=row.map(({u,aim,count})=>{
    const i=b.units.indexOf(u),name=troopName(u)
    const guided=aim&&(bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b,false,u))?.target===u
-   const second=openingBow&&u===secondTarget(b)
+   const second=(openingBow||bridgeFollow(b))&&u===secondTarget(b)
    const duel=b.guidedSword&&firstClash(b)
    const sword=duel&&(duel.follow===u||!b.skillReady&&duel.close.includes(u))
    const verb=ally?u===b.selected?'Leading':'Lead':second?'Second shot':sword?duel.follow===u?'Thrust':'Cleave':guided?aim:b.selected?'Pursue':'View'
@@ -1171,7 +1176,7 @@ function commitTap({unit,x,bell}){
  }else if(unit?.side===-1){
   const duel=b.guidedSword&&firstClash(b)
   if(duel&&(duel.follow===unit||!b.skillReady&&duel.close.includes(unit))){$('#strike').click();return}
-  if(openingBow&&unit===secondTarget(b)){$('#strike').click();return}
+  if((openingBow||bridgeFollow(b))&&unit===secondTarget(b)){$('#strike').click();return}
   if(b.selected&&(unit===bridgeShot(b)?.target||unit===axeShot(b)?.target||unit===lookoutShot(b)?.target||unit===shieldShot(b,false,unit)?.target)){aimStrike(b.units.indexOf(unit));return}
   const name=troopName(unit)
   if(b.selected){
@@ -1183,7 +1188,7 @@ function commitTap({unit,x,bell}){
  }else if(unit){
   lead('select',b.units.indexOf(unit))
   if(unit.type===2&&openingShot()){
-   banner('Tap the red Archer or Long shot',Infinity)
+   banner('Tap the red archer.',Infinity)
    hud();return
   }
   begin()
@@ -1307,6 +1312,7 @@ function reloadLabel(b){
  return tower.reloadUntil>b.time&&!tower.empty?'Reload · '+Math.ceil(tower.reloadUntil-b.time)+'s':''
 }
 function hud(){
+ $('#hud').classList.toggle('first-bow',!!(openingShot()&&bridgeShot(b)||openingBow&&b.stage===2&&b.selected===openingBow))
  const defend=playing&&!b.selected&&!b.warning&&b.gateReady()
  const burn=playing&&b.mana>=18&&burnWindow(b)
  beacon.classList.toggle('burn',!!burn)
@@ -1503,7 +1509,7 @@ function frame(now){
   if(save.feather)continue
   save.feather=b.feather=true;persist()
   sound('upgrade');vibrate([16,32,16])
-  banner('Gold feather earned · Your Archers wear it',2.4)
+  banner('Two hits! Gold feather earned.',2.4)
   continue
  }
  if(name==='second'){
@@ -1513,7 +1519,7 @@ function frame(now){
  if(name==='direct'){
   if(value===3&&(victim?.staggerUntil>b.time||victim?.shatteredAt===b.time))continue
   if(value===4&&hits>1&&!b.warning)banner('Charge · '+hits+' hit',1.3)
-  else if(victim?.outrider&&victim.hp<=0){sound('upgrade');banner(b.units.some(u=>u.caller&&u.hp>0&&u.callAt==null)?'Archer down · Keep Will alive':'Archer down · Your line can advance',2.2)}
+  else if(victim?.outrider&&victim.hp<=0){sound('upgrade');banner(b.units.some(u=>u.caller&&u.hp>0&&u.callAt==null)?'Enemy archer down':'Archer down · Your line can advance',2.2)}
   else if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+(victim?.woodsman&&victim.hp<=0?' · Woodsman down':' · Hit'),1.1)
   if(!calm)impactPause=.05
   vibrate(19);continue
@@ -1526,10 +1532,10 @@ function frame(now){
  if(name==='ambush'){sound('fieldHorn');banner(value?'Ambush · Axes strike multiple troops':'The lookout called an ambush',2.4);continue}
  if(name==='fall'&&victim?.lookout&&!victim.callAt){sound('upgrade');banner('Horn silenced · Ambush stopped',2.3)}
  if(name==='warHorn'){sound('fieldHorn');vibrate([25,40,25]);if(!b.warning)banner('War Horn · Volley ready',2.2);continue}
- if(name==='call'){sound('fieldHorn');banner('Will sounds the horn · An Archer joins you',3.3);continue}
+ if(name==='call'){sound('fieldHorn');banner('Your swordsman called an archer.',3.3);continue}
  if(name==='bridge'){banner('Bridge patrol · Put swords in front of bows',3);continue}
  if(name==='fall'&&victim?.caller&&victim.callAt==null&&!b.warning&&!b.daily){
-  banner('Will fell · Train an Archer for the patrol',2.4)
+  banner('Swordsman lost. Train another archer.',2.4)
  }
  if(name==='capeScout'||name==='shieldScout'){sound('watch');continue}
  if(name==='ridgeStart'){sound('watch');if(b.stage===4)banner(b.units.some(u=>u.type===3&&u.side===1)?'Knight coming · Hold or throw a javelin':'Knight coming · Train a Spearman',2.6);continue}
@@ -1667,12 +1673,13 @@ function frame(now){
    banner(action+' · '+Math.ceil(60-b.time)+'s',.15)
   }
  }
- else if(playing&&shot&&!shot.shield&&!shot.lookout&&!clash)banner(b.selected?'Tap the red Archer or Long shot':'Tap your Archer to save Will',.15)
+ else if(playing&&shot&&!shot.shield&&!shot.lookout&&!clash)banner(b.selected?'Tap the red archer.':'Tap your blue archer.',.15)
  if(playing&&!b.warning&&secondTarget(b)&&!b.units.some(u=>u.overhead))
-  banner(b.selected?.axeBonus>b.time?'Axe down · Tap Second shot':b.stage===5&&openingBow?(b.bases[1].ambush?'Ambush · Tap Second shot':'Horn silenced · Tap Second shot'):openingBow&&b.time<6&&b.stage===2&&secondTarget(b).bridgeGuard&&!save.feather?'Tap the guard for a gold feather':openingBow&&b.time<6?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)
+  banner(b.selected?.axeBonus>b.time?'Axe down · Tap Second shot':b.stage===5&&openingBow?(b.bases[1].ambush?'Ambush · Tap Second shot':'Horn silenced · Tap Second shot'):bridgeFollow(b)?'Tap the guard for a free shot.':openingBow&&b.time<6?'Tap the guard or Second shot':'Tap Second shot · Free arrow',.16)
  if(b.stage===2&&b.time>=2.6&&b.time<6&&!b.selected&&!b.result&&!b.daily&&!b.oath&&!b.watch&&
     b.units.some(u=>u.caller&&u.hp>0)&&!b.units.some(u=>u.outrider)){
-  banner('Keep Will alive · Horn in '+Math.ceil(6-b.time)+'s',.15)
+  if(!b.units.some(u=>u.bridgeGuard&&u.hp>0))banner('Another archer in '+Math.ceil(6-b.time)+'s',.15)
+  else banner('Protect your swordsman for '+Math.ceil(6-b.time)+'s',.15)
  }
  if(playing&&hornTarget(b)&&!b.warning&&!b.units.some(u=>u.overhead))banner('Tap Rally · Hit three to restore Volley',.16)
  if(playing&&capeCharge(b))banner(b.selected?'Drag Crush onto the back row':'Tap your Knight · Four in reach',.2)

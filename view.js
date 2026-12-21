@@ -3,7 +3,7 @@ import {campFrame,campProps} from './camp.js'
 import {volleyRadius,fireTarget} from './battle.js'
 import {crossingLost,mineOrder,beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
-import {firstClash,bridgeShot,hornGuide,axeShot,secondTarget,lookoutShot,shieldShot,reach,ridgeGuard,shotRise} from './contact.js'
+import {firstClash,bridgeFollow,bridgeShot,hornGuide,axeShot,secondTarget,lookoutShot,shieldShot,reach,ridgeGuard,shotRise} from './contact.js'
 import {convoy} from './convoy.js'
 import {weather} from './weather.js'
 import {blades} from './trails.js'
@@ -152,7 +152,7 @@ export function pick(e,b,padding=0,nearby=null){
  // The raised arrow above a helmet is also a target. Give the marker
  // a small touch area so it still works with a rear rank behind it.
  const axe=axeShot(b)
- const guide=!b.selected&&((bridgeShot(b)||axe||lookoutShot(b)||shieldShot(b)||hornGuide(b))?.bow||firstClash(b)?.sword)
+ const guide=bridgeFollow(b)||!b.selected&&((bridgeShot(b)||axe||lookoutShot(b)||shieldShot(b)||hornGuide(b))?.bow||firstClash(b)?.sword)
  let best=Infinity,unit
  for(let u of b.units){
  if(u.type===-1){
@@ -223,6 +223,8 @@ function casualties(b,dt){
    // A Knight sweeps the two ranks apart. Vary landing time by depth
    // so the line does not hit the road as one rigid piece.
    p.launch=u.sweptAt!=null&&u.sweptAt===u.flash?.48+.18*sin(3*p.z+p.x):0
+   // At the right edge let the bowman crumple forward into the shot.
+   if(b.stage===2&&u.side<0&&u.type===2&&b.time<6&&p.x>focus+width/2-3)p.side=1
    p.age=0;fallen.push(p)
   }
  }
@@ -692,8 +694,9 @@ export function render(b,t,dt,after=0,shot=null){
  if(!b.pageant)siege(b,still?0:t)
  overlays(b,t)
  destination(b)
- if(shot&&!b.selected){
-  const p=actorPosition(shot.bow)
+ const bonus=!shot&&bridgeFollow(b)
+ if(shot&&!b.selected||bonus){
+  const p=actorPosition(bonus||shot.bow)
   const y=p.crown+1.6+(still?0:.08*sin(5*t))
   for(const s of [-1,1]){
    draw(5,0x382012,p.x+s*.145,y,4.52,.5,.226,.044,s*.59)

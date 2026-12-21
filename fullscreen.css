@@ -831,3 +831,30 @@ html[data-game-viewport=low] #hud nav .recruit-art{display:none}
 #hud[data-stage="1"] #beacon:enabled{color:#241b0f;background:var(--gold);font:650 15px/1.15 system-ui;min-height:44px;padding:8px 14px}
 #hud:has(#shift:not([hidden])) #training{cursor:default}
 #splash button.screen-key{width:auto;padding:0 12px;font:550 14px system-ui}
+
+#new-troop canvas{width:72px;height:60px}
+#yard #new-troop h1,#yard .lesson-controls,#yard button{font-family:system-ui,sans-serif;letter-spacing:0;text-shadow:none}
+#yard #new-troop small,#yard #lesson-help{font:500 14px/1.35 system-ui;text-transform:none;letter-spacing:0;color:#d4deed}
+#yard #new-troop h1{font-size:21px}
+#yard #lesson-tip{font-weight:600;outline:none}
+#yard #lesson-help:empty{display:none}
+#yard .lesson-controls>div:last-child{margin-top:12px}
+#yard button{font-weight:600;min-height:44px}
+@media(max-height:520px){
+ #new-troop canvas{width:46px;height:38px}
+ #yard #new-troop small,#yard #lesson-help{font-size:11px}
+ #yard .lesson-controls>div:last-child{margin-top:3px}
+ #yard button{min-height:35px}
+}
+@media(orientation:portrait){
+ #hud.first-bow #manual span{display:none}
+ #hud.first-bow #manual #strike:enabled:not([data-aim]){color:#241b0f;background:var(--gold)}
+ #hud.first-bow #manual button{width:120px;min-width:120px;min-height:44px}
+ #hud[data-stage="2"] footer{gap:0;max-width:390px;border-radius:15px;overflow:hidden;background:var(--surface)}
+ #hud[data-stage="2"] #orders,#hud[data-stage="2"] nav{background:none;border-radius:0}
+ #hud[data-stage="2"] nav{border-top:1px solid #ffffff1a}
+}
+@media(orientation:portrait) and (max-height:640px){
+ #hud[data-stage="2"]{--order:48px;--card:77px;--rail:calc(var(--order) + var(--card))}
+ #hud[data-stage="2"] #manual{bottom:calc(var(--rail) + 4px)}
+}

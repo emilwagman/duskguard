@@ -363,6 +363,13 @@ export function secondTarget(b){
  }
  return target
 }
+// Only mark a free shot when the same tap will actually fire it.
+export function bridgeFollow(b){
+ if(b.stage!==2||b.time>=6||b.aim||b.marked||b.oath||b.daily||b.watch||
+    b.selected?.bridgeKill==null||b.selected.bridgeKill!==b.selected.directAt)return
+ const target=secondTarget(b)
+ if(target?.bridgeGuard)return target
+}
 export function thrustLeft(b){
  const age=b.time-b.selected.cutAt
  return Math.max(0,Math.min(1,(1.35-age)/1.12))

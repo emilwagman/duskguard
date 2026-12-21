@@ -257,7 +257,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   // A forward patrol puts the first live Long shot within reach.
   add(-1,1,-9.5).bridgeGuard=true
   add(-1,2,-6.7).outrider=true
-  b.brief='Tap your Archer, then the red Archer. Keep Will alive for 6s to earn another bow.'
+  b.brief='Tap your blue archer.'
  }
  if(stage===10||stage===13)add(-1,1,stage===10?7:10)
  if(stage===10&&difficulty>0&&!watch&&!oath){
