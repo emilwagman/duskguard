@@ -16,8 +16,8 @@ import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
 import {battle,roster,stages,troopName} from './battle.js'
-import {campsite} from './camp.js'
-import {renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
+import {fieldPortrait,portraitPose,campsite} from './camp.js'
+import {renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
 import {unlock,sound,music,mute,mix} from './audio.js'
 const $=s=>document.querySelector(s),panel=$('#panel'),map=$('#atlas')
@@ -118,11 +118,13 @@ function rewards(select,stars,seals){
  const list=$('.prize-list'),next=list.querySelector('[data-earned="false"]')
  if(next)list.scrollTop=next.offsetTop
 }
+let dispatchView
 function campaign(){
  music(0);panel.close();splash.close();document.body.classList.remove("fighting")
  let resume=visible&&b&&!b.result
- let root=atlas({shield:emblem(armsIndex()),onTitle:title,best:save.best,available:points(),stages,cleared:save.cleared,current,onPlay:(n,oath)=>{map.close();start(n,null,false,oath)},onForge:()=>forge(),onRewards:rewards,onBack:resume?()=>{map.close();document.body.classList.add("fighting");if(playing)music(b.level)}:null})
+ let root=atlas({story:save.difficulty===0,shield:emblem(armsIndex()),onTitle:title,best:save.best,available:points(),stages,cleared:save.cleared,current,onPlay:(n,oath)=>{map.close();start(n,null,false,oath)},onForge:()=>forge(),onRewards:rewards,onBack:resume?()=>{map.close();document.body.classList.add("fighting");if(playing)music(b.level)}:null})
  map.replaceChildren(root)
+ dispatchView={target:root.querySelector(".vista"),last:0}
  if(!map.open)map.showModal()
 }
 map.oncancel=e=>{e.preventDefault();if(visible&&b&&!b.result){map.close();document.body.classList.add("fighting");if(playing)music(b.level)}}
@@ -1003,6 +1005,16 @@ function frame(now){
   if(viewportRevision!==campSize||(!calm&&now-campLast>=39)){
    campSize=viewportRevision;campTime+=Math.min(.1,(now-campLast)/1000);campLast=now
    renderCamp(camp,calm?0:campTime)
+  }
+  return
+ }
+ if(map.open&&dispatchView&&!panel.open&&!document.hidden){
+  const view=dispatchView,n=Number(view.target.dataset.stage)
+  if(view.b?.stage!==n||view.size!==viewportRevision||(!calm&&now-view.last>=80)){
+   if(view.b?.stage!==n)view.b=fieldPortrait(n,armsIndex(),save.perks,save.difficulty===0)
+   view.size=viewportRevision;view.last=now
+   portraitPose(view.b,calm?1.57:now/1000)
+   renderDispatch(view.target,view.b)
   }
   return
  }

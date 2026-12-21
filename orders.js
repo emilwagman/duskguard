@@ -15,6 +15,16 @@ export const captains=[
  ['Oswin the Smith','Armoured reserves guard the road. Bring spears.'],
  ['Marshal Aldren','He has both archers and a reserve guard. Watch for the horn.']
 ]
+// The briefing must describe the patrols that actually appear in Story.
+export function missionBrief(stage,brief,story){
+ if(!story)return brief
+ return ({
+  3:'Keep swords in front of bows. Watch for reserves at half gate health.',
+  4:'Hold the flag with two fighters for four seconds to stop the patrol.',
+  11:'Cross the flag to turn back the second patrol.',
+  13:'Hold the far bank and send fresh troops to break the gate.'
+ })[stage]||brief
+}
 // Ash Ridge: shelter the workers, then call a covering shot on Hold.
 // The position check lets the player see the last step into the keep.
 export function mineOrder(b){

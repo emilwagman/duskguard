@@ -1,7 +1,7 @@
 import {init as initTerrain,step as stepTerrain,rollLog} from './terrainRules.js'
 import {openThrust,thrustTarget,advanceCharge,commitAim,loose,flight,attack,cancel} from './contact.js'
 export {equipWoodsman} from './orders.js'
-import {encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
+import {missionBrief,encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
 export const volleyRadius=5.25
 // A quick tap covers the densest group. If groups tie, protect home.
@@ -23,8 +23,8 @@ export function troopName(u){
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
 export const stages=[
  ['Westford','Build a mining crew and train Swordsmen. Gather a company before storming the red gate.',2,'111',7,.64],
- ['Stonebridge','Screen Archers with Swordsmen. A mixed line helps keep the garrison in check.',3,'1112',6,.70],
- ['Windmill Hill','Keep both Swordsmen and Archers in the field. More reserves arrive at half gate health.',3,'1211',5.9,.72],
+ ['Stonebridge','Use Long shot to save Will. His horn calls a second Archer.',3,'1112',6,.70],
+ ['Windmill Hill','Hold at the horn to stop a Woodsman raid. Watch for reserves at half gate health.',3,'1211',5.9,.72],
  ['Pine Ridge','Hold at the horn to stop a counterattack. Push two troops past the flag for 4s.',4,'2121',6.2,.73],
  ['Frostwatch','Hold for 95 seconds while the villagers escape, or take the enemy gate first.',4,'21131',4.6,.76],
  ['North Pass','Tap Volley for a group or drag to aim. Lead moving troops. Your garrison fires every 18 seconds on command.',4,'1132',5.6,.77],
@@ -32,9 +32,9 @@ export const stages=[
  ['Cape Guard','Knights hammer down gates. Support them with bowmen against enemy spears.',5,'2312',5.2,.82],
  ['Tidehaven','Capture the port within 155 seconds. Keep your siege force moving.',5,'31212',5.1,.82],
  ['Ash Ridge','A raiding party is headed for your mine. Recruit a guard early.',5,'11132',4.4,.85],
- ['Iron Hill','Counter Knights with Spearmen. Cross the flag to stop a second charge.',5,'4112',5.6,.85],
+ ['Iron Hill','Break the ram with Knights. Hold the flag to stop a second ram.',5,'4112',5.6,.85],
  ['Black Forge','Hold for 145 seconds or take the forge. Screen archers with spears before saving for knights.',5,'32114',4.8,.87],
- ['Kingsford','Archers cover the crossing. Lead with shields and time your Volley.',5,'32214',5.55,.88],
+ ['Kingsford','Keep two fighters across the ford to turn the trebuchet on the enemy gate.',5,'32214',5.55,.88],
  ['Abbey Road','Cut off the armoured patrol at the flag. The city watch rallies at half gate health.',5,'431212',5.4,.89],
  ['The Last Keep','Train a guard before your fourth miner. Defeat Marshal Aldren and take the royal gate.',5,'431212',5.55,.89]
 ]
@@ -57,7 +57,7 @@ function swordReserve(b){
 export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,initialSeed){
  const [name,brief,limit,deck,interval,strength]=stages[stage-1]
  const level=Math.ceil(stage/3),power=strength*[.80,1,1.095][difficulty]*(watch?1:stage===1?1.32:stage<=3?1.015:stage<8?1.04:.99)
- let b={perks,veins:3,watch,round:0,breaches:0,difficulty,events:[],clock:stage===5?95:stage===9?155:stage===12?145:0,defend:stage===5||stage===12,stage,level,name,brief,limit,time:0,gold:220,order:1,units:[],shots:[],queue:[],mana:0,wave:stage===10?1:6,result:0,losses:0,kills:0,earned:0,selected:null}
+ let b={perks,veins:3,watch,round:0,breaches:0,difficulty,events:[],clock:stage===5?95:stage===9?155:stage===12?145:0,defend:stage===5||stage===12,stage,level,name,brief:missionBrief(stage,brief,!difficulty||oath),limit,time:0,gold:220,order:1,units:[],shots:[],queue:[],mana:0,wave:stage===10?1:6,result:0,losses:0,kills:0,earned:0,selected:null}
  if(watch){
  b.name='Night Watch'
  b.brief='Defend the gate. Every fourth wave brings a captain. Breach the enemy gate for repairs and gold.'

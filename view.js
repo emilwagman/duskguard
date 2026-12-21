@@ -506,6 +506,7 @@ function siege(b,t){
 }
 const blueHour=new T.Color(0x9eafff),firstSun=new T.Color(0xffcc88)
 export function render(b,t,dt){
+ setRoad(b.level)
  if(b.level===5){
   const dawn=sunrise(b)
   if(dawn==null){sun.color.set(daylight[4][2]);sun.intensity=daylight[4][3]}
@@ -588,4 +589,45 @@ function submit(camera){
   }
  }
  R.render(scene,camera)
+}
+
+// Render the dispatch into a small viewport of the existing WebGL canvas.
+// Map visits must not reset combat focus, effects or the battle camera.
+export function renderDispatch(target,b){
+ const w=target.clientWidth,h=target.clientHeight
+ if(!w||!h||!canvas.width||!canvas.height)return
+ const scale=Math.min(2,canvas.width/w,canvas.height/h)
+ const sw=Math.floor(w*scale),sh=Math.floor(h*scale)
+ if(sw<1||sh<1)return
+ if(target.width!==sw||target.height!==sh){target.width=sw;target.height=sh}
+ setRoad(b.level)
+ const hero=b.units[0],ratio=w/h
+ const H=Math.max(hero.marshal?4.6:hero.type===4?3.8:3.15,(hero.ram?15:hero.type===3?10:7.7)/ratio)
+ const W=H*ratio
+ const x=-W*(hero.ram?.30:hero.side===1?.285:.32),y=H*.415,t=b.time
+ const lens=portraitCamera
+ Object.assign(lens,{left:-W/2,right:W/2,top:H/2,bottom:-H/2})
+ lens.updateProjectionMatrix();lens.position.set(x,y+10,40);lens.lookAt(x,y,0)
+ for(const m of pools)m.count=0
+ for(const m of decals)m.count=0
+ trails.begin();trails.end()
+ const ctx={b,t,draw,light,still,portrait:true,focus:x,width:W,height:H,beginFighter(u,p){shadow(p.x,p.z,1.62,.87)}}
+ landscape({...ctx,rise:y-H*.126})
+ terrain(ctx)
+ actors(ctx)
+ if(hero.type===2&&t-hero.hit<.34){
+  const flight=(t-hero.hit)*11
+  arrow(.87+flight,1.52+flight*.116,.33,1,.116)
+ }
+ const previous=R.getViewport(new T.Vector4()),d=R.getPixelRatio()
+ const shadows=R.shadowMap.enabled
+ try{
+  R.shadowMap.enabled=false
+  R.setViewport(0,0,sw/d,sh/d)
+  submit(lens)
+  target.getContext('2d').drawImage(canvas,0,canvas.height-sh,sw,sh,0,0,sw,sh)
+ }finally{
+  R.setViewport(previous)
+  R.shadowMap.enabled=shadows
+ }
 }

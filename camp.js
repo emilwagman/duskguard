@@ -75,3 +75,36 @@ export function campProps({draw,light,b,t}){
   draw(2,j%3?0x463d27:0x806130,x,h*.32,z,.134,h,.117,.24*sin(t*1.9+x)+.54*cos(j))
  }
 }
+
+// The map shows the next recruit, a local ally or the threat named in the
+// briefing. No combat objects are borrowed from a suspended battle.
+export function fieldPortrait(stage,arms,perks,story=false){
+ const type=story&&[4,11].includes(stage)?3:[0,2,1,3,4,0,2,4,4,2,0,4,3,3,4,4][stage]
+ const side=stage>=14||!story&&[4,11].includes(stage)?-1:1
+ const hero={type,side,x:0,z:0,hp:1,max:1,range:roster[type][4],cd:0,walk:0}
+ if(stage===2)hero.caller=true
+ if(stage===5)hero.nell=true
+ if(stage===11&&!story)hero.ram=true
+ if(stage===15)hero.marshal=hero.boss=true
+ return {units:[hero],bases:[],stage,level:Math.ceil(stage/3),order:1,time:0,arms,perks:[...perks],camp:true}
+}
+export function portraitPose(b,time){
+ const u=b.units[0],phase=time%5
+ b.time=time
+ if(u.caller)u.callAt=time-phase+1
+ if(u.nell)u.saluteAt=time-phase+1
+ if(u.ram||u.type===3||u.type===4){
+  const start=time-phase+1
+  const end=start+(u.ram?1.15:u.type===3?.48:1.04)
+  u.windAt=start
+  u.impactAt=time>=start&&time<end?end:null
+  u.hit=time>=end?end:undefined
+  u.overhead=!!u.impactAt&&u.type===4&&!u.ram
+ }
+ if(u.type===2){
+  u.aimX=5
+  u.windAt=time-phase+.55
+  u.impactAt=u.windAt+1.23
+  u.hit=phase>=1.78?u.impactAt:undefined
+ }
+}

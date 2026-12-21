@@ -1,4 +1,5 @@
-import {oaths,feat,captains} from './orders.js'
+import {oaths,feat,missionBrief} from './orders.js'
+import {allies} from './allies.js'
 // The same journey runs west to east on wide displays and south to north on phones.
 const provinces = ['The West March','Northern Passes','Southern Coast','The Borderlands','The Capital']
 // A charter is won with the third victory in a province. These short
@@ -38,9 +39,10 @@ export function reward(n,cleared,list){
   if(win?.type)return 'Win for '+company[win.type]+(win.forge?' + Forge':'')
   if(win?.volley)return 'Win for Volley'
   if(earned?.volley)return (n===cleared+1?'New · ':'')+'Volley · Win for Forge +1'
-  if(win?.forge)return 'Win for Forge +1'
+  if(win?.forge)return 'Win for '+(allies[n/3-1]?.name||'First light')+' + Forge'
   if(earned?.type)return (n===cleared+1?'New · ':'Unlocks here · ')+company[earned.type]
-  return ''
+  if(n===10||n===13)return '3 victories to '+(n===10?'Oswin':'First light')
+  return ({11:'Next · Black Forge',14:'Next · The Last Keep'})[n]||''
 }
 const style=`
 #atlas .atlas-shell .oath[hidden]{display:none}
@@ -269,6 +271,17 @@ const style=`
  #atlas .atlas-top .ledger{display:flex}
 }
 
+#atlas .atlas-shell .panorama::after{background:linear-gradient(90deg,#061325ed,#07162adb 40%,#09152880 64%,transparent 80%),linear-gradient(0deg,#0714266b,transparent 28%)}
+#atlas .panorama .vista{display:block;pointer-events:none}
+#atlas .panorama :is(.record,.mission,.province){max-width:72%}
+@media(max-height:345px),(max-aspect-ratio:6/5) and (max-height:650px){
+ #atlas .brief[data-replay=no] .panorama{min-height:70px;margin:calc(4px - var(--gutter)) calc(4px - var(--gutter)) 6px;padding:5px 7px}
+ #atlas .brief[data-replay=no] .panorama::after{display:block}
+}
+@media(max-height:460px){
+ #atlas .panorama .record{font-size:11px;letter-spacing:0}
+ #atlas .panorama .province{font-size:9px;letter-spacing:.04em}
+}
 `
 
 const make=(tag,cls,content='')=>{
@@ -287,7 +300,7 @@ const seal=`<svg viewBox="0 0 30 36" aria-hidden="true">
   <circle cx="15" cy="14" r="10.5" stroke="#ffca72" stroke-width="1.5" fill="#841e24"/>
   <path fill="#ffe4a0" d="M7.5 10L12 13L15 7L18 13L22.5 10L21 18H9ZM9 19H21V21H9Z"/>
 </svg>`
-export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onRewards,onBack,onTitle,best={},available=0}){
+export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,onForge,onRewards,onBack,onTitle,best={},available=0}){
   const list=milestones(stages)
   let selected=Math.min(stages.length,Math.max(1,current||1))
   const root=make('div','atlas-shell')
@@ -326,10 +339,9 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onRewa
   land.append(art)
   const panel=make('div','brief')
   const region=make('div','province'),name=make('div','mission'),objective=make('div','objective'),play=make('button','launch')
-  const panorama=make('div','panorama'),vista=make('img','vista'),record=make('div','record')
-  vista.alt=''
-  const foe=make('div','rival')
-  panorama.append(vista,foe,region,name,record)
+  const panorama=make('div','panorama'),vista=make('canvas','vista'),record=make('div','record')
+  vista.setAttribute('aria-hidden','true')
+  panorama.append(vista,region,name,record)
   const oath=make('button','oath'),challenge=make('div','feat')
   let sworn=false,report=false
   oath.onclick=()=>{sworn=!sworn;report=false;refresh()}
@@ -369,10 +381,8 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onRewa
     const province=Math.floor((selected-1)/3)
     region.textContent='Stage '+String(selected).padStart(2,'0')+'  ·  '+provinces[province]
     chartersOnMap.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===province)))
-    const url=globalThis.paintedRegions?.[province]||'region'+(province+1)+'.jpg'
-    if(vista.dataset.region!==url){vista.dataset.region=url;vista.src=url}
+    vista.dataset.stage=selected
     const seconds=Math.floor(best[selected]?.time)
-    foe.innerHTML='<span class="portrait-medal commander-'+province+'"></span><span>'+captains[province][0]+'</span>'
     const benefit=reward(selected,cleared,list)
     record.dataset.benefit=benefit?'yes':'no'
     panel.dataset.replay=selected<=cleared?'yes':'no'
@@ -382,7 +392,7 @@ export function atlas({shield=crest,stages,cleared,current,onPlay,onForge,onRewa
     record.dataset.report=report?'yes':'no'
     if(report)record.textContent=charters[province][0]
     name.textContent=title
-    objective.textContent=sworn?oaths[province][1]:brief
+    objective.textContent=sworn?oaths[province][1]:missionBrief(selected,brief,story)
     challenge.textContent=sworn||selected>cleared+1?'':'★ '+feat(selected)[0]
     oath.dataset.won=best[selected]?.oath?'yes':'no'
     oath.hidden=selected>cleared

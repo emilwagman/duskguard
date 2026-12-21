@@ -242,9 +242,6 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
 .council,#hud #banner:has(.portrait-medal){display:flex;align-items:center;justify-content:center;gap:12px}
 #hud #banner:has(.portrait-medal){padding:6px 26px 6px 15px;text-align:left;text-wrap:pretty;max-width:min(91%,560px);background:linear-gradient(95deg,#071222f2,#111d30ee 92%,transparent);border-radius:50px 0 0 50px}
 #hud #banner b{display:block;color:#ffdc94;font:800 16px Cinzel,Georgia,serif;margin-bottom:3px}
-#atlas .rival{display:flex;gap:9px;align-items:center;position:absolute;top:10px;left:12px;--medal:clamp(54px,9vh,88px);color:#ffe7b3;font:700 15px Georgia,serif;text-shadow:0 1px 3px black}
-#atlas .rival span+span{background:#121628d9;padding:5px 7px;border-bottom:1px solid #e2bd73}
-@media(max-height:700px),(max-aspect-ratio:6/5){#atlas .rival{display:none}}
 @media(max-height:460px){
  #hud #banner:has(.portrait-medal){--medal:43px;max-width:min(86%,550px);padding:3px 20px 3px 5px;gap:8px}
  #hud #banner b{font-size:13px;margin:0}

@@ -1064,5 +1064,5 @@ export function actors(context){
       context.draw(5,0xfff8b8,x-.06,y+.117,p.z+.15,.17,.17,.045,Math.PI/4)
     }
   }
-  indicators(context,visible)
+  if(!context.portrait)indicators(context,visible)
 }
