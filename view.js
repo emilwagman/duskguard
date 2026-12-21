@@ -557,7 +557,10 @@ export function render(b,t,dt,after=0,shot=null){
  if(!win&&ranged&&b.aim){
   focus=aimFocus(b.selected.x,focus,width,reach[b.selected.type],b.aim.clientX/canvas.clientWidth,dt)
  }else if(b.previewLine==null&&b.previewVolley==null&&follow&&(win||!ranged||!b.shots.some(a=>a.aimed))){
-  const goal=win?finalX:followPoint(b,width)
+  let goal=win?finalX:followPoint(b,width)
+  // Keep the rearmost bow in the inner 60% even on a narrow phone.
+  if(!win&&b.selected?.type===2&&b.selected.x>0)
+   goal=Math.min(goal,actorPosition(b.selected).x+width*.30)
   focus+=(goal-focus)*(1-Math.exp(-dt*4.5))
  }
  const limit=Math.max(0,26-width/2)

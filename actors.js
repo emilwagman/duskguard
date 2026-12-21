@@ -44,6 +44,9 @@ export function fighterDistance(u,p,camera,e,innerWidth,innerHeight,scale){
 const lanes=[0,-1.78,1.88]
 const meleeLanes=[0,-2.2,2.2]
 const steps=[0,-.52,.52,-1.04,1.04,-1.56,1.56,-2.08,2.08,-2.6]
+// On the attack, fill two wider files back from the leading bow.
+// Keep the front edge close to the simulation so the bows stay behind melee.
+const firingSteps=[0,-.65,.65,-1.3,1.3,-1.95,1.95,-2.6,-3.25,-3.9,-4.55]
 function ranks(b){
   const {units,selected,order}=b
   // Give the exposed fighter the near file before the follow-up lands.
@@ -84,8 +87,9 @@ function ranks(b){
     // stationary ranks toward the open road, leaving room for pickaxes.
     const homeBow=road&&volley&&u.side===1&&u.x<-13&&u.x>-17
     let best=Infinity
-    for(const offset of steps){
-      if(Math.abs(offset)>reach||chosen&&Math.abs(offset)>1.04)continue
+    const firing=volley&&u.side===1&&u.x>0&&order!==0
+    for(const offset of firing?firingSteps:steps){
+      if((!firing&&Math.abs(offset)>reach)||(chosen&&Math.abs(offset)>1.04))continue
       // Keep weapons clear of the masonry and face the opposing line.
       if(offset>0&&offset>advance)continue
       const x=u.x+u.side*offset
@@ -94,6 +98,10 @@ function ranks(b){
         if(volley&&z===0)continue
         if((chosen||u.marshal)&&z<1)continue
         let cost=offset*offset*.17+Math.abs(z-row)*.048
+        if(firing){
+          cost-=offset*offset*.087
+          if(p.placed)cost+=.12*Math.abs(offset-p.dx)
+        }
         if(homeBow){
           cost+=road*(Math.max(0,-15.25-x)*1.45-offset*.34)
           if(p.placed)cost+=.14*Math.abs(offset-p.dx)
@@ -114,6 +122,8 @@ function ranks(b){
           const v=front[j],q=formation.get(v)
           const dx=Math.abs(x-q.slotX),span=radius+q.radius
           if((v===selected||v===marked)&&dx<1.28&&z>1&&!chosen)cost+=9
+          if(firing&&v.type===2&&v.side===1&&Math.abs(z-q.slotZ)<1&&dx<1.28)
+            cost+=Math.max(0,1.3-dx)*2.5
           if(dx>=span)continue
           if(volley&&v.side===u.side&&v.type!==2&&z>=q.slotZ&&dx<1)cost+=3
           const dz=(z-q.slotZ)*.25
@@ -128,6 +138,9 @@ function ranks(b){
     }
     // Give direct control the nearest file, inside the edge of the road.
     if(u===selected||u===marked)p.slotZ=2.42
+    // Keep a newly led bowman under the finger while he fires in place.
+    if(u===selected&&u.type===2&&u.side===1&&u.x>0&&!u.moving&&p.placed)
+      p.slotX=u.x+p.dx
     p.low=volley&&p.slotZ>0
     p.radius=radius
     p.ranked=true
