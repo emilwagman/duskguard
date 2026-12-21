@@ -764,6 +764,8 @@ function results(){
  let tips=b.stage===4&&b.duel?'Train a Spearman early. Hold near the Knight or drag Bash onto him to throw a javelin.':b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15&&b.bases[1].dawnAt!=null?'Hold before Aldren’s hammer lands. Time it in the final 0.9 seconds with a melee fighter to stagger him.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
  const setback=recording.setback()
  if(setback)tips=clock(setback.time)+' · '+setback.advice
+ const signal=recording.dockRetry()
+ if(signal)tips='Port gate at '+Math.ceil(100*b.bases[1].hp/b.bases[1].max)+'%. Rewind once to the last 75 seconds. Tap Hit beacon when Volley is ready to stop the landing.'
  const dispatch={3:'The mill turns again. Night Watch unlocked.',6:'The last sleigh crosses the pass.',9:'The grain fleet catches the tide.',12:'Iron rims carry the carts to Kingsford.'}
  let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' Forge +1.':'Your keep survived.'):tips
  if(win&&b.fresh&&b.stage===10)msg='Fire arrows unlocked · Drag Volley onto a ram or gate once per battle.'
@@ -776,7 +778,11 @@ function results(){
  const reward=practiceAfter(b)
  const raid=recording.raidLesson()||recording.hammerLesson()||recording.shieldLesson()||recording.ramLesson()
  const note=raid?'<button id="raid-lesson">Practice ' + (raid.ram?'ram':raid.hammer?'hammer':raid.shield?'javelin':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
- buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':'Retry')+'</button><button class="primary" id="leave">Campaign map</button>'+(win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>enterCampaign(b.stage+1);if(b.fresh&&b.stage%3===0){const meet=()=>council(march,b.level-1);if(points())fitGear(save.perks.findIndex(v=>v<3),meet);else meet()}else march()},epilogue,letter:()=>letters(b.stage,results)})
+ buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':signal?'Restart':'Retry')+'</button><button class="'+(signal?'':'primary')+'" id="leave">Campaign map</button>'+(signal?'<button class="primary" id="dock-retry">Retry from beacon</button>':win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'dock-retry':()=>{
+  start(9,signal)
+  if(b.selected){b.lead('select',-1);recording.command('select',-1)}
+  scout(dockX);resume();hud()
+ },'raid-lesson':()=>openReview(results,null,raid),drill:openLesson,again:()=>start(b.stage,null,false,b.oath),leave:()=>{visible=false;campaign()},advance:()=>{const march=()=>enterCampaign(b.stage+1);if(b.fresh&&b.stage%3===0){const meet=()=>council(march,b.level-1);if(points())fitGear(save.perks.findIndex(v=>v<3),meet);else meet()}else march()},epilogue,letter:()=>letters(b.stage,results)})
 }
 const skills=['','Cleave','Long shot','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
@@ -1113,7 +1119,7 @@ function hud(){
  const objective=fieldObjective(b)||counter&&{label:counter.label,urgent:counter.need>0}
  const level=$('#level')
  level.classList.toggle('urgent',!!objective?.urgent&&!commander&&!b.clock)
- caption(level,commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):objective?objective.label:reloadLabel(b)||(b.daily?'Daily':b.stage)+' · '+b.name)
+ caption(level,commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,Math.ceil(b.clock-b.time-1e-8))):objective?objective.label:reloadLabel(b)||(b.daily?'Daily':b.stage)+' · '+b.name)
  const wall=b.units.some(u=>u.pavise)
  const musterKnight=b.stage===8&&b.duel&&!b.daily&&b.time<16&&b.can(4)&&
   !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)

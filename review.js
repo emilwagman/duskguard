@@ -15,6 +15,13 @@ export function recorder(source){
  // order issued on that same tick. The usual review still shows the loss.
  let raid=null,windup=null,missed=null
  let approach=null,breach=null
+ // The dock signal fires only once. Starting from its post-event snapshot
+ // cannot award another retry, even after saving and resuming that attempt.
+ let signal=null
+ function dockRetry(){
+  return signal&&source.result===-1&&source.time>=source.clock&&source.bases[1].port==='landed'
+   ?copy(signal):null
+ }
  function ramLesson(){
   if(!breach||source.result!==-1||breach.tick<clips[0].tick)return null
   return {ram:true,tick:breach.tick,practice:()=>fromSnapshot(copy(breach.snapshot),source.arms,false,false,true)}
@@ -136,6 +143,8 @@ export function recorder(source){
    if(kind==='escorted')note('Pass clear',x)
    if(kind==='detour')note('Wagon moving again',x)
    if(kind==='cover')note('Covering fire',x)
+   if(kind==='harbour'&&source.stage===9&&source.difficulty===1&&!source.daily&&!source.watch&&!source.oath)
+    signal=copy(source.checkpoint())
    if(kind==='harbourOut')note('Landing stopped',x)
    if(kind==='landing'){
     note('Raiders ashore',x)
@@ -217,7 +226,7 @@ export function recorder(source){
   }
   return {seek,first:clips[0].tick,last:tick,moments:moments.filter(m=>m.tick>=clips[0].tick)}
  }
- return {step,command,reader,setback,raidLesson,hammerLesson,shieldLesson,ramLesson}
+ return {step,command,reader,setback,dockRetry,raidLesson,hammerLesson,shieldLesson,ramLesson}
 }
 
 // A short, isolated rehearsal. The original reader retains its own live
