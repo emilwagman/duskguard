@@ -64,7 +64,7 @@ export function inkPass(renderer,pools){
      float weight=dot(step(vec4(c+.5),n),vec4(.25));
      gl_FragColor=vec4(vec3(.032,.025,.065),high>c?.62+.30*weight:.25);
     }else if(c>0.){
-     gl_FragColor=vec4(vec3(.182,.162,.245),.52*smoothstep(.35,1.,center.g));
+     gl_FragColor=vec4(vec3(.182,.162,.245),.32*smoothstep(.35,1.,center.g));
     }else discard;
    }`
  })
@@ -77,8 +77,9 @@ export function inkPass(renderer,pools){
    full=enable;serial=0
    for(const g of groups)g.mesh.count=0
   },
-  begin(u,b){
-   id=u===b.selected?255:u===(b.aim?.target??b.marked)?254:full?++serial:0
+  begin(u,b,door=0){
+   // The silhouette mask has no castle depth. Stop inking behind the arch.
+   id=door>.46?0:u===b.selected?255:u===(b.aim?.target??b.marked)?254:full?++serial:0
    // Gatehouses and markers are also batched by actors(). Only include
    // geometry emitted between this fighter's begin and end callbacks.
    if(id)for(const g of groups)g.start=g.src.count

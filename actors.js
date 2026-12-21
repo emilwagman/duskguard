@@ -94,6 +94,9 @@ function ranks(b){
         if(d<gap-1e-8){blue=a;red=v;gap=d}
       }
   }
+  // Leave the far edge of the road clear for the returning miners.
+  const escort=b.stage===1&&(order===0||front.some(v=>v.side<0&&v.x<-13))&&units.some(v=>!v.type&&v.side===1)
+  const file=escort&&order===0?units.filter(v=>v.side===1&&v.type===1&&v.x<-15):[]
   const duel=u=>u===knight||u===spear||u===blue||u===red
   const priority=u=>u===selected?0:u===marked?1:u.boss||duel(u)?2:u.moving?5:u.type===2?4:3
   // File the foremost stationary bows first so late arrivals fill the rear.
@@ -143,6 +146,10 @@ function ranks(b){
         if(volley&&z===0)continue
         if((chosen||u.marshal||raider&&!wing)&&z<1)continue
         let cost=offset*offset*.17+Math.abs(z-row)*.048
+        if(escort&&u.side===1&&u.x<-14&&u.x>-20){
+          if(z<1)cost+=1.2
+          cost+=Math.max(0,-18.95-x)*2
+        }
         if(firing){
           cost-=offset*offset*.087
           if(p.placed)cost+=.12*Math.abs(offset-p.dx)
@@ -198,6 +205,16 @@ function ranks(b){
       p.slotX+=(u.x<17?-.98:.46)*(1-smooth(b.time/.6))
     }
     if(u===blue||u===red)p.slotZ=1.88
+    // Two guards share the same fallback destination. Keep the older
+    // guard one pace ahead, without crossing an enemy or breaking a duel.
+    if(file.length===2&&file.includes(u)&&!chosen&&!selected){
+      const lead=file[0],rear=file[1]
+      const space=clamp(1.32-(lead.x-rear.x),0,1.32)
+      const reach=front.reduce((room,v)=>v.side<0?Math.min(room,v.x-lead.x-1.28):room,space)
+      const step=Math.max(0,reach)
+      p.slotX=u.x+(u===lead?step:step-space)*smooth((-lead.x-16)/2.8)
+      p.slotZ=2.24
+    }
     if(u.warden){
       const step=u.descendAt==null?0:smooth((b.time-u.descendAt)/.39)
       p.lift=1.48*(1-step)
@@ -247,10 +264,25 @@ function workFiles(b,side=1){
     }
     return
   }
+  if(side===1&&b.stage===1&&b.sheltering?.()){
+    // The rear file runs into the arch. Preserve arrival order and
+    // cap the offset so the visible worker stays near his hit box.
+    let limit=-Infinity
+    crew.sort((a,b)=>a.x-b.x)
+    for(const u of crew){
+      const p=formation.get(u)
+      p.slotX=Math.min(u.x+1.42,Math.max(u.x-.15,limit))
+      p.slotZ=-2.16+1.16*smooth((-p.slotX-18.1)/1.15)
+      limit=p.slotX+1.32
+      p.ranked=true
+    }
+    return
+  }
   const raid=b.stage===1&&crew.length===4&&b.units.some(v=>v.side<0&&v.hp>0&&v.x<-12)
   const lead=side===1?b.seam?.()||crew.find(u=>u.rich):b.marked||crew.find(u=>!u.moving&&!u.load)
   crew.sort((a,v)=>Number(v===lead)-Number(a===lead)||Number(!!a.moving)-Number(!!v.moving))
   const nearby=b.units.filter(u=>u.type&&side*u.x<-12&&formation.get(u).ranked)
+  const files=side===1&&b.stage===1&&nearby.some(v=>v.side<0)?escapeFiles:pitFiles
   for(const u of crew){
     const p=formation.get(u)
     const pit=smooth((side*u.x+19.7)/3)
@@ -265,7 +297,7 @@ function workFiles(b,side=1){
     for(const offset of pitSteps){
       const dx=side*(offset-.58*pit)
       if(Math.abs(dx)>1.45)continue
-      for(const z of fleeing?escapeFiles:pitFiles){
+      for(const z of fleeing?escapeFiles:files){
         const x=u.x+dx
         if(shelter&&z<0)continue
         let cost=.31*offset*offset+.17*dx*dx+(u===lead?.52:.085)*Math.abs(z-row)
@@ -286,9 +318,9 @@ function workFiles(b,side=1){
             const direction=u.moving?(u.load||shelter?-1:1):0
             const approach=direction-(v.moving?q.facing:0)
             if((q.slotX-x)*approach>0){
-              const pass=Math.max(0,gap-(v.type?.7:1)*Math.abs(approach))
+              const pass=Math.max(0,gap-(v.type?.7:0.55)*Math.abs(approach))
               const clear=Math.hypot(pass,.25*(z-q.slotZ))
-              cost+=(v.type?12:5)*Math.max(0,1.04-clear)**2
+              cost+=(v.type?12:20)*Math.max(0,1.04-clear)**2
             }
           }
           if(gap>1.5)continue

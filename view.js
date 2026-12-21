@@ -198,7 +198,7 @@ const poses=new Map()
 let fallen=[],salvo=[],footfalls=new WeakMap(),frameId=0
 function beginFighter(u,p,b){
  figure=u.ram?98:255
- ink.begin(u,b)
+ ink.begin(u,b,p.door)
  const scale=u.type===4?1.22:1
  shadow(p.x,p.z,1.96*scale,1.04*scale)
  shadow(p.x,p.z,1.01*scale,.61*scale)
