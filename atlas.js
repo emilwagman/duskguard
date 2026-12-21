@@ -38,7 +38,7 @@ export function reward(n,cleared,list){
   if(win?.horn)return 'Win for War Horn'
   if(win?.fire)return 'Win for Fire arrows'
   if(earned?.fire)return n===cleared+1?'New · Fire arrows':'Win Fire arrows at Ash Ridge'
-  if(win?.steel)return 'Win for Stonebridge steel'
+  if(win?.steel)return 'Win to unlock Riposte'
   if(win?.type)return 'Win for '+company[win.type]+(win.forge?' + Forge':'')
   if(win?.volley)return 'Win for Volley'
   if(earned?.volley)return (n===cleared+1?'New · ':'')+'Volley · Win for Forge +1'
@@ -261,6 +261,32 @@ const style=`
  #atlas .panorama .record{font-size:11px;letter-spacing:0}
  #atlas .panorama .province{font-size:9px;letter-spacing:.04em}
 }
+#atlas .atlas-shell{outline:none}
+#atlas .progress,#atlas .atlas-shell .launch[hidden]{display:none}
+@media(orientation:portrait){
+ #atlas .atlas-shell .atlas-top :is(.dispatch,.crest,.smith svg),#atlas .atlas-shell .panorama :is(.vista,.province),#atlas .atlas-shell .brief .panorama::after{display:none}
+ #atlas .atlas-shell .atlas-top{gap:3px;padding:5px 8px}
+ #atlas .atlas-shell .progress{display:block;flex:1;padding-left:6px;white-space:nowrap;color:#c9d8e6;font:600 14px system-ui}
+ #atlas .atlas-shell .atlas-top button{font:600 14px system-ui;letter-spacing:0;padding-inline:8px}
+ #atlas .atlas-shell .atlas-top .home{padding:10px}
+ #atlas .atlas-shell{grid-template-rows:auto minmax(0,1fr) clamp(215px,30dvh,250px)}
+ #atlas .atlas-shell .brief{margin:0;display:flex;flex-direction:column;padding:10px 18px 14px}
+ #atlas .atlas-shell .brief .panorama{background:none;padding:0;margin:0;min-height:0;flex:none}
+ #atlas .atlas-shell .panorama .mission::before{content:attr(data-number) '. '}
+ #atlas .atlas-shell .panorama .mission{font:700 22px/1.2 system-ui;margin:0;max-width:none;color:#fff}
+ #atlas .atlas-shell .panorama .record{font:600 14px/1.3 system-ui;letter-spacing:0;margin:4px 0 0;max-width:none}
+ #atlas .atlas-shell .brief .objective{font:400 15px/1.35 system-ui;margin:2px 0 5px}
+ #atlas .atlas-shell .brief[data-replay=yes][data-sworn=no] .objective{display:none}
+ #atlas .atlas-shell .brief .feat:not(:empty){font:500 14px/1.3 system-ui;color:#c9d8e6;margin:4px 0 7px}
+ #atlas .atlas-shell .brief button{font:600 16px system-ui;letter-spacing:0;min-height:46px;flex:none}
+ #atlas .atlas-shell .brief .launch{margin-top:auto}
+}
+@media(orientation:portrait) and (max-width:355px){
+ #atlas .atlas-shell .atlas-top button,#atlas .atlas-shell .progress{font-size:13px;padding-inline:4px}
+ #atlas .atlas-shell .brief{padding:9px 13px}
+ #atlas .atlas-shell .brief .objective{font-size:14px;line-height:1.25}
+}
+
 `
 
 const make=(tag,cls,content='')=>{
@@ -283,8 +309,12 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
   const list=milestones(stages)
   let selected=Math.min(stages.length,Math.max(1,current||1))
   const root=make('div','atlas-shell')
+  root.setAttribute('tabindex','-1')
   root.append(make('style','',style))
   const banner=make('div','atlas-top','<div class="crest">'+shield+'</div><div class="dispatch"><div class="wordmark">DUSKGUARD</div><div class="counter"><span>'+cleared+'/'+stages.length+' battles · </span>'+Math.floor(cleared/3)+'/5 provinces</div></div>')
+  const progress=make('div','progress')
+  progress.textContent=cleared+'/'+stages.length+' won'
+  banner.append(progress)
   const score=stages.slice(0,cleared).reduce((total,_,i)=>total+Math.min(3,Math.max(1,Number(best[i+1]?.stars)||1)),0)
   const seals=stages.slice(0,cleared).filter((_,i)=>best[i+1]?.oath).length
   const ledger=make('button','ledger',`Rewards<span><b>★</b>${score} / ${stages.length*3}</span><span>${seal}${seals} / ${stages.length}</span>`)
@@ -321,11 +351,14 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
   const panorama=make('div','panorama'),vista=make('canvas','vista'),record=make('div','record')
   vista.setAttribute('aria-hidden','true')
   panorama.append(vista,region,name,record)
+  const route=make('button','launch route')
+  route.textContent='Back to battle '+(cleared+1)
+  route.onclick=()=>{pins[cleared].onclick(); play.focus?.({preventScroll:true})}
   const oath=make('button','oath'),challenge=make('div','feat')
   const oathOnly=n=>n<=cleared&&savedTime(n,true)!=null&&savedTime(n,false)==null
   let sworn=oathOnly(selected),report=false
   oath.onclick=()=>{sworn=!sworn;report=false;refresh()}
-  panel.append(panorama,make('div','etch',etched),objective,challenge,oath,play)
+  panel.append(panorama,make('div','etch',etched),objective,challenge,oath,play,route)
   panel.setAttribute('aria-live','polite')
   root.append(banner,land,panel)
   play.onclick=()=>{if(selected<=cleared+1)onPlay(selected,sworn)}
@@ -373,6 +406,7 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
     record.dataset.report=report?'yes':'no'
     if(report)record.textContent=charters[province][0]
     name.textContent=title
+    name.dataset.number=selected
     objective.textContent=sworn?oaths[province][1]:missionBrief(selected,brief,story)
     challenge.textContent=sworn||selected>cleared+1?'':'★ '+feat(selected,story)[0]
     oath.dataset.won=best[selected]?.oath?'yes':'no'
@@ -380,7 +414,9 @@ export function atlas({story=false,shield=crest,stages,cleared,current,onPlay,on
     const elapsed=savedTime(selected,sworn)
     oath.textContent=sworn?(savedTime(selected,false)!=null?'Switch to paused battle':'Switch to normal battle'):(savedTime(selected,true)!=null?'Paused oath':best[selected]?.oath?'✓ Sealed':'Take oath')+' · '+oaths[province][0]
     oath.setAttribute('aria-pressed',String(sworn))
-    play.disabled=selected>cleared+1
+    play.hidden=play.disabled=selected>cleared+1
+    route.hidden=!play.disabled
+    if(play.disabled)objective.textContent='Win battle '+(selected-1)+' to unlock this battle.'
     play.textContent=elapsed!=null?(sworn?'Resume oath · ':'Resume · ')+Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0'):sworn?'Fight under oath':play.disabled?'Clear stage '+(selected-1)+' first':selected<=cleared?'Replay battle':'Start battle'
     pins.forEach((pin,index)=>pin.setAttribute('aria-pressed',String(index+1===selected)))
     panel.scrollTop=0

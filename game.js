@@ -126,6 +126,7 @@ function campaign(){
  map.replaceChildren(root)
  dispatchView={target:root.querySelector(".vista"),last:0}
  if(!map.open)map.showModal()
+ root.focus({preventScroll:true})
 }
 map.oncancel=e=>{e.preventDefault();if(visible&&b&&!b.result){map.close();document.body.classList.add("fighting");if(playing)music(b.level)}}
 panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".workshop")){panel.querySelector("#cancel,#back,#done").click();return}if(panel.querySelector(".battle-report")){results();return}if(panel.querySelector(".controls-menu"))music(0);if(map.open||splash.open)panel.close();else if(!visible)title();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
@@ -1593,7 +1594,7 @@ function frame(now){
   return
  }
  if(!panel.open||!raidView?.target.isConnected)raidView=null
- if((raidView||map.open&&dispatchView&&!panel.open)&&!document.hidden){
+ if((raidView||map.open&&dispatchView&&dispatchView.target.clientWidth&&!panel.open)&&!document.hidden){
   const view=raidView||dispatchView,n=Number(view.target.dataset.stage)
   if(view.b?.stage!==n||view.size!==viewportRevision||(!calm&&now-view.last>=80)){
    if(view.b?.stage!==n)view.b=fieldPortrait(n,armsIndex(),save.perks,save.difficulty===0)
