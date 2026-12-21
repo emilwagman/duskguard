@@ -5,7 +5,7 @@ import {hornGuide,hornTarget,hornReady,firstClash,hammerReady,hammerWindow,shiel
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
-import {hint as terrainHint,forgeTarget,flameTime,logTargets} from './terrainRules.js'
+import {hint as terrainHint,forgeTarget,logPosition,flameTime,logTargets} from './terrainRules.js'
 import {recorder,rehearse} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
@@ -415,6 +415,11 @@ function tryOrders(){
  prepare(b.level)
  sound('select')
 }
+const drillFire=$('#practice-fire')
+drillFire.onclick=()=>{
+ const d=review?.drill
+ if(d?.burnRam())sound(d.state.barrage?.fire?'pulse':'select')
+}
 const shieldButton=$('#practice-shield')
 function practiceThrow(){
  const d=review?.drill
@@ -470,6 +475,8 @@ function drawPractice(r,dt){
    d.advance();r.fraction--
    if(hammerWindow(s,before))sound('braceNow')
    for(const [name,x,z,side,victim] of s.events){
+    if(name==='ignite'){sound('breach');burst('heavy',x,z)}
+    if(name==='embers'){sound('upgrade');vibrate(16)}
     if(name==='axle'){sound('breach');vibrate(24)}
     if(name==='shatter'){sound('shatter');vibrate(22)}
     if(['hit','parry','heavy','block','fall','shaft','bow'].includes(name)){
@@ -486,13 +493,20 @@ function drawPractice(r,dt){
  if(guide)r.shieldX=(guide.bow.x+guide.target.x)/2
  const axle=r.raid?.ram
  const horn=r.raid?.horn
- const target=horn?s.targetX:axle?Math.max(-17,(forgeTarget(s)?.x??s.terrain.axleX??-10)-1.5):shields?r.shieldX:r.raid?.hammer?(s.units.find(u=>u.marshal)?.x??front)-1:r.raid?-16:(front+Math.min(front+7,foe))*.5
+ const burning=axle&&d.lit?(logPosition(s)??10):null
+ const target=burning!=null?Math.min(burning+1,10):horn?s.targetX:axle?Math.max(-17,(forgeTarget(s)?.x??s.terrain.axleX??-10)-1.5):shields?r.shieldX:r.raid?.hammer?(s.units.find(u=>u.marshal)?.x??front)-1:r.raid?-16:(front+Math.min(front+7,foe))*.5
  scout(r.camera==null?target:r.camera+(target-r.camera)*(1-Math.exp(-dt*5)))
  r.camera=position().focus
  const status=d.done?(s.result<0?'Keep lost':s.result>0?'Victory':'Practice complete'):d.started?'Practice · '+d.left+'s':'Practice · Choose an order'
  caption($('#log-info'),status)
  const practiceLog=$('#practice-log')
- practiceLog.hidden=d.done||shields||axle&&d.started||s.stage!==12||!s.terrain?.logs
+ const wait=d.fireWait
+ drillFire.hidden=wait==null
+ if(wait!=null){
+  drillFire.disabled=wait>0&&d.started
+  caption(drillFire,wait?d.started?'Fire in '+wait+'s':'Wait '+wait+'s':'Burn ram')
+ }
+ practiceLog.hidden=d.done||shields||axle&&(d.rolled||d.outcome||s.barrage?.fire)||s.stage!==12||!s.terrain?.logs
  if(!practiceLog.hidden)logButton(practiceLog,s)
  const counts=trialSummary(d)
  caption($('#log-previous'),d.done&&r.previous?'Prior run · '+r.previous:'')
@@ -511,7 +525,7 @@ function drawPractice(r,dt){
   caption($('#log-info'),d.outcome||'Practice · '+s.name)
   caption($('#log-previous'),'')
  }else if(axle){
-  caption($('#log-info'),d.outcome||'Practice · Black Forge')
+  caption($('#log-info'),d.outcome||(d.done?status:d.lit?'Fire log':'Black Forge'))
   caption($('#log-previous'),'')
  }else if(duel){
   caption($('#log-info'),d.outcome||(d.done?'Practice complete':d.started?'Hammer · '+Math.max(.1,remaining).toFixed(1)+'s':'Practice · Aldren'))
@@ -526,7 +540,18 @@ function drawPractice(r,dt){
   caption($('#log-previous'),d.done?'Miners lost · Battle '+r.raid.lost+' · Practice '+n:'')
  }
  const timing=horn&&(d.outcome==='Volley hit'?'Hit · Hold through impact next time':d.outcome?'Raid stopped · Attack after impact':!d.started?'Tap Attack to begin, then Hold at the horn':s.order===1?'Stay on Hold until impact':'Tap Hold to stop the raid')
- const recap=timing|| (axle?(d.outcome==='Gate hit'?'Reset and try again':d.outcome?s.time<92&&s.terrain.logs?'Save a log for the next ram':'The gate is safe from this ram':d.started?'Rolling log':'Roll a log under the wheels'):shields?(d.outcome?s.units.some(u=>u.pavise)?'Throw again after 7s or send swords':'Now arrows can get through':d.started?'Javelin away':s.selected?'Tap the shield or Javelin':'Tap the marked Spearman'):duel?(d.outcome?({Hit:'Reset and Hold before impact',Blocked:'Shields held · No guards called',Parried:s.bases[1].hp>0?'Tower silenced · Aldren staggered':'Aldren staggered',Avoided:'Hammer avoided'})[d.outcome]:!d.started?'Tap Attack to start, then Hold':s.order===1?'Stay on Hold':parry?'Hold now to parry':'Hold to block the hammer'):r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null)
+ let forgeTip
+ if(axle){
+  const hot=flameTime(s)
+  forgeTip=d.outcome==='Gate hit'?'Reset and try again':
+   d.lit&&s.terrain.scorched?'Escort hit · '+s.terrain.scorched:
+   d.lit&&!d.outcome?'Rolling through the ranks':
+   d.outcome?s.time<92&&s.terrain.logs?'Save a log for the next ram':'Ram stopped':
+   d.rolled?'Rolling log':s.barrage?.fire?'Wait for the flames':
+   hot?'Tap Fire log · '+Math.ceil(hot)+'s':
+   wait===0?'Burn ram, then tap Fire log':wait?'Break now or wait for fire':'Roll a log under the wheels'
+ }
+ const recap=timing||forgeTip|| (shields?(d.outcome?s.units.some(u=>u.pavise)?'Throw again after 7s or send swords':'Now arrows can get through':d.started?'Javelin away':s.selected?'Tap the shield or Javelin':'Tap the marked Spearman'):duel?(d.outcome?({Hit:'Reset and Hold before impact',Blocked:'Shields held · No guards called',Parried:s.bases[1].hp>0?'Tower silenced · Aldren staggered':'Aldren staggered',Avoided:'Hammer avoided'})[d.outcome]:!d.started?'Tap Attack to start, then Hold':s.order===1?'Stay on Hold':parry?'Hold now to parry':'Hold to block the hammer'):r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null)
  caption($('#log-line'),recap??(!d.done&&rally!=null?minePrompt(rally):!d.done&&s.time-s.terrain?.cover<1.6?'Covering fire · Miners returning':!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts))
  retryRaid.hidden=!r.raid||!d.done
  for(const [i,v] of practiceOrders.entries()){

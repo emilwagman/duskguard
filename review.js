@@ -1,7 +1,7 @@
-import {forgeTarget} from './terrainRules.js'
+import {forgeTarget,flameTime} from './terrainRules.js'
 import {axeSortie,mineOrder} from './orders.js'
 import {commitAim,aimedSkills,shieldShot} from './contact.js'
-import {battle} from './battle.js'
+import {battle,burnWindow} from './battle.js'
 import {daily} from './daily.js'
 
 // Store the player's commands and a restore point every five seconds.
@@ -299,7 +299,13 @@ function fromSnapshot(c,arms,hammer=false,shield=false,ram=false,horn=false){
  const initial=state.losses
  let ticks=0,started=false,workersLost=0
  let outcome='',settledAt=Infinity
- const done=()=>ticks>=settledAt||!!state.result||ticks>=360
+ const limit=ram?450:360
+ let rolled=false,lit=false
+ const done=()=>ticks>=settledAt||!!state.result||ticks>=limit
+ function fireOption(){
+  if(!ram||done()||rolled||outcome||!burnWindow(state))return null
+  return Math.ceil(18-state.mana)
+ }
  return {
   state,
   throwAtShield(){
@@ -314,8 +320,25 @@ function fromSnapshot(c,arms,hammer=false,shield=false,ram=false,horn=false){
    if(started)state.lead('select',-1)
    return started
   },
+  get fireWait(){return fireOption()},
+  get rolled(){return rolled},
+  get lit(){return lit},
+  burnRam(){
+   const wait=fireOption()
+   if(wait==null)return false
+   // Waiting advances the original battle, without borrowing Volley.
+   if(wait>0){
+    if(started)return false
+    started=true
+    return true
+   }
+   if(!state.cast(burnWindow(state).x,true))return false
+   started=true
+   return true
+  },
   rollLog(){
-   if(done()||!state.rollLog())return false
+   if(done()||ram&&(rolled||outcome||state.barrage?.fire)||!state.rollLog())return false
+   rolled=true
    started=true
    return true
   },
@@ -333,10 +356,13 @@ function fromSnapshot(c,arms,hammer=false,shield=false,ram=false,horn=false){
     settledAt=ticks+30
    }
    if(ram&&!outcome){
-    if(state.events.some(e=>e[0]==='axle'))outcome='Axle broken'
-    else if(!forgeTarget(state))outcome='Ram stopped'
-    else if(state.events.some(e=>e[0]==='ramHit'))outcome='Gate hit'
-    if(outcome)settledAt=ticks+32
+    if(rolled&&state.events.some(e=>e[0]==='embers'))lit=true
+    if(state.events.some(e=>e[0]==='ramHit'))outcome='Gate hit'
+    else if(lit){
+     if(state.events.some(e=>e[0]==='scorched'))outcome='Volley restored'
+    }else if(state.events.some(e=>e[0]==='axle'))outcome='Axle broken'
+    else if(!forgeTarget(state)&&!flameTime(state))outcome='Ram stopped'
+    if(outcome)settledAt=ticks+(lit?12:32)
    }
    if(shield&&!outcome){
     if(state.events.some(e=>e[0]==='shatter'))outcome='Shield broken'
@@ -355,7 +381,7 @@ function fromSnapshot(c,arms,hammer=false,shield=false,ram=false,horn=false){
   get outcome(){return outcome},
   get done(){return done()},
   get started(){return started},
-  get left(){return Math.ceil((360-ticks)/30)},
+  get left(){return Math.ceil((limit-ticks)/30)},
   get workersLost(){return workersLost},
   get lost(){return state.losses-initial},
   get miners(){return state.units.filter(u=>u.side===1&&!u.type&&u.hp>0).length}
