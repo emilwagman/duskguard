@@ -318,7 +318,7 @@ function guide(back,section=0){
  const pages=[
   [
    ['Start a company','Miners move up the road when the first seam runs out. After the second, they go home. Tap gold to compare returns or refund waiting troops. Keep swords in front of bows.'],
-   ['Raiding a mine','In the first three battles, both gates pay for recruits. Tap a fighter, then a red miner to intercept a load. Scout the red gate to see training times. At the bridge and mill, an Archer guards the workers on Standard and Veteran. Extra patrols cost 195 gold. Both gates earn gold over time.'],
+   ['Raiding a mine','In the first three battles, both gates pay for recruits. Tap a fighter, then a red miner to intercept a load. Scout the red gate to see training times. At Westford the red miner takes shelter during a siege and returns if you withdraw. At the bridge and mill, an Archer guards the workers on Standard and Veteran. Extra patrols cost 195 gold. Both gates earn gold over time.'],
    ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Auto-return brings you back to combat after a quiet pause. Toggle it in Controls. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
    ['Cape Guard','A line of three or more Archers without melee support can draw a charge. Queue any melee fighter before the countdown ends. If the Knight rides out, brace a Spearman on Hold.'],
    ['Tidehaven and Ash Ridge','On Standard and Veteran, four Archers without melee cover can draw a tower shield. Get a melee fighter into the first training slot within nine seconds. If the shield arrives, send two Swordsmen or throw a javelin.'],
@@ -331,7 +331,7 @@ function guide(back,section=0){
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. At Tidehaven, tap Hit beacon to spend Volley on the fire before the raiders land.'],
    ['Fire arrows','After Ash Ridge, drag Volley onto a ram to burn it for 270 extra damage or onto the enemy gate for 120 damage and six seconds without regular tower shots or scheduled reinforcements. Horn volleys still land. At Black Forge only rams can burn, and none come on Story. Tap Volley to save your fire shot.'],
    ['Fire from your gate','At Westford, each gate can fire one volley. Gold arrows show who is in range. Tap Fire volley to hit everyone marked. Your tower then takes 9 seconds to reload.'],
-   ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. At Westford this stops the counterattack and silences the tower for 9 seconds. From Windmill Hill, exposed hits can trigger a counterattack. At the mill, a second hit in a row can bring an extra sword. Hold to stop the raid or drag Long shot onto the Woodsman.']
+   ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. At Westford this keeps three helmeted guards behind the gate and silences the tower for 9 seconds. From Windmill Hill, exposed hits can trigger a counterattack. At the mill, a second hit in a row can bring an extra sword. Hold to stop the raid or drag Long shot onto the Woodsman.']
   ],[],
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
@@ -622,7 +622,7 @@ function drawPractice(r,dt){
   caption($('#log-info'),d.outcome||(d.done?'Practice complete':d.started?'Hammer · '+Math.max(.1,remaining).toFixed(1)+'s':'Practice · Aldren'))
   caption($('#log-previous'),'')
  }else if(horn){
-  caption($('#log-info'),d.outcome||(!d.started?'Practice · Windmill Hill':'Arrows · '+Math.ceil(s.warning)+'s'))
+  caption($('#log-info'),d.outcome||(!d.started?'Practice · '+s.name:'Arrows · '+Math.ceil(s.warning)+'s'))
   caption($('#log-previous'),'')
  }else if(r.raid){
   const n=d.workersLost,delta=r.raid.lost-n
@@ -630,7 +630,9 @@ function drawPractice(r,dt){
   caption($('#log-info'),headline)
   caption($('#log-previous'),d.done?'Miners lost · Battle '+r.raid.lost+' · Practice '+n:'')
  }
- const timing=horn&&(d.outcome==='Volley hit'?'Hit · Hold through impact next time':d.outcome?'Raid stopped · Attack after impact':!d.started?'Tap Attack to begin, then Hold at the horn':s.order===1?'Stay on Hold until impact':'Tap Hold to stop the raid')
+ const timing=horn&&s.stage===1?
+  d.outcome==='Volley hit'?'Guards released · Reset to try again':d.outcome==='Blocked'?'Your line held the gate guards back':d.outcome?'Arrows avoided':!d.started?'Tap Attack to replay the horn':s.order===1?'Stay on Hold until impact':'Tap Hold before the arrows land':
+  horn&&(d.outcome==='Volley hit'?'Hit · Hold through impact next time':d.outcome?'Raid stopped · Attack after impact':!d.started?'Tap Attack to begin, then Hold at the horn':s.order===1?'Stay on Hold until impact':'Tap Hold to stop the raid')
  let forgeTip
  if(axle){
   const hot=flameTime(s)
@@ -646,7 +648,7 @@ function drawPractice(r,dt){
  caption($('#log-line'),recap??(!d.done&&rally!=null?minePrompt(rally):!d.done&&s.time-s.terrain?.cover<1.6?'Covering fire · Miners returning':!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts))
  retryRaid.hidden=!r.raid||!d.done
  for(const [i,v] of practiceOrders.entries()){
-  v.hidden=!!axle||!!shields||!retryRaid.hidden
+  v.hidden=!!axle||!!shields||!retryRaid.hidden||!!horn&&s.stage===1&&i===0
   v.disabled=d.done||!!d.outcome
   v.classList.toggle('chosen',d.started&&s.order===i)
   v.classList.toggle('ready',horn?!d.outcome&&i===(d.started?1:2):duel?(!d.started?i===2:i===1&&parry):rally!=null?i===rally:i===1&&!!guardCue(s))
@@ -1065,6 +1067,9 @@ function results(){
  const signal=recording.dockRetry()
  if(signal)tips='Port gate at '+Math.ceil(100*b.bases[1].hp/b.bases[1].max)+'%. Rewind once to the last 75 seconds. Tap Hit beacon when Volley is ready to stop the landing.'
  const raid=recording.hornLesson()||recording.raidLesson()||recording.hammerLesson()||recording.shieldLesson()||recording.ramLesson()
+ const drillAction=raid&&['raid-lesson','Practice '+(raid.horn?'Hold':raid.ram?'ram':raid.hammer?'hammer':raid.shield?'javelin':'raid'),()=>openReview(results,null,raid)]
+ const missedGate=b.stage===1&&raid?.horn
+ const mapAction=['leave','Campaign map',leave]
  const reward=practiceAfter(b)
  const earned={
   1:'You can now train archers.',2:'Your swordsmen can now riposte.',
@@ -1109,9 +1114,9 @@ function results(){
  show(heading,(win&&!b.oath?resultStars(b.stars):'')+(summary?'<p>'+summary+'</p>':''),
   [['Difficulty',difficulty[b.difficulty]],time,['Defeated',b.kills],['Lost',b.losses],['Gate health',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']],notes,[
    win?forward:signal?['dock-retry','Retry from beacon',rewind]:['again','Try again',retry],
-   ['leave','Campaign map',leave]
+   missedGate?drillAction:mapAction
   ],[
-   raid&&['raid-lesson','Practice '+(raid.horn?'Hold':raid.ram?'ram':raid.hammer?'hammer':raid.shield?'javelin':'raid'),()=>openReview(results,null,raid)],
+   missedGate?mapAction:drillAction,
    reward&&['drill','Practice '+(reward===1?'Riposte':roster[reward][0]),openLesson],
    win&&['letter','Read letter',()=>letters(b.stage,results)],
    (win||signal)&&['again','Restart battle',retry]
@@ -1296,7 +1301,7 @@ function commitTap({unit,x,bell}){
   if(b.selected&&unit.hp>0){lead('mark',-2);banner(unit.signal&&b.selected.type===2?'Fire Long shot to cut the banner':'Attacking the gate',1.6);hud()}
   return
  }
- if(unit&&(unit.hp<=0||!b.units.includes(unit)))return
+ if(unit&&(unit.hp<=0||b.inside(unit)||!b.units.includes(unit)))return
  if(unit?.type===0&&unit.side===1){
   const i=b.units.indexOf(unit)
   if(b.hewing(i)){
@@ -1648,7 +1653,7 @@ function frame(now){
  if(time<165&&b.time>=165&&(!b.duel||b.daily))banner('Treasury · Gold income increased')
  for(let [name,x,z,value,victim,hits] of b.events){
  if(name==='ore'){sound('pick');vibrate(17);burst('ore',x,z);continue}
- if(name==='redGold')continue
+ if(name==='redGold'||name==='redRetreat')continue
  if(name==='raided'){
   if(!b.warning&&!b.result&&!b.aim)banner(victim?'Red miners left · '+victim:value?'Red shipment lost · Mine stopped':'Red mine stopped',1.6)
   continue
@@ -1905,7 +1910,7 @@ function frame(now){
  }
  if(playing&&beaconLit(b)&&!b.warning)banner((b.time+.5+18-b.mana+1e-8>=dockEnd&&!b.barrage?'Raiders land in ':b.selected?'Release to aim Volley · ':'Volley the beacon · ')+Math.ceil(dockEnd-b.time)+'s',.2)
  const broken=b.stage===14&&b.units.some(u=>u.abbeyKnight&&u.staggerUntil>b.time+.65)
- if(b.warning>0&&!b.result)banner((b.order===1?broken?'Armour broken · Stay on Hold':'Braced · Stay on Hold':b.stage===1?'Red gate volley · Tap Hold':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Fast volley · Hold to stop the raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
+ if(b.warning>0&&!b.result)banner((b.order===1?broken?'Armour broken · Stay on Hold':'Braced · Stay on Hold':b.stage===1?'Tap Hold to stop arrows and guards':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Fast volley · Hold to stop the raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  const rush=(b.stage===4||b.stage===5||b.stage===8||b.stage===14)&&b.units.find(u=>u.rushing&&u.impactAt)
  const intercept=rush&&(shot?.ridge||b.shots.some(s=>s.javelin&&s.to===rush))
  if(rush&&!b.result&&!b.aim&&!intercept){

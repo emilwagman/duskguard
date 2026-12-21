@@ -97,7 +97,7 @@ export function encounter(b,dt,add,power){
  if(west&&b.bases[1].sortie){
   const keep=b.bases[1]
   if(keep.hp>0&&b.time+1e-8>=keep.exitAt){
-   if(b.units.filter(v=>v.side<0&&v.hp>0).length<17)add(-1,1,20)
+   if(b.units.filter(v=>v.side<0&&v.hp>0).length<17)add(-1,1,20,true)
    keep.exitAt+=.5
    if(!--keep.sortie)delete keep.exitAt
   }
@@ -276,7 +276,7 @@ export function encounter(b,dt,add,power){
      keep.exitAt=time+.4
     }
    }
-   b.events.push(['salvo',b.targetX,0,blocked?keep.empty?'Blocked · Attack the gate':'Blocked · Attack while the tower reloads':swords?'Red gate opens · '+swords+' defenders':hits?'Volley hit':'Volley evaded',swords])
+   b.events.push(['salvo',b.targetX,0,blocked?keep.empty?'Blocked · Attack the gate':'Blocked · Attack while the tower reloads':swords?'Red gate opens · '+swords+(swords===1?' guard':' guards'):hits?'Volley hit':'Volley evaded',swords])
    return
   }
   const axe=swords>0&&axeSortie(b)

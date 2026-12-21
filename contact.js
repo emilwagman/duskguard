@@ -418,7 +418,7 @@ export function thrustTarget(b,preview=false){
  if((age<.23&&!preview)||!thrustLeft(b))return null
  let target=null,range=Infinity
  for(const v of b.units){
-  if(v.side!==-1||v.hp<=0||v.exposedAt!==u.cutAt)continue
+  if(v.side!==-1||v.hp<=0||v.exposedAt!==u.cutAt||b.inside?.(v))continue
   const gap=Math.abs(v.x-u.x)
   if(gap>u.range+.65)continue
   if(v===b.marked)return v

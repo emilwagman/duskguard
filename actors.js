@@ -388,7 +388,7 @@ function arrange(b,t){
       }
       if(p.loaded&&!u.load&&u.side*u.x<-19.85)p.bankedAt=time
       p.loaded=!!u.load
-      const left=u.side<0?!u.load&&u.x<20.1:!!(u.load||u.moving&&p.facing<0&&u.x<(b.mineX??-16)-.8)
+      const left=u.side<0?!u.load&&(u.sheltered?p.facing<0:u.x<20.1):!!(u.load||u.moving&&p.facing<0&&u.x<(b.mineX??-16)-.8)
       if(p.left!==left){
         p.pivotAt=p.left==null?-1:time
         p.turnFrom=p.turn??Number(left)
@@ -472,11 +472,11 @@ function arrange(b,t){
     // Bend the path into the arch, allowing the actual masonry to
     // occlude the worker before we stop drawing him. Reverse on exit.
     p.door=0
-    if(b.inside&&u.side===1&&!u.type&&!u.load&&!u.nell&&u.x<-19.85){
-      const cross=clamp((-19.85-u.x)/1.77)
+    if(b.inside&&(u.side===1||u.sheltered)&&!u.type&&!u.load&&!u.nell&&u.x*u.side<-19.85){
+      const cross=clamp((-19.85-u.x*u.side)/1.77)
       p.door=smooth(cross)
-      p.x+=(-21-p.x)*smooth(cross*1.35)
-      p.z+=(-3.55-p.z)*p.door
+      p.x+=(-21*u.side-p.x)*smooth(cross*1.35)
+      p.z+=(-1.68-p.z)*p.door
     }
     if(p.lift){p.x=p.slotX;p.z=p.slotZ;p.dx=p.x-u.x;p.dz=p.z-u.z*1.12}
   }
@@ -631,10 +631,11 @@ function gatehouse({b,draw,t,still},u){
   // Slide the bars up into the arch, clipping each bar at the curve.
   const delivery=still?0:receiving(b,u)
   let inside=0,passage=0
-  if(s===1&&hp>0&&b.inside)for(const v of b.units){
+  if(hp>0&&b.inside)for(const v of b.units){
+    if(v.side!==s||s<0&&!v.sheltered)continue
     if(b.inside(v)){inside++;continue}
-    if(v.side!==1||v.type||v.load||v.hp<=0)continue
-    passage=Math.max(passage,smooth((-19.36-v.x)/.75)*smooth((v.x+21.62)/.54))
+    if(v.type||v.load||v.hp<=0)continue
+    passage=Math.max(passage,smooth((-19.36-v.x*s)/.75)*smooth((v.x*s+21.62)/.54))
   }
   const raised=Math.max(gateLift(b,u),delivery*.63,passage),lift=raised*2.35
   for(let j=0;j<10;j++){
@@ -853,7 +854,7 @@ function batteringRam({draw,b,still},u,p){
 function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const {x,z,phase}=p,k=u.type
   const working=k===0&&p.turn!=null&&!portrait&&!b.camp&&!b.pageant
-  const yaw=working?-Math.PI*p.turn-(p.bend||0)*(1-2*p.turn)-(p.door||0)*1.45:0
+  const yaw=working?-Math.PI*p.turn-(p.bend||0)*(1-2*p.turn)-u.side*(p.door||0)*1.45:0
   const ca=Math.cos(yaw),sa=Math.sin(yaw),s=working?1:p.facing
   const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
@@ -1017,7 +1018,13 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   // The head moves independently when drawing, crouching or recoiling.
   p.headX=x+ca*s*headX*f
   p.headY=headY*f+jump
+  // Let the entire figure pass into shadow before the wall clips the boots.
+  const shade=p.door?Math.round(smooth((p.door-.46)/.54)*8):0
   function part(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
+    if(shade){
+      const blend=(v,n)=>((v&255)*(8-shade)+n*shade)>>3
+      c=(blend(c>>16,21)<<16)|(blend(c>>8,21)<<8)|blend(c,28)
+    }
     draw(i,c,x+(ca*s*a+sa*l)*f,y*f+(i===5?0:jump),z+(ca*l-sa*s*a)*f,w*f,h*f,d*f,r*s,turn*s+yaw)
   }
   function link(i,c,a,y,ax,ay,l,w,d=w){
@@ -1248,7 +1255,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       face(1,brass,cx-.164,cy+.207,.294,.117)
       part(6,hide,lean-.359,shoulder-.083,-.255,.217,.742,.234,.492)
       for(let i=0;i<3;i++)part(0,0xffe6ad,lean-.531-i*.085,shoulder+.351+i*.027,-.23,.061,.345,.056,.344+i*.119)
-    }else if(armored){
+    }else if(armored||u.gateGuard){
       // Iron skullcaps leave the footmen's faces visible among the spears.
       face(1,plate,cx-.046,cy+.153,0,.591,.454,.586)
       face(6,silk,cx-.037,cy+.216,0,.626,.124,.612,0,.39)

@@ -164,6 +164,7 @@ export function pick(e,b,padding=0,nearby=null){
   if(dx<=2.65*scale+padding&&dy<=2.42*scale+padding)unit=u
   continue
  }
+ if(b.inside?.(u))continue
  if(!u.type&&u.side>0&&u!==marked&&u!==seam)continue
  const at=actorPosition(u),p=new T.Vector3()
  let d=fighterDistance(u,p,camera,e,innerWidth,innerHeight,innerHeight/height)

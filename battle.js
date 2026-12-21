@@ -56,7 +56,7 @@ function burn(u,dt){
  u.burnLeft=Math.max(0,u.burnLeft-dt)
 }
 export function troopName(u){
- return u?.warden?'Mine guard':u?.abbeyKnight?'Abbey Knight':u?.lookout?'Lookout':u?.pavise?'Tower shield':u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
+ return u?.gateGuard?'Gate guard':u?.warden?'Mine guard':u?.abbeyKnight?'Abbey Knight':u?.lookout?'Lookout':u?.pavise?'Tower shield':u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
 }
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
 export const stages=[
@@ -283,10 +283,14 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   const mark=data.marked===-2?b.bases[1]:b.units[data.marked]
   b.marked=b.selected&&mark?.side===-1&&mark.hp>0?mark:null
  }
- function add(side,type,x){
+ function add(side,type,x,gateGuard=false){
  const [,,hp,damage,range,delay]=roster[type],factor=side===1?1:power
  const max=side===1?outfitted(hp,perks[1]):hp*factor
  const u={side,type,x:x??-side*20,z:((serial++*7)%11-5)*.32,hp:max,max,damage:side===1?outfitted(damage,perks[2]):damage*factor,range,delay,cd:0,walk:0}
+ // The reserve at Westford has the same base health as a blue swordsman.
+ if(gateGuard){
+   u.gateGuard=true;u.hp=u.max=Math.max(max,hp)
+ }
  if((stage===1||earlyPatrol())&&b.time>0&&Math.abs(u.x)>=19.5){
   const gate=b.bases[side===1?0:1]
   gate.openedAt=b.time
@@ -369,7 +373,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.sheltering=()=>b.order===0&&b.units.some(v=>v.side<0&&v.hp>0&&v.x<=-3)
  // At this depth the worker has crossed the threshold, including
  // when the order changes before he has walked out again.
- b.inside=u=>u.side===1&&u.type===0&&!u.nell&&u.hp>0&&!u.load&&u.x<=-21.62
+ b.inside=u=>u.type===0&&!u.nell&&u.hp>0&&!u.load&&(u.side===1||u.sheltered===true)&&u.x*u.side<=-21.62
  b.miners=()=>b.units.filter(u=>u.side===1&&!u.type).length+b.queue.filter(q=>!q.i).length
  b.can=i=>!b.result&&i>=0&&i<limit&&b.gold>=roster[i][1]&&!b.banned(i)&&b.count()<b.cap&&(i!==0||b.oreLeft>0&&b.miners()<b.minerCap)
  // Open the first seam before the Westford clock starts. Later, the
@@ -417,7 +421,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    b.selected=unit?.side===1&&unit.type?unit:null
    b.marked=null
    if(b.selected)b.selected.goal=null
-  }else if(b.selected&&action==='mark'&&unit?.side===-1&&unit.hp>0){
+  }else if(b.selected&&action==='mark'&&unit?.side===-1&&unit.hp>0&&!b.inside(unit)){
    b.marked=unit;b.selected.goal=null
   }else if(b.selected&&action==='move'){
    if(!Number.isFinite(arg))return
@@ -488,7 +492,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   return true
  }
  if(u.type===2&&b.marked?.signal)return commitAim(b,-1)
- const victims=[...b.units,b.bases[1]].filter(v=>v.hp>0&&v.side<0&&Math.abs(v.x-u.x)<u.range+1.6).sort((a,c)=>Math.abs(a.x-u.x)-Math.abs(c.x-u.x))
+ const victims=[...b.units,b.bases[1]].filter(v=>v.hp>0&&v.side<0&&!b.inside(v)&&Math.abs(v.x-u.x)<u.range+1.6).sort((a,c)=>Math.abs(a.x-u.x)-Math.abs(c.x-u.x))
  if(!victims.length||b.marked?.hp>0&&!victims.includes(b.marked))return false
  // A bow can pick off an opposing archer behind the front rank.
  if(u.type===2)victims.sort((a,c)=>Number(c.type===2)-Number(a.type===2))
@@ -759,6 +763,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  loose(b,keep,nearest,hit*([1,1,1,.35,.55][nearest.type]),true)
  }
  const shelter=b.sheltering()
+ // The red miner can see the raid once it reaches his seam. Wait for
+ // the road to clear before sending him back out, even after the horn.
+ const redFront=west&&difficulty&&red.mineX&&(red.spent||b.warning>0)?
+  b.units.reduce((x,v)=>v.side===1&&v.type&&v.hp>0?Math.max(x,v.x):x,0):0
  let miners=0,redMiners=0
  for(let u of b.units){
  if(u.hp<=0)continue
@@ -770,6 +778,13 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    // Mirror the player's 2.4 second loading and unloading cycle. Credit
    // only cargo delivered alive at the gate. Retreat when no more troops can train.
    redMiners++
+   if(!u.load&&!red.empty&&red.loads<b.homeLoads+b.roadLoads&&redFront>=(u.sheltered?12:15)){
+    if(!u.sheltered)b.events.push(['redRetreat',u.x,u.z])
+    u.sheltered=true
+    move(22.74)
+    continue
+   }
+   if(u.sheltered&&u.x<19.85)delete u.sheltered
    const goal=red.empty||red.finished||!u.load&&red.loads>=b.homeLoads+b.roadLoads?22.2:u.load?20:red.mineX
    if(Math.abs(goal-u.x)>.1)move(goal)
    else if(goal===22.2)u.retired=true
@@ -849,12 +864,12 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // At Westford two raiders reach the same spot from different
  // distances. Ignore numerical noise so the first keeps the duel.
  const tolerance=west&&u.type===1?1e-8:0
- for(let v of b.units)if(v.hp>0&&v.side!==s&&Math.abs(v.x-u.x)<d-tolerance){target=v;d=Math.abs(v.x-u.x)}
+ for(let v of b.units)if(v.hp>0&&v.side!==s&&Math.abs(v.x-u.x)<d-tolerance&&!b.inside(v)){target=v;d=Math.abs(v.x-u.x)}
  // Compare defenders with the gate centre first. Only the gate itself
  // gets extra reach for its projecting stonework.
  if(target.type===-1)d-=1.5
  const manual=b.selected===u
- if(manual&&b.marked?.hp>0){
+ if(manual&&b.marked?.hp>0&&!b.inside(b.marked)){
   target=b.marked;d=Math.abs(target.x-u.x)-(target.type===-1?1.5:0)
   if(d>u.range){move(target.x);continue}
  }
@@ -913,7 +928,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(cue===0)b.terrain.alarmAt??=b.time
   if(cue===1)b.terrain.blueAt??=b.time
  }
- if(!b.selected||b.marked?.hp<=0)b.marked=null
+ if(!b.selected||b.marked&&(b.marked.hp<=0||b.inside(b.marked)))b.marked=null
  if(b.bases[0].hp<=0||b.oath&&level===5&&b.losses>18)b.result=-1
  else if(watch&&b.bases[1].hp<=0){
  if(!b.oreLeft)b.extracted=0

@@ -126,15 +126,16 @@ function record(source){
   }
   if(!shield&&shieldShot(source,true))shield={tick,snapshot:copy(source.checkpoint())}
   for(const [kind,x,,value,victim] of source.events){
-   if(source.stage===3&&source.duel&&!source.daily){
+   if((source.stage===3&&source.duel||source.stage===1&&!source.oath&&!source.watch)&&!source.daily){
     if(kind==='horn')horn={tick,snapshot:copy(source.checkpoint())}
-    if(kind==='salvo'&&horn&&source.bases[1].scouted)exposed=horn
+    if(kind==='salvo'&&horn&&(source.bases[1].scouted||source.stage===1&&victim>0))exposed=horn
    }
    if(!missed&&source.stage===15&&source.duel&&!source.daily){
     if(kind==='windup')windup={tick,snapshot:copy(source.checkpoint())}
     if(kind==='hammer'&&!value&&windup)missed=windup
    }
    if(raid&&tick>raid.tick&&tick<=raid.tick+360&&kind==='fall'&&value===1&&victim?.type===0)raid.lost++
+   if(kind==='redRetreat')note('Red miner retreats',x)
    if(kind==='raided'&&!victim)moments.push({tick,x,label:value?'Red shipment lost':'Red mine stopped'})
    if(!minerLost&&kind==='fall'&&value===1&&victim?.type===0){
     minerLost=true
@@ -224,7 +225,8 @@ function record(source){
    if(kind==='hammer'&&!value)remember(4,x,'Hammer strike','The hammer landed. Tap Hold just before impact with infantry in front.')
    if(kind==='salvo'){
     const hits=source.events.filter(e=>e[0]==='incoming').length
-    if(victim>0&&axeSortie(source))remember(2,x,'Woodsman counterattack','Hold through the horn to stop the counterattack. If the Woodsman gets through, drag Long shot onto him.')
+    if(source.stage===1&&victim>0)remember(4,x,'Gate guards','The volley let the guards out. Tap Hold at the horn, then Attack after the arrows land.')
+    else if(victim>0&&axeSortie(source))remember(2,x,'Woodsman counterattack','Hold through the horn to stop the counterattack. If the Woodsman gets through, drag Long shot onto him.')
     else if(hits>=2)remember(2,x,'Arrows hit '+hits+' fighters',hits+' fighters took arrows. Tap Hold at the horn, then Attack after impact.')
    }
    if(kind==='salvo')note(value.split(' · ')[0],x)
@@ -358,8 +360,8 @@ function fromSnapshot(c,arms,hammer=false,shield=false,ram=false,horn=false){
    state.step(1/30)
    for(const [kind,,,side,victim] of state.events)if(kind==='fall'&&side===1&&victim?.type===0)workersLost++
    if(horn&&!outcome&&state.events.some(e=>e[0]==='salvo')){
-    outcome=state.bases[1].scouted?'Volley hit':state.events.some(e=>e[0]==='block')?'Blocked':'Evaded'
-    settledAt=ticks+30
+    outcome=state.events.some(e=>e[0]==='incoming')?'Volley hit':state.events.some(e=>e[0]==='block')?'Blocked':'Evaded'
+    settledAt=ticks+(state.stage===1?69:30)
    }
    if(ram&&!outcome){
     if(rolled&&state.events.some(e=>e[0]==='embers'))lit=true
