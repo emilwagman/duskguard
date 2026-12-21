@@ -41,6 +41,16 @@ export function valley(scene){
   if(west){
    blue.set(0x1d3e99);haze.set(0xf1dfbb);rock.set(0x536e9a)
    grass.set(0x86a759);pine.set(0x0b493e);water.set(0x468897)
+  }else if(level===2){
+   // A clear blue winter morning, a rose sunset and an overcast pass.
+   blue.set([0x21459b,0x3e4779,0x244775][stage-4])
+   haze.set([0xffecc9,0xffbd9a,0xc9e1eb][stage-4])
+   rock.set(0x35537c);pine.set(0x103f4a);grass.set(0xbfd9e7)
+  }else if(level===3){
+   blue.set(0x175999);grass.set(0xbcb45a);water.set(0x227e94)
+   pine.set(0x174637);rock.set(0x3c6179);haze.set(0xffe6aa)
+  }else if(stage===14){
+   blue.set(0x383975);haze.set(0xffc692);grass.set(0x9a6e53);pine.set(0x432d4b)
   }else if(stage===11){
    blue.set(0x465e72);haze.set(0xecd6b6);grass.set(0x857a55);gold.set(0xffe6ad)
   }else if(stage===12){
@@ -139,8 +149,8 @@ export function valley(scene){
       const ledge=abs(u+.44*sin(1.7*u+v))+.85*abs(v-.5)
       const bluff=4.62-.049*u*u-8.1*(v-.5)**2-1.6*sat((ledge-2.36)*1.6)
       const cove=stage===9?sat((4.35-abs(u-5.95))*.92):0
-      const spit=rise-.67+.12*sin(x*2+phase)-2.4*cove
-      return max(bluff,spit)
+      const spit=rise-1.44+.12*sin(x*2+phase)-2.4*cove
+      return max(bluff,spit)-1.4*sat((.24-v)*6)
      }
      if(bridge){
       // A concave cut through two long shelves, with the road following
@@ -161,8 +171,12 @@ export function valley(scene){
      const ridge=.56+.3*sin(.37*x+phase)+.16*cos(x*.74+v*3)
      return .41+v*2.7+sin(v*Math.PI)*ridge+.12*v*cos(a*2)
     }
-    const harbour=stage===9?.82*sat((4.85-abs(x-site-5.83))*.66):0
-    return .45-harbour+v*2.75+sin(v*Math.PI)*(.63+.55*sin(a)+.14*cos(2*a))+.29*v*cos(a*2)
+    if(level===3){
+     // Low dunes let the water meet the near shore on both sides
+     // of the headland. The road side stays clear behind the units.
+     return .52+v*1.91+v*.19*cos(.6*x+phase)+.28*sin(Math.PI*v)
+    }
+    return .45+v*2.75+sin(v*Math.PI)*(.63+.55*sin(a)+.14*cos(2*a))+.29*v*cos(a*2)
    }
    function point(x,v,h=hill(x,v)){
     const d=distance+span*v
@@ -207,7 +221,7 @@ export function valley(scene){
     // reflects the mountains, giving way to shallow, sunlit turquoise.
     let prev
     for(let j=0;j<=5;j++){
-     const row=[],v=.025+j*.199
+     const row=[],v=level===3&&j===0?-.11:.025+j*.199
      for(let i=0;i<=80;i++){
       const x=i-40,q=point(x,v,waterline(v))
       const shimmer=.5+.5*cos(x*.59+phase+v*.6)
@@ -243,7 +257,7 @@ export function valley(scene){
       const contact=sat(1-abs(v-.433)*6.8)*sat(1-town*.29)
       q.tint.lerp(pine,.46*contact)
       if(level===3){
-       const chalk=shade.clone().lerp(haze,.48+.19*sin(3*x+v))
+       const chalk=C(0xb9a589).lerp(haze,.23+.17*sin(3*x+v))
        q.tint.lerp(chalk,sat((4.3-h)*3.3)).lerp(snowLight,.25*sat(1-abs(gap)*3.8))
       }
      }else if(west){
@@ -292,13 +306,13 @@ export function valley(scene){
       a=c;b=d
      }
     }
-    for(let i=-5;i<=5;i++){
+    for(let i=-5;i<=5&&level!==3;i++){
      const x0=i*5.84+sin(stage*.78+i*17)
      const depth=west?.55+.094*sin(2*i+phase):.49+.12*sin(2*i+phase)
      const boundary=(x,t)=>depth+.022*sin(x*.93+phase)+.066*t
      // Thin field boundaries follow the ground and taper at each end.
      const band=(x,t)=>west?.162+.038*cos(x*.61+phase):.10+.035*cos(x*.61+phase)
-     if(!frost&&(west||i%3!==0)){
+     if(!frost&&level!==3&&(west||i%3!==0)){
       if(west){
        // The alternating fallow and planted strips sit on the same hillside.
        strip(x0-.08,x0+4.98,22,(x,t)=>[boundary(x,t)-.063,boundary(x,t)-.013],C(0x899448))
@@ -317,7 +331,7 @@ export function valley(scene){
     }
     // A cart track wanders up the valley towards the settlement.
     let a,b
-    for(let j=0;j<=56;j++){
+    for(let j=0;j<=56&&level!==3;j++){
      const v=west?.015+.93*j/56:.12+.76*j/56
      const x=site+(.74*sin(v*13+stage)+.46*cos(v*8))*(1.9-v)
      const w=(.265-.2*v)*(bridge?sat((.89-v)*6):1)
@@ -342,6 +356,28 @@ export function valley(scene){
       if(s>=-1e-7&&t>=-1e-7&&s+t<1.0000001)return a.y+s*(b.y-a.y)+t*(c.y-a.y)-z*.25
      }
      return hill(x,v)
+    }
+    if(level===3){
+     // Buttresses eroded into the chalk. Intersect the sampled
+     // hillside along its seaward lip, ending in broken white water.
+     const limestone=C(0xe5cc98),wet=C(0x736962),foam=C(0xfffce0)
+     for(let j=-8;j<=8;j++){
+      const x=site+.31*j+.083*sin(3.43*j),v=.136+.026*sin(2.6*j+stage)+.057*(j/8)**2
+      const top=ground(x,v+.1),sea=waterline(v)
+      if(top<sea+.26)continue
+      const peak=top-.035-.27*(1+sin(j*2.35+stage))
+      const q=(dx,dv,y)=>point(x+dx,v+dv,y)
+      const l=q(-.21,.034,peak-.19),r=q(.21,.034,peak-.16)
+      const a=q(-.23,-.025,sea-.36),b=q(.23,-.025,sea-.36)
+      const c=q(.112*sin(j),-.044,sea-.43),d=q(.11*cos(j*2.1),-.013,peak-.04)
+      const col=limestone.clone().lerp(wet,.23+.13*sin(1.7*j))
+      tri(l,a,c,col,.38);tri(l,c,d,col,.38)
+      tri(d,c,b,col,.33);tri(d,b,r,col,.33)
+      tri(l,d,r,limestone,.4)
+      const surf=(dx,dv)=>q(dx,dv,waterline(v+dv)+.037)
+      tri(surf(-.34,-.057),surf(.34,-.053),surf(.06,-.071),foam,.37)
+      if(j%2)tri(surf(-.23,-.086),surf(.18,-.086),surf(.03,-.094),foam,.46)
+     }
     }
     function cottage(x,v,w,h){
      if(west){h*=.84;w*=1.08}
@@ -428,7 +464,7 @@ export function valley(scene){
     }else{
      const inland=level!==3
      for(const dir of [-1,1])for(let i=0;i<4;i++){
-      if(level===4&&(i===0||stage===12&&dir>0&&i<3))continue
+      if(level===2&&i===0||level===4&&(i===0||stage===12&&dir>0&&i<3))continue
       if(i===2&&dir===(stage%2?1:-1))continue
       const x=site+dir*((stage===8?1.29:level===3?.95:1.21)+.52*i+.082*sin(stage*dir+i))
       cottage(x,.406-.041*((i+dir+1)%3),.44+.085*cos(3*i+phase),.26+.055*sin(i+phase))
@@ -500,11 +536,12 @@ export function valley(scene){
     for(let l=0;l<11;l++){
      const x=k<0?site+(k%2?1:-1)*((k<-2?6.6:4.82)+rand()*1.08):cx+(rand()-.5)*3.9
      const v=k<0?(k<-2?.49:.29)+rand()*.09:cv+rand()*.08,h=hill(x,v)
+     if(layer===2&&level===3)continue
      if(layer===1&&(h<waterline(v)+.15||k>=0&&abs(x-site)<(bridge?5.76:2.15))||layer===2&&v<.77)continue
      const p=point(x,v,h-.08),size=(.34+rand()*.69)*(layer===1?.61:.82)
      const fir=!west&&(k<0||level===2||level===4||k%3===0)
      const tint=pine.clone().lerp(grass,rand()*.32)
-     const f=west?.16:layer===1?.43:.36
+     const f=west?.16:level===2?.23:layer===1?.43:.36
      const offset=(x,y,z)=>p.clone().add(new T.Vector3(x*size,y*size*(west?.81:1),z*size))
      // Trunk, skirt and second whorl on firs. Oaks have a broader lit crown.
      const trunk=tint.clone().multiplyScalar(.53)
@@ -541,12 +578,37 @@ export function valley(scene){
      for(let q=0;q<7;q++){
       const n=(q+1)%7
       tri(skirt[n],skirt[q],offset(0,1.22,0),tint,f)
-      tri(top[n],top[q],tip,tint.clone().lerp(grass,.23),f)
+      tri(top[n],top[q],tip,tint.clone().lerp(grass,level===2?.08:.23),f)
+      if(level===2){
+       // A cap of snow on the windward boughs, broken on the lee side.
+       const flake=j=>tip.clone().lerp(top[j],.52+.19*cos(j*2.7+x)).add(new T.Vector3(0,.034*size,0))
+       tri(flake(n),flake(q),tip,snowLight,.24)
+      }
       tri(skirt[q],skirt[n],offset(0,.21,0),trunk,f)
      }
     }
    }
    if(layer===1){
+    if(level===3){
+     // Fishing smacks at anchor. Use the same sea plane as the cog.
+     // Each sail has a shaded leech, a bright belly and a dark mast.
+     const timber=C(0x513b36),cloth=C(0xfff0c4),rust=C(0xb54d2d)
+     const boat=(x,v,size,dir)=>{
+      if(hill(x,v)>waterline(v)-.18)return
+      const p=(a,h)=>point(x+a*dir*size,v,waterline(v)+h*size)
+      const face=(a,b,c,color)=>tri(p(...a),p(...b),p(...c),color,.21)
+      face([-.78,.21],[-.46,-.04],[.58,-.04],timber)
+      face([-.78,.21],[.58,-.04],[.87,.26],timber)
+      face([.02,.16],[.09,.16],[.025,1.42],timber)
+      face([.03,1.36],[-.59,.37],[-.22,.33],cloth)
+      face([.03,1.36],[-.22,.33],[.016,.31],cloth.clone().lerp(shade,.27))
+      face([.1,1.12],[.13,.34],[.65,.39],rust)
+      face([-.9,.015],[.53,.014],[.12,.054],snowLight)
+     }
+     boat(-5.1,.42,.55,1)
+     boat(-6.48,.65,.38,-1)
+     if(stage!==9)boat(1.68,.56,.59,-1)
+    }
     // Bake thin, broken wave crests into this batch. Change only the
     // glint colors, leaving the shoreline and reflected hills stationary.
     const start=rgb.length,crests=[]
@@ -635,7 +697,8 @@ export function valley(scene){
   }else if(landmark)turnMill(landmark,groups[1].geometry.attributes.position,still?0:t)
   sky.material.uniforms.drift.value=still?0:t*.021
   sky.material.uniforms.aspect.value=width/height
-  const centre=(b.stage===2?.13:b.level===2?.28:b.stage===1?.78:.72)-focus*.003
+  // Keep the gold disk clear of the main landmark at the home gate.
+  const centre=([.72,.78,.13,.25,.28,.8,.28,.23,.32,.28,.72,.26,.2,.72,.26,.72][b.stage]??.72)-focus*.003
   sky.material.uniforms.centre.value=centre
   const control=fordSiege(b)&&holdsFord(b)
   if(!still||ripples.lastFocus!==focus||ripples.lastWidth!==width||flags.length&&held!==control){
@@ -666,13 +729,13 @@ export function valley(scene){
   }
   groups.forEach((g,i)=>{
    const s=height/15
-   if(b.stage===1&&!b.camp&&height>=12){
+   if((b.stage===1||b.stage>=4&&b.stage<=8||b.stage===14)&&!b.camp&&height>=12){
     // On a tall phone, move the village up the hill without stretching
     // roofs, doors or the bell tower. Preserve the 1:4 camera pitch.
     // The near field shares the road's speed at its foot and approaches
     // the village's speed at the crest, in a single affine transform.
-    const vertical=i===1?1:i===2?(3.11*s-.97)/2.7:s
-    const lift=i===1?(s-1)*3.95:i===2?.97-.41*vertical:0
+    const vertical=i===1?1:i===2?b.level===3?s:(3.11*s-.97)/2.7:s
+    const lift=i===1?(s-1)*3.95:i===2&&b.level!==3?.97-.41*vertical:0
     const taper=i===2?.71/14:0
     const offset=i===2?-4.2*taper:i===1?.77:.93
     g.matrix.set(1,0,-taper*focus,offset*focus,0,vertical,(1-vertical)*.25,rise+lift,0,0,1,0,0,0,0,1)

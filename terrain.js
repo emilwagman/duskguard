@@ -11,9 +11,13 @@ const rand=n=>(Math.sin(n*72.743)*13573.92%1+1)%1
 const sides=[-1,1]
 // Westford starts with an open seam. Keep the route to the gate empty
 // and put the bright face at the end of the miner's actual downswing.
-function westfordSeam(draw,offset=0,fraction=1){
+function oreSeam(draw,offset=0,fraction=1,region=1){
  const scale=.54+.46*fraction
- const stone=[0x554c42,0x655a4e,0x7d7058]
+ const stone=[
+  [0x554c42,0x655a4e,0x7d7058],[0x3e5164,0x536473,0x8799a6],
+  [0x684338,0x805548,0xb48160],[0x41323c,0x58414b,0x805747],
+  [0x423843,0x584b56,0x746777]
+ ][region-1]
  const ore=[0xea9725,0xffc448,0xffdf7c]
  for(const [i,x,y,z,w,h,d] of [
   [0,-15.28,.208,.91,1.15,.61,.8],
@@ -164,13 +168,13 @@ export function terrain({draw,b,t,focus,width,height,light}){
  if(!b.pageant&&!b.camp&&red?.mineX&&right>10&&left<18.5){
   const home=red.loads<b.homeLoads
   const leftOver=home?1-red.loads/b.homeLoads:1-(red.loads-b.homeLoads)/b.roadLoads
-  if(leftOver>0)westfordSeam((i,c,x,y,z,w,h,d,r,a)=>draw(i,c,-x,y,z,w,h,d,-r,-a),16-red.mineX,leftOver)
+  if(leftOver>0)oreSeam((i,c,x,y,z,w,h,d,r,a)=>draw(i,c,-x,y,z,w,h,d,-r,-a),16-red.mineX,leftOver)
  }
  if(!b.pageant&&left<-10&&right>-18.5){
   const home=b.homeLoads&&!b.camp?Math.max(0,1-b.extracted/b.homeLoads):1
   if(home>0){
-   if(b.stage===1&&!b.camp)westfordSeam(draw,0,home)
+   if(!b.camp)oreSeam(draw,0,home,b.level)
    else mine(draw,snow,home)
-  }else if(b.oreLeft)westfordSeam(draw,b.mineX+16,b.oreLeft/b.roadLoads)
+  }else if(b.oreLeft)oreSeam(draw,b.mineX+16,b.oreLeft/b.roadLoads,b.level)
  }
 }

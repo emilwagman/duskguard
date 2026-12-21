@@ -116,10 +116,39 @@ export function skyline(stage,x,y,z,tri,pos,flags=[]){
   part(2,slate,0,1.763,0,.995,.9,.995)
   part(0,oak,0,2.273,0,.04,.249,.04)
   part(0,oak,0,2.318,0,.202,.036,.038)
- }else if(stage<7){
-  tower(0,0,stage===5?1.83:1.28,.68,stage!==4)
-  if(stage!==4)hall(-.66,.47,.86)
-  if(stage===6)tower(-1.22,0,1.04,.52)
+ }else if(stage===4){
+  // A timber lookout on a limestone foot with a pitched snow roof.
+  part(1,stone,0,.18,0,.96,1.04,.96)
+  for(const side of [-1,1]){
+   for(const axis of [-1,1])
+    part(0,oak,side*.314,1.03,axis*.27,.088,1.08,.088)
+   part(0,oak,0,.934,side*.27,.074,.92,.07,side*.76)
+   part(0,0x59748b,side*.24,1.75,0,.73,.11,.95,-side*.71)
+   part(0,0xf6f7ed,side*.24,1.825,0,.73,.078,1,-side*.71)
+  }
+  part(0,oak,0,1.22,0,.92,.106,.8)
+  part(0,0xad572b,0,1.34,0,.86,.166,.75)
+  part(0,oak,0,2.18,0,.038,.55,.038)
+  const flag=(a,b)=>new T.Vector3(x+a,y+2.43+b,z)
+  tri(flag(0,0),flag(0,-.27),flag(-.65,-.18),new T.Color(0xb22c1e),.08)
+ }else if(stage===5){
+  // The hospice has a steep roof, a belfry and lit upper windows.
+  hall(-.31,.86,1.5)
+  tower(.384,.05,1.67,.66)
+  for(let i=0;i<3;i++)part(0,0xffcb61,-.87+i*.31,.51,.334,.125,.23,.08)
+  part(0,oak,.384,2.4,.05,.05,.429,.04)
+  part(0,oak,.384,2.47,.05,.26,.046,.054)
+ }else if(stage===6){
+  // Twin gate towers straddle the road through North Pass.
+  for(const a of [-1,1]){
+   tower(a*.614,0,1.42,.61)
+   part(0,0x9a442c,a*.614,1.016,.271,.236,.524,.048)
+   part(0,cream,a*.614,1.02,.315,.044,.46,.026)
+  }
+  part(0,stone,0,.174,-.11,.94,1.24,.57)
+  part(0,0x182637,0,.163,.196,.48,.597,.061)
+  part(0,0x182637,0,.436,.196,.334,.334,.057,.785)
+  part(0,0xf4f3e7,0,.84,-.09,1,.106,.74)
  }else if(stage===7){
   // The salt merchants' toll house and walled approach.
   tower(-.43,0,1.08,.61,false)
@@ -278,6 +307,35 @@ export function skyline(stage,x,y,z,tri,pos,flags=[]){
    part(0,stone,1.49,.57,.13,.43,.16,.36)
   }
   pivot.source=pos.slice(pivot.start)
+ }else if(stage===14){
+  // Abbey west front. The tall nave, rose and paired lancets catch
+  // the last light against two dark flanking spires.
+  const lime=0xe6bf8c,glass=0x433456,lead=0x4b3b52
+  hall(0,.83,2.14,-.38)
+  for(const a of [-1,1]){
+   const cx=a*.79
+   part(0,lime,cx,.6,0,.446,1.67,.51)
+   part(0,cream,cx,1.37,0,.544,.11,.59)
+   part(2,lead,cx,1.79,0,.68,.78,.68)
+   for(const j of [-1,1])
+    part(0,glass,cx+j*.083,1.073,.269,.079,.297,.036)
+   part(0,lime,cx,.786,.265,.494,.066,.088)
+  }
+  part(0,lime,0,.56,.11,1.16,1.45,.49)
+  part(0,lime,0,1.253,.115,.803,.803,.45,.7854)
+  for(const a of [-1,1]){
+   part(0,lead,.295*a,1.562,.11,.91,.095,.64,-a*.786)
+   part(0,cream,a*.456,.55,.417,.093,1.49,.142)
+   part(0,glass,a*.163,.236,.375,.235,.63,.079)
+   part(0,glass,a*.163,.55,.375,.166,.166,.079,.7854)
+  }
+  for(let j=0;j<8;j++){
+   const a=j*Math.PI*.25
+   part(0,glass,.17*Math.cos(a),1.105+.17*Math.sin(a),.391,.158,.121,.061,a)
+  }
+  part(0,0xffbd56,0,1.105,.416,.145,.145,.081,.785)
+  part(0,lead,0,1.95,.11,.043,.343,.066)
+  part(0,lead,0,2.013,.11,.211,.045,.066)
  }else{
   hall(0,.96,2)
   tower(-.92,0,1.48,.57);tower(.92,0,1.48,.57)

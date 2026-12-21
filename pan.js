@@ -142,7 +142,8 @@ function companyFocus(b,width){
 }
 
 function guardPoint(b,width){
- const home=width<17?-17:-15
+ // Allow space beyond the point of the starting sword in tall portrait.
+ const home=width>=17?-15:b.stage>=3?Math.max(-17,-11.2-width*.5):-17
  if(width<25){
   // Let the player see the mine during setup. As the first attack
   // approaches, frame the defenders with room for incoming arrows.

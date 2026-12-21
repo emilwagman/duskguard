@@ -199,10 +199,10 @@ function belfry({b,draw,still,light}){
  const baseDraw=draw
  if(mine)draw=(k,c,a,y,l,...args)=>baseDraw(k,c,a,y+rise,l,...args)
  for(const side of [-1,1]){
-  draw(0,wood,x+side*.69,1.38,z,.15,2.76,.18)
+  draw(0,wood,x+side*.69,1.38-rise*.5,z,.15,2.76+rise,.18)
   draw(0,wood,x+side*.48,2.39,z,.11,.73,.11,-side*.73)
   draw(0,iron,x+side*.48,3.05,z,1.22,.13,1.12,-side*.51)
-  draw(0,0x746451,x+side*.69,.28,z,.37,.56,.46)
+  draw(0,0x746451,x+side*.69,.28-rise,z,.37,.56,.46)
  }
  draw(0,wood,x,2.69,z,1.86,.19,.22)
  const swing=open&&!still?.34*Math.sin(b.time*7):0

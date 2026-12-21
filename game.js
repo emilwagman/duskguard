@@ -14,7 +14,7 @@ import {installTouchGuard} from './touch.js'
 import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fieldObjective,marchCue,crossingOpen} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
-import {dress,bust,musterReport,saltLine,guardReturn,westfordCue,musterCue,patrolPrompt} from './hud.js'
+import {dress,bust,musterReport,saltLine,guardReturn,openingOrder,westfordCue,musterCue,patrolPrompt} from './hud.js'
 import {battle,firstShift,volleyCenter,minerLoad,mineReport,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
 import {fitting,forgePoints,equipRank,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
@@ -73,7 +73,7 @@ function icon(i){return '<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>
 const portrait=i=>'<span class="portrait-medal commander-'+i+'" aria-hidden="true"></span>'
 function briefing(){
  const intro=$('#banner')
- const orders=musterCue(b)?.label||(b.stage===1&&b.seam()?'Train swordsmen and take the red gate.':b.oath?oaths[b.level-1][1]:b.brief)
+ const orders=musterCue(b)?.label||(b.stage===1&&b.seam()?'Train swordsmen and take the red gate.':b.oath?oaths[b.level-1][1]:openingOrder(b))
  intro.textContent=orders
  timer=Infinity
 }

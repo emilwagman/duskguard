@@ -4,10 +4,10 @@ import * as T from './three.js'
 // and broken pavers use a separate color ramp for each part of the campaign.
 const surfaces=[
  ['#536233','#bd915d','#d5b279','#866545','#bcb299'],
- ['#d4dce0','#9e9c92','#c6beb1','#776c61','#eef3f6'],
- ['#b2a25f','#c4a479','#d9be91','#897052','#dfd1af'],
- ['#554f39','#705e49','#988060','#473e33','#9d917b'],
- ['#50533e','#928169','#b4a28a','#635854','#aea391']
+ ['#dce7ef','#96a7b5','#c1ccce','#59687b','#f4f7f8'],
+ ['#a69849','#c5a26b','#e2c98c','#927242','#fff2c6'],
+ ['#564334','#94644e','#ba805e','#523537','#cc9973'],
+ ['#62504a','#938273','#bdac94','#5b5050','#dac7a4']
 ]
 export function makeRoad(scene){
  const slab=document.createElement('canvas')
@@ -35,85 +35,115 @@ export function makeRoad(scene){
     ctx.beginPath();ctx.ellipse(x+j*W,y,rx,ry,angle,0,Math.PI*2);ctx.fill()
    }
   }
-  ctx.globalAlpha=1
-  ctx.fillStyle=turf;ctx.fillRect(0,0,W,H)
-  const rut=(x,n)=>256+n*64+7*Math.sin(x*Math.PI/256)+4*Math.cos(x*Math.PI/128+1)
-  for(let n=0;n<3;n++){
-   ctx.fillStyle=[dirt,mud,dry][n]
-   ctx.globalAlpha=[1,.27,.54][n]
+  // At portrait size an entire road is about 60 pixels deep. Give each
+  // brush mark enough depth to survive the oblique projection and mipmaps.
+  const winter=level===2,coast=level===3,forge=level===4,royal=level===5
+  const turn=2*Math.PI/W
+  const rut=(x,n)=>256+n*69+8*Math.sin(x*turn*2)+4*Math.cos(x*turn*3+1)
+  function polygon(color,alpha,points,dx=0){
+   ctx.globalAlpha=alpha;ctx.fillStyle=color
    ctx.beginPath()
-   for(const s of [-1,1])for(let i=0;i<=128;i++){
-    const x=s>0?W-i*8:i*8
-    ctx.lineTo(x,rut(x,0)+s*(157-17*n+rand()*22))
-   }
+   for(const [x,y] of points)ctx.lineTo(x+dx,y)
    ctx.closePath();ctx.fill()
   }
-  // Patchy exposed loam, with the largest areas blending into the shoulder.
-  for(let i=0;i<1950;i++){
-   const x=rand()*W,y=rand()*H
-   ctx.globalAlpha=.05+rand()*.21
-   const c=Math.abs(y-rut(x,0))>152?(i%4?turf:rock):[dry,dirt,mud,dry][i%4]
-   oval(c,x,y,3+rand()*28,1+rand()*11,rand()-.5)
+  // Pair the last sample with the first so the silhouettes wrap exactly.
+  function ribbon(color,alpha,center,radius,rough){
+   const left=[],right=[]
+   for(let i=0;i<96;i++){
+    const x=i*W/96,y=center(x),r=radius(x)
+    left.push([x,y-r+rough*(rand()-.5)])
+    right.push([x,y+r+rough*(rand()-.5)])
+   }
+   left.push([W,left[0][1]]);right.push([W,right[0][1]])
+   polygon(color,alpha,left.concat(right.reverse()))
   }
-  if(level===5){
-   // The approach to the capital is roughly paved, worn and partly silted up.
-   for(let row=0;row<12;row++){
-    const y=70+row*31
-    for(let i=0;i<19;i++){
-     const x=(i+(row%2)*.5)*W/19,w=W/19-2
-     ctx.globalAlpha=.46
-     ctx.fillStyle=mud;ctx.fillRect(x,y,w,30)
-     ctx.fillStyle=rand()<.52?rock:dry;ctx.fillRect(x+1,y+1,w-2,27)
-     ctx.fillStyle=rock;ctx.fillRect(x+2,y+2,w-5,2)
-     if(rand()<.21)oval(dirt,x,y,46,16)
+  const vergeWidth=x=>169+11*Math.cos(3*x*turn)+7*Math.sin(7*x*turn)
+  ctx.globalAlpha=1;ctx.fillStyle=turf;ctx.fillRect(0,0,W,H)
+  if(royal){
+   // Cut limestone flags, with small clipped corners and bevels.
+   // Keep the joints thin on the walking surface and wider at the coping.
+   ctx.fillStyle=mud;ctx.fillRect(0,12,W,H-24)
+   function sett(x,y,w,h,edge){
+    const c=3+rand()*5
+    const points=[[x+c,y],[x+w-6,y],[x+w,y+5],[x+w,y+h-c],
+     [x+w-c,y+h],[x+5,y+h],[x,y+h-5],[x,y+c]]
+    const body=rand()>.42?dry:rock,alpha=edge?.81:.47+rand()*.21
+    for(const dx of x+w>W?[0,-W]:[0]){
+     polygon(body,alpha,points,dx)
+     polygon(rock,edge?.85:.56,[[x+c,y],[x+w-6,y],[x+w-9,y+5],[x+7,y+6]],dx)
+     polygon(mud,.37,[[x+2,y+h-6],[x+w,y+h-10],[x+w-c,y+h],[x+5,y+h]],dx)
     }
    }
-  }
-  for(const s of [-1,1])for(let i=0;i<260;i++){
-   const x=rand()*W, y=rut(x,s)+rand()*3
-   ctx.globalAlpha=.08+rand()*.14
-   oval(mud,x,y,5+rand()*35,2+rand()*5)
-   oval(dry,x,y+7,2+rand()*19,1+rand()*2)
-  }
-  for(let i=0;i<7400;i++){
-   const x=rand()*W,y=rand()*H,outside=Math.abs(y-rut(x,0))>148
-   ctx.globalAlpha=.25+rand()*.47
-   if(outside){
-    const c=level===2?rock:i%2?turf:mud
-    oval(c,x,y,1+rand()*6,1+rand()*1.5,rand()-.8)
-   }else{
-    const r=.35+rand()**3*3
-    oval(mud,x,y+r*.73,r*1.35,r*.77)
-    oval(i%2?rock:dry,x,y,r*1.12,r*.63)
-   }
-  }
-  // Scuffed boot prints and shallow puddles collect in the older cart tracks.
-  // Bake these into the regional tile once instead of spawning mesh decals.
-  if(level===2||level===4){
    for(let j=0;j<7;j++){
-    const x=rand()*W,y=rut(x,j%2?-1:1)+rand()*28-14
-    const radius=22+rand()*39
-    ctx.globalAlpha=.6
-    oval(mud,x,y,radius+4,15)
-    oval(level===2?'#aab9c5':'#687171',x,y,radius,12)
-    ctx.globalAlpha=.49
-    oval('#d9c7aa',x-radius*.2,y+5,radius*.48,1.43)
-    oval('#b3bfc7',x+radius*.4,y-4,radius*.31,1.19)
+    const width=W/(j%2?10:9)
+    for(let i=0;i<(j%2?10:9);i++)sett((i+.5*(j%2))*width,68+j*54,width-2,52,false)
+   }
+   for(let i=0;i<16;i++)for(const y of [15,449])sett(i*64,y,61,48,true)
+   // Dust softens the coursing where the boots fall.
+   ribbon(dirt,.39,x=>rut(x,0),x=>129+7*Math.cos(x*turn*3),22)
+  }else{
+   ribbon(mud,.63,x=>rut(x,0),x=>vergeWidth(x)+16,23)
+   ribbon(dirt,1,x=>rut(x,0),vergeWidth,17)
+   ribbon(dry,.47,x=>rut(x,0),x=>vergeWidth(x)-27,23)
+   for(const side of [-1,1]){
+    const edge=x=>rut(x,0)+side*(vergeWidth(x)+22)
+    if(winter){
+     ribbon('#7492b2',.68,edge,x=>22+9*Math.sin(x*turn*6),12)
+     ribbon(rock,.96,x=>edge(x)+side*21,x=>20+8*Math.cos(x*turn*5),15)
+    }else if(coast){
+     ribbon('#f2ce86',.73,edge,x=>24+12*Math.sin(x*turn*4),18)
+     ribbon(rock,.49,x=>edge(x)-side*16,x=>7+5*Math.sin(x*turn*3),8)
+    }else if(forge){
+     ribbon('#432e34',.73,edge,x=>23+11*Math.cos(x*turn*7),27)
+    }
+    const track=x=>rut(x,side)
+    ribbon(mud,winter?.34:.27,track,x=>10+4*Math.sin(x*turn*3),7)
+    ribbon(rock,winter?.63:.36,x=>track(x)+15,x=>3+2*Math.cos(x*turn*7),5)
    }
   }
-  for(let n=0;n<3;n++)for(let j=0;j<29;j++){
-   const x=j*W/29+rand()*7,y=rut(x,n-1)+(j%2?7:-7)+13*Math.cos(x*.018)
+  // Long, sparse strokes at the scale of a boot, concentrated at the
+  // two shoulders. Leave the strip under the unit silhouettes quiet.
+  for(let i=0;i<850;i++){
+   const x=rand()*W,y=rand()*H
+   const outer=Math.abs(y-rut(x,0))>145
+   ctx.globalAlpha=outer?.12+rand()*.23:.04+rand()*.10
+   const color=outer&&!royal?[turf,rock,mud][i%3]:[dry,dirt,mud,rock][i%4]
+   oval(color,x,y,5+rand()*31,2+rand()*10,(rand()-.5)*.49)
+  }
+  if(winter||forge){
+   // Broken reflections in the sunken wheel tracks. On the pass, a
+   // chalky frost edge encloses the ice. Forge pools catch furnace light.
+   for(let i=0;i<6;i++){
+    const x=74+165*i+rand()*32,y=rut(x,i%2?1:-1),r=36+rand()*34
+    ctx.globalAlpha=.58
+    oval(mud,x,y,r+3,17)
+    oval(winter?'#aecde1':'#4a464b',x,y,r,14)
+    ctx.globalAlpha=.81
+    oval(winter?rock:'#f4aa67',x-r*.24,y+6,r*.47,3)
+    oval(winter?'#dcebf7':'#9e7d6d',x+r*.34,y-5,r*.32,2)
+   }
+  }
+  for(let j=0;j<400;j++){
+   const x=rand()*W,side=rand()<.5?-1:1
+   const y=rut(x,0)+side*(118+rand()*109),r=1+rand()**3*6
+   ctx.globalAlpha=royal?.18:.47
+   oval(mud,x,y+r*.73,r*1.35,r*.95)
+   oval(j%2?rock:dry,x,y,r*1.12,r*.8)
+  }
+  for(let j=0;j<26;j++){
+   const x=j*W/26+rand()*7,y=rut(x,0)+(j%2?10:-10)+22*Math.cos(x*turn*3)
    const tilt=(j%2?1:-1)*.172
-   ctx.globalAlpha=level===5?.09:.21
-   oval(mud,x,y,8,4,tilt)
-   oval(mud,x-11,y-10*tilt,3,3.8,tilt)
-   ctx.globalAlpha=.13
-   oval(rock,x,y-3,6,.83,tilt)
+   ctx.globalAlpha=royal?.095:winter?.32:.21
+   oval(mud,x,y,8,6,tilt)
+   oval(mud,x-11,y-10*tilt,3,5.8,tilt)
+   ctx.globalAlpha=.26
+   oval(rock,x,y-5,6,1.9,tilt)
   }
   ctx.globalAlpha=1
   const shade=ctx.createLinearGradient(0,0,0,H)
   shade.addColorStop(0,'#151c2790');shade.addColorStop(.24,'#25211d0a')
-  shade.addColorStop(.63,'#ffe7b514');shade.addColorStop(1,'#11161b7a')
+  shade.addColorStop(.63,winter?'#fff9ee23':'#ffe7b514')
+  shade.addColorStop(.82,'#1b142011');shade.addColorStop(1,'#11161b6a')
   ctx.fillStyle=shade;ctx.fillRect(0,0,W,H)
   map.needsUpdate=true
  }
@@ -126,8 +156,8 @@ export function bankGeometry(level){
  const ramp=[
   [0x9ca14b,0x646e32,0x443626,0x644631,0x43332a,0x231e21,0x141820],
   [0xf1f6ff,0xb4c6d6,0x596573,0x4e5060,0x424556,0x2d3041,0x171d2d],
-  [0xc6ad55,0x88713b,0x5c432c,0x80563b,0x52382d,0x2d2226,0x181b27],
-  [0x9c7545,0x675137,0x36292a,0x553836,0x392c30,0x241f26,0x141720],
+  [0xd3be76,0xa38a4a,0x866344,0xb38a5b,0x795640,0x42343a,0x181b27],
+  [0xa45334,0x683e33,0x3f2729,0x713b33,0x452a2f,0x281e27,0x141720],
   [0x847451,0x555032,0x43342e,0x584341,0x3c3033,0x24202b,0x161824]
  ][level-1].map(hex=>new T.Color(hex))
  const pos=[],rgb=[]
@@ -158,7 +188,16 @@ export function bankGeometry(level){
    tri(last[i-1],row[i],last[i],lit*(.72+.35*next()))
   }
   last=row
-  if(level!==2&&next()<.21+.53*wave){
+  if(level===2&&next()<.063){
+   // Slender ice gathering where the broken cap projects over the bank.
+   for(let j=0;j<3;j++){
+    const dx=x+j*.124,r=.047+next()*.048,h=.17+next()*.36
+    const tip=[dx+.015,lip-h,z+.19,ramp[1]],ridge=[dx,lip-.052,z+.14,ramp[0]]
+    tri([dx-r,lip-.064,z+.08,ramp[1]],ridge,tip,.76)
+    tri(ridge,[dx+r,lip-.047,z+.08,ramp[1]],tip,1.04)
+   }
+  }
+  if(level!==2&&next()<(level===4?.13:.21+.53*wave)){
    for(let i=0;i<5;i++){
     const dx=x+next()*.25,h=.05+.18*next(),lean=.22*(next()-.34)
     tri([dx-.035,lip-.04,z-.04,ramp[1]],[dx+.035,lip-.04,z-.04,ramp[1]],[dx+lean,lip+h,z-.02,ramp[0]],.54+.51*next())

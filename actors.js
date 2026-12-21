@@ -189,6 +189,14 @@ function ranks(b){
         if(cost<best){best=cost;p.slotX=x;p.slotZ=z}
       }
     }
+    // Clear the seam for the first swing. Ease into the marching files
+    // when the first two fighters step away from their starting spots.
+    if(b.stage>=2&&u.side===1&&!b.camp&&!b.pageant&&!chosen&&!selected&&b.time<2){
+      const offset=u.type===2?.71:u.type===1?.26:0
+      const start=u.type===2?-15:-13
+      const blend=1-smooth(Math.max(b.time/2,Math.abs(u.x-start)))
+      p.slotX+=(start+offset-p.slotX)*blend
+    }
     // Give direct control the nearest file, inside the edge of the road.
     if(u===selected||u===marked||knight?.vanguard&&duel(u))p.slotZ=2.42
     // Keep a newly led bowman under the finger while he fires in place.
@@ -237,7 +245,7 @@ function workFiles(b,side=1){
   const crew=b.units.filter(u=>u.type===0&&u.side===side&&u.x*side<-11.8&&!u.nell)
   // Keep the first worker on the camera side of the wheelbarrow.
   // At the gate he must be in front of the arch, not inside the tower.
-  if(crew.length===1&&(side<0||b.stage===1)&&!b.camp&&!b.pageant){
+  if(crew.length===1&&!b.camp&&!b.pageant){
     const u=crew[0],p=formation.get(u)
     const atRock=side===1?clamp(-u.z*.32,0,.52)*smooth(b.time/2):0
     p.slotX=u.x-side*(.68-atRock)*smooth((side*u.x+19.7)/3)
@@ -249,7 +257,7 @@ function workFiles(b,side=1){
   // Two workers shuttle past one another between the gate and the seam.
   // Reserve the near track for the first miner. The second steps up to
   // the rock once clear of the crossing, then returns by the back track.
-  if(side===1&&crew.length===2&&b.stage===1&&!b.camp&&!b.pageant&&b.order!==0&&
+  if(side===1&&crew.length===2&&!b.camp&&!b.pageant&&b.order!==0&&
      !b.units.some(v=>v.type&&v.hp>0&&v.x<b.mineX-.75)){
     const [first,second]=crew
     const gap=Math.abs(second.x-first.x)
@@ -514,39 +522,63 @@ function towerCap(piece,level,x,h,t){
     return h+.75
   }
   if(level===2){
-    // The snow line ends at an exposed dark band of slate.
-    ring(0x384554,.63,2.17,.155)
-    roof(0x374658,.69,2.46,1.23)
-    roof(0xe4eff7,.89,2.15,1.055)
-    return h+1.24
+    // Snow lies over slate. Break the drift at the sunward edge of the
+    // eaves and leave a band of exposed shingles beneath the white cap.
+    ring(0x263344,.609,2.13,.14)
+    ring(0x485b71,.718,2.29,.104)
+    roof(0x2d405b,.763,2.61,1.34)
+    roof(0xe4eff7,.989,2.248,1.149)
+    for(const dir of sides){
+      piece(1,0xc0d8e6,x+dir*.53,h+.982,.818,.51,.159,.337,.085*dir)
+      piece(2,0xb5ccda,x+dir*.838,h+.55,.718,.113,.43,.128,Math.PI)
+    }
+    ring(0x263344,2.057,.196,.189)
+    return h+1.62
   }
   if(level===3){
+    // The sea watch keeps its parapet uncovered. Greened bronze and
+    // chalk ledges frame an iron brazier above the battlements.
+    ring(0x255e62,.164,2.137,.142)
+    ring(0xe5cc98,.259,2.143,.061)
     ring(0x514539,.58,1.13,.28)
     ring(iron,.779,1.39,.18)
-    const flare=.06*Math.sin(t*7+x)
-    piece(7,0xff842b,x,h+1.07,0,.79,.96+flare,.78,.13)
-    piece(7,0xffdb76,x+.08,h+1.16,.27,.39,.79-flare,.36,-.18)
+    const flare=.09*Math.sin(t*7+x),lean=.14*Math.sin(t*4.3+x)
+    piece(7,0xe85220,x,h+1.071,0,.794,.717+flare,.78,.13)
+    piece(7,0xff912e,x+.125,h+1.335,.11,.39,.81-flare,.46,-.24+lean)
+    piece(7,0xffad39,x-.202,h+1.231,.12,.343,.605+flare,.39,.2+lean)
+    piece(7,0xffe98a,x-.013,h+1.131,.314,.375,.63-flare,.354,-.128+lean)
     for(const dir of sides)piece(0,iron,x+.44*dir,h+.957,.27,.086,.51,.09,-dir*.22)
     return null
   }
   if(level===4){
-    ring(iron,.226,2.146,.24)
+    // A projecting gallery of charred oak. Three warm slit windows sit
+    // below a broad iron hood with a copper lip.
+    ring(iron,.219,2.146,.21)
     ring(0x97633a,.085,2.15,.059)
-    for(let i=-2;i<=2;i++){
-      const angle=i*Math.PI/6
-      piece(1,brass,x+1.03*Math.sin(angle),h+.22,1.03*Math.cos(angle),.109)
+    ring(0x362a27,.523,1.961,.453)
+    for(let i=-1;i<=1;i++){
+      const angle=i*Math.PI/4
+      const dx=Math.sin(angle),dz=Math.cos(angle)
+      piece(0,0x211c22,x+.914*dx,h+.521,.914*dz,.408,.295,.042,0,angle)
+      piece(5,0xff9a41,x+.942*dx,h+.524,.942*dz,.236,.174,.028,0,angle)
+      piece(0,iron,x+.969*dx,h+.532,.969*dz,.047,.224,.043,0,angle)
+      piece(1,brass,x+1.03*dx,h+.216,1.03*dz,.109)
     }
-    return h+.38
+    ring(0x9d522d,.763,2.293,.103)
+    roof(0x33303c,.802,2.533,.611)
+    ring(0x584237,1.207,1.134,.17)
+    ring(iron,1.357,1.243,.146)
+    return h+.981
   }
   if(level===5){
     // Gilt collars and a stepped canopy on the Marshal's watchtowers.
     ring(0x342e3a,.64,2.11,.16)
     ring(gilt,.74,2.158,.052)
-    roof(0x413b4f,.76,2.33,.68)
-    ring(brass,1.087,1.24,.083)
-    roof(0x332f46,1.11,1.32,.68)
-    piece(1,gilt,x,h+1.76,0,.175)
-    return h+1.14
+    roof(0x384064,.76,2.33,.68)
+    ring(brass,1.115,1.371,.107)
+    roof(0x272c51,1.161,1.308,.923)
+    piece(1,gilt,x,h+2.076,0,.186)
+    return h+1.606
   }
   return h+.334
 }
@@ -574,7 +606,9 @@ function receiving(b,gate){
 }
 function gatehouse({b,draw,t,still},u){
   const {x,side:s}=u,{coat,ink,silk,meter}=team(s),hp=clamp(u.hp/u.max)
-  const arms=insignia(b,s),level=s<0?b.level:0
+  // Both sides build with local materials. Retain the original blue
+  // castle and the red shingle gallery in the first three battles.
+  const arms=insignia(b,s),level=s<0||b.level>=2?b.level:0
   const masonry=coursesByMarch[level]||stones
   const wind=still?0:t
   const z=-2.65
@@ -666,6 +700,11 @@ function gatehouse({b,draw,t,still},u){
   block(0x49443e,0,3.3,.52,3.12,.117,.59)
   block(masonry[2],0,3.414,.52,3.14,.104,.66)
   for(let j=-2;j<3;j++)if(hp>.34||j!==0)block(masonry[j+2],j*.57,3.67,.51,.32,.412,.48)
+  if(level===2&&hp>.34){
+    // Banked snow behind the merlons, clear of the arch and meters.
+    block(0xbdd7dd,0,3.519,.375,2.54,.114,.457)
+    for(let j=-2;j<=2;j++)block(0xecf4f3,j*.57,3.9,.51,.359,.081,.517)
+  }
   // Four watchmen peer through the four gaps. They duck behind
   // the parapet in sequence as the horn calls them down to the gate.
   if(s<0&&hp&&b.stage===1&&b.difficulty&&!b.daily&&!b.watch&&!b.oath&&!u.spent&&!u.empty){
@@ -720,13 +759,16 @@ function gatehouse({b,draw,t,still},u){
         if(broken&&j%3===0)continue
         const dx=Math.sin(angle),dz=Math.cos(angle)
         piece(0,masonry[1],tx+dx*.811,top-.119,dz*.811,.238,.446,.238,0,angle)
-        if(!broken&&level===1)continue
+        if(!broken&&(level===1||level===4))continue
         piece(0,masonry[(j+2)%5],tx+dx*.799,top+.387,dz*.799,.398,.44,.391,0,angle)
         piece(0,masonry[2],tx+dx*.799,top+.638,dz*.799,.444,.087,.433,0,angle)
       }
       if(!broken){
         const pole=towerCap(piece,level,tx,top,wind)
         if(pole!==null)standard(tx,pole,-s)
+        // The coastal beacon needs the centre of the roof. Fly the
+        // blue standard from the western rim, clear of the fire.
+        else if(s===1)standard(tx-.858,top+.636,-s)
         // The tall hanging surcoat matches the shields in the front rank.
         piece(0,hide,tx,3.22,.932,.98,.085,.092)
         piece(0,ink,tx,2.42,.911,.82,1.47,.103)
@@ -971,8 +1013,20 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const free=!b.pageant&&!still&&!portrait&&!b.camp&&!b.result&&u.side===1&&!u.lookout&&!u.caller&&
     !winding&&!bound&&!aimed&&!awarded&&elapsed>.58&&wounded>.45&&blocked>.38&&driven>.58
   const rest=free&&(blade||ranger)?p.quiet*p.rest*(1-pace)*(1-p.ready):0
-  const check=(b.time+phase*1.41)%7.8
-  const inspect=blade?rest*smooth((check-2)/.59)*(1-smooth((check-3.15)/.55)):0
+  // The field clock still runs before the first order. Stagger the
+  // inspections by file, including the first levy waiting by the mine.
+  const check=(t+phase*1.41)%(7.8+.77*Math.sin(phase*1.37))
+  const attending=u!==selected&&!b.warning&&!b.fitting&&!b.rehearsing
+  const inspect=blade&&attending?rest*smooth((check-2)/.59)*(1-smooth((check-3.15)/.55)):0
+  // Run two fingers up the string, feel its tension, then return to
+  // the nocking point. Keep the bow low so this cannot read as a shot.
+  const watch=(t+phase*1.87)%(8.9+1.06*Math.sin(phase*.69))
+  const checking=ranger&&attending&&!u.warden?rest*(1-(p.crouch||0)):0
+  const stringCheck=checking*smooth((watch-.96)/.57)*(1-smooth((watch-2.06)/.66))
+  const pinch=stringCheck*smooth((watch-1.49)/.23)*(1-smooth((watch-1.81)/.26))
+  const glance=checking*smooth((watch-.72)/.28)*(1-smooth((watch-2.18)/.5))
+  const survey=working&&miner&&free&&attending&&!u.load&&!u.moving&&b.time<.22?
+    p.quiet*p.rest*(1-smooth(b.time/.22))*smooth((check-3.2)/.54)*(1-smooth((check-4.88)/.56)):0
   const ease=(rest-inspect)*(.86+.14*Math.sin(b.time*1.8+phase))
   const advanceAge=b.time-p.advanceAt
   const rally=free&&blade?p.quiet*smooth(advanceAge/.19)*(1-smooth((advanceAge-.29)/.34))*(1-p.ready):0
@@ -1020,7 +1074,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const tipPack=Math.sin(Math.PI*unload)
   const catchLoad=working&&u.load&&!still?Math.sin(Math.PI*clamp((haul-.38)/.23)):0
   const weightShift=working&&u.load&&!still?smooth(haul/.42)*(1-smooth(unload)):0
-  const posture=.09*weightShift+.22*tipPack+.083*catchLoad+atEase*(miner?.066:levy?.048:ranger?-.057:0)
+  const posture=.09*weightShift+.22*tipPack+.083*catchLoad+.084*stringCheck+.07*survey+atEase*(miner?.066:levy?.048:ranger?-.057:0)
   const torso=posture-rock*.49-.191*rebound-.112*stop+.079*inspect-.064*ease-.11*rally+.26*slump-.084*pump+.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
   const lean=hipX+torso
   const bob=-.095*catchLoad-.065*tipPack-.036*weightShift+(miner?-.107:ranger?.047:levy?-.038:0)*atEase+.075*pump-.21*slump-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
@@ -1178,13 +1232,23 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     }
   }else{
     // Exaggerated profiles. The jaw, nose and brow face the opposing line.
-    const nod=-.071*inspect+.042*rally+.024*step+.016*breath+.055*wind-.032*hit
+    // Pivot head, cap and expression together around the neck. The
+    // eyes lead the hand down, then follow it up the bowstring.
+    const pitch=-.16*inspect-.33*glance+.22*stringCheck-.29*survey
+    const cosine=Math.cos(pitch),sine=Math.sin(pitch)
+    const nod=-.071*inspect-.048*glance-.053*survey+.042*rally+.024*step+.016*breath+.055*wind-.032*hit
     const cx=headX,cy=headY+nod
     const beard=axe||miner||!ranger&&(style===1||style===3)
     // Keep eyes legible at landscape height. Scale the head about
     // the collar without moving the hands, the quiver or the backpack.
     function face(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
       const size=armored?1.18:miner?1.21:1.27
+      if(pitch){
+        const x=a-cx,v=y-cy+.23
+        a=cx+x*cosine-v*sine
+        y=cy-.23+x*sine+v*cosine
+        r+=pitch
+      }
       part(i,c,cx+(a-cx)*size,cy+(y-cy+.23)*size-.23,l*size,w*size,h*size,d*size,r,turn)
       // A turning miner has two cheeks. Keep both eyes visible head-on.
       if(working&&l>.1&&ca<.78)
@@ -1196,7 +1260,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     // Equipment previews hold their pose indefinitely, including at t=0.
     const blink=!still&&!b.fitting&&(damage>.58||((t+1.2+phase*1.7)%4.13<.106&&wind<.12))
     // A light crescent stays behind the pupil as the brow tilts on the draw.
-    const gaze=wind*.018-.021*slump
+    const gaze=wind*.018-.021*slump-.029*glance+.016*stringCheck-.024*survey-.012*inspect
     face(1,0xfff0cc,cx+.136,cy+.003+gaze,.227,.153,blink?.018:.135,.057)
     face(1,0x21181a,cx+.167,cy+.005+gaze,.257,blink?.141:.093,blink?.029:.116,.048,-.066)
     face(1,0xdc8457,cx+.041,cy-.061,.236,.093,.055,.035)
@@ -1322,8 +1386,9 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const dx=Math.sin(angle),dy=Math.cos(angle)
   const drawstring=(1-settle)*(aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045))
   const raised=(1-settle)*(aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit)
-  const bowX=-.155*ease+.744+lean+.045*raised-.064*sweep,bowY=shoulder-.19*ease+.57*pump-.19*slump+.119*crouch-.211+.229*raised
-  const nock=bowX-.276-drawstring*.45
+  const bowX=.053*stringCheck-.155*ease+.744+lean+.045*raised-.064*sweep,bowY=shoulder-.19*ease+.57*pump-.19*slump+.119*crouch-.211+.229*raised
+  const nock=bowX-.276-drawstring*.45-.062*pinch
+  const fingers=bowY+.294*stringCheck
   function arm(a,hx,hy){
     const l=a*.269
     const ux=hx-lean,uy=hy-shoulder,span=Math.max(.001,Math.hypot(ux,uy))
@@ -1358,7 +1423,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     arm(1,shieldX,shieldY)
   }else{
     if(salute>0)arm(1,gx+(headX+.205-gx)*salute,gy+(headY+.252-gy)*salute)
-    else arm(1,ranger?nock:gx,ranger?bowY:gy)
+    else arm(1,ranger?nock:gx,ranger?fingers:gy)
     if(miner||heavy||axe)arm(-1,gx+.202*dx,gy+.202*dy)
     else if(ranger)arm(-1,bowX,bowY)
     else if(horn){
@@ -1401,7 +1466,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       link(0,oak,bowX-inner,my,tip,ey,.266,.072)
       if(weapon)link(0,weapon>=2?gilt:edge,bowX-inner,my,tip,ey,.269,.093)
       if(weapon===3)part(1,gilt,tip,ey,.266,.12)
-      link(0,0xeee0bf,tip,ey,nock,bowY,a>0?.102:.283,.019)
+      link(0,0xeee0bf,tip,ey,nock,fingers,a>0?.102:.283,.019)
     }
     if((aimed||winding)&&drawstring>.02){
       link(0,oak,nock,bowY,nock+.98,bowY,.326,.032)

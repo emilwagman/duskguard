@@ -594,7 +594,7 @@ function siege(b,t){
   pitch(b.bases[1],t)
   for(const u of b.units)if(u.ram)pitch(u,t)
  }
- if(b.mineX===-16&&b.stage!==1){
+ if(b.camp&&b.mineX===-16){
   shadow(-16.38,-2.61,4.43,2.77)
   shadow(-15.01,-1.06,2.16,1.11)
  }

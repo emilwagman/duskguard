@@ -239,6 +239,25 @@ export function guardReturn(b){
  }else if(guards.some(u=>u.x<=1)&&!b.bases[0].spent)
   return {order:0,label:'Fall back to draw guards closer'}
 }
+// Keep the initial instruction above the skyline. Live cues and
+// the full battle report cover the subsequent steps.
+export function openingOrder(b){
+ if(!b.difficulty||b.watch||b.oath||b.daily)return b.brief
+ return ({
+  4:'Train a Spearman to stop the Knight.',
+  5:'Keep two guards for the wagon.',
+  6:'Save Volley for the Archers at 20s.',
+  7:'Send two fighters past the flag.',
+  8:'Save ◆345 for a Knight.',
+  9:'Take the port before the tide.',
+  10:'Guard the mine with an Archer.',
+  11:'Burn the ram or send a Knight.',
+  12:'Roll logs under the rams.',
+  13:'Hold the far bank with two fighters.',
+  14:'Send two past the abbey flag.',
+  15:'Guard the mine before expanding.'
+ })[b.stage]||b.brief
+}
 export function westfordCue(b){
  if(b.stage!==1||b.daily||b.watch||b.oath||b.result||b.selected||b.warning||b.order!==1||b.regroup)return
  const swords=b.units.filter(u=>u.side===1&&u.type===1&&u.hp>0)
