@@ -261,3 +261,11 @@
 #hud #manual #strike[data-aim=free]{color:#ffe7c7;background:linear-gradient(#84402c,#491710)}
 #hud #return-line{position:absolute;top:calc(var(--top) + 10px);left:0;width:46px;height:44px;font:24px/1 system-ui;color:var(--gold);transform:rotate(180deg);transition:none}
 #hud #return-line.east{left:auto;right:0;transform:none}
+#hud #map .clash{
+ top:50%;transform:translate(-50%,-50%);width:18px;height:18px;z-index:2;
+ background:#38150d;border:1px solid #ffc571;border-radius:50%;
+ box-shadow:0 0 5px #e77328;color:#fff4bb
+}
+#hud #map .clash::after{
+ content:'⚔︎';display:block;text-align:center;font:700 14px/16px Georgia,serif
+}

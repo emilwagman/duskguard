@@ -7,7 +7,7 @@ export function scoutStrip(container){
   node.className=cls;container.append(node)
   return node
  }
- const flag=layer('flag'),danger=layer('danger-zone'),boxes=[],camera=layer('lens')
+ const flag=layer('flag'),danger=layer('danger-zone'),clash=layer('clash'),boxes=[],camera=layer('lens')
  let count=0
  const pct=x=>Math.round(x*10000/52)/100+'%'
  const place=(node,x)=>node.style.left=pct(x+26)
@@ -29,10 +29,40 @@ export function scoutStrip(container){
   flag.hidden=!(fordSiege(b)||b.crossing&&!b.sent)
   danger.hidden=!(b.warning>0)
   if(!danger.hidden)place(danger,b.targetX-5)
+  const fight=offscreenClash(b,focus,width)
+  clash.hidden=fight==null
+  if(!clash.hidden)place(clash,fight)
   count=0
   b.bases.forEach(marker);b.units.forEach(marker)
   for(let i=count;i<boxes.length;i++)if(!boxes[i].hidden)boxes[i].hidden=true
   place(camera,width>=52?-26:focus-width/2)
   camera.style.width=pct(Math.min(52,width))
+  return fight
  }
+}
+
+// Map markers use world coordinates. Clamp the camera only after locating
+// the tap, and leave continuous drags free of snapping.
+export function scoutTarget(t,width,pixels,clash){
+ const x=(t-.5)*52,limit=Math.max(0,26-width/2)
+ const snap=clash!=null&&Math.abs(x-clash)*pixels/52<=12
+ return Math.max(-limit,Math.min(limit,snap?clash:x))
+}
+
+// Count recently hit soldiers near each impact. Prefer the larger battle,
+// then the latest hit. Don't mark troops merely passing each other.
+export function offscreenClash(b,focus,width){
+ if(b.result||width>=52)return null
+ let best=null,score=0
+ for(const u of b.units){
+  if(u.hp<=0||!(b.time-u.flash<=1.5)||Math.abs(u.x-focus)<=width/2)continue
+  let nearby=0
+  for(const v of b.units){
+   if(v.hp>0&&b.time-v.flash<=1.5&&Math.abs(u.x-v.x)<=3)nearby++
+  }
+  if(nearby>score||nearby===score&&u.flash>best.flash){
+   best=u;score=nearby
+  }
+ }
+ return best?.x??null
 }

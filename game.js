@@ -2,7 +2,7 @@ import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl} from './aim.js'
 import {liveRate,commitAim,aimedSkills} from './contact.js'
-import {scoutStrip} from './scout.js'
+import {scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
 import {hint as terrainHint} from './terrainRules.js'
@@ -205,7 +205,7 @@ function guide(back,section=0){
  const pages=[
   [
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
-   ['Command the line','Hold at the front. Fall back to the gate. Flick to scout, tap to brake. Tap the edge arrow to follow again.'],
+   ['Command the line','Hold at the front. Fall back to the gate. Flick to scout. Tap crossed swords on the map to see a fight, or the edge arrow to follow again.'],
    ['Time a parry','Switch to Hold just before impact. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
   ],[],
@@ -583,20 +583,19 @@ canvas.onpointerup=e=>{
 }
 canvas.onlostpointercapture=pan.lose
 const plaque=$('#title')
-function scrub(e){
+let clashX=null
+function scrub(e,tap=false){
  if(!playing&&timer===Infinity)timer=.12
  const strip=$('#map').getBoundingClientRect()
  const t=Math.max(0,Math.min(1,(e.clientX-strip.left)/strip.width))
- // Map the whole gesture to the usable range, including the two ends.
- const span=Math.max(0,52-position().width)
- scout((t-.5)*span)
+ scout(scoutTarget(t,position().width,strip.width,tap?clashX:null))
  next=0
 }
 plaque.onpointerdown=e=>{
  if(!e.isPrimary||b.result)return
  pan.cancel()
  plaque.setPointerCapture(e.pointerId)
- scrub(e)
+ scrub(e,true)
 }
 plaque.onpointermove=e=>{if(plaque.hasPointerCapture(e.pointerId))scrub(e)}
 document.onvisibilitychange=()=>{if(document.hidden&&visible&&!splash.open&&playing&&!panel.open&&!map.open&&!b.result)pause()}
@@ -678,7 +677,7 @@ function hud(){
  const firing=b.engine&&(early||b.time>=120)&&b.time<b.nextStone
  const aim=holdsFord(b)
  caption($('#callout'),contest&&!b.selected?(b.control?'Securing · '+Math.ceil(4-b.control)+'s':'Patrol in '+Math.ceil(b.muster-b.time)+'s · Cross with two'):firing&&!b.selected?(early?(aim?'Ford held':b.locked===b.nextStone?'Stone airborne':'Cross with two'):'Trebuchet · '+(aim?'Gate':'Road'))+' · '+Math.ceil(b.nextStone-b.time)+'s':!b.selected&&b.count()===b.cap?'Army full':b.oath&&!b.selected?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):'')
- updateStrip(b,position())
+ clashX=updateStrip(b,position())
 }
 function frame(now){
  const dt=Math.min(.1,(now-previous)/1000);previous=now
