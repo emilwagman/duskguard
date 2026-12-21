@@ -28,6 +28,7 @@ export const actorPosition=u=>formation.get(u)||u
 // side camera. Reserve the nearest rank for the fighter under control and
 // their quarry. Do not feed cosmetic positions back into weapon reach.
 const lanes=[0,-1.78,1.88]
+const meleeLanes=[0,-2.2,2.2]
 const steps=[0,-.52,.52,-1.04,1.04,-1.56,1.56,-2.08,2.08,-2.6]
 function ranks({units,selected,marked,order}){
   const front=units.filter(u=>u.type&&!u.ram)
@@ -43,7 +44,8 @@ function ranks({units,selected,marked,order}){
     const moving=u.moving&&!chosen&&!u.boss
     const radius=u.marshal?.98:u.boss?.71:u.type===4?.61:.51
     const row=chosen||u.marshal?1.88:u.boss?0:u.z*1.12
-    const reach=u.type===2?2.6:u.type===1?1.56:2.08
+    const packed=front.length>=10&&u.type!==2&&Math.abs(u.x)<16&&!chosen&&!moving
+    const reach=u.type===2?2.6:packed?(u.type===1?2.08:2.6):u.type===1?1.56:2.08
     let advance=moving?1.56:u.type===2?2.08:u.range-.77
     for(const v of front){
       if(u.side===v.side)continue
@@ -66,10 +68,14 @@ function ranks({units,selected,marked,order}){
       if(offset>0&&offset>advance)continue
       const x=u.x+u.side*offset
       if(offset!==0&&Math.abs(x)>20.85)continue
-      for(const z of lanes){
+      for(const z of packed?meleeLanes:lanes){
         if(volley&&z===0)continue
         if((chosen||u.marshal)&&z<1)continue
         let cost=offset*offset*.17+Math.abs(z-row)*.048
+        if(packed){
+          cost-=offset*offset*.11
+          if(p.placed)cost+=.08*Math.abs(z-u.z*1.12-p.dz)+.08*Math.abs(offset*u.side-p.dx)
+        }
         if(volley){
           cost-=offset*offset*.07
           if(spear&&u.side===1&&x>spear.x-1)cost+=4
@@ -81,9 +87,11 @@ function ranks({units,selected,marked,order}){
         for(let j=0;j<i;j++){
           const v=front[j],q=formation.get(v)
           const dx=Math.abs(x-q.slotX),span=radius+q.radius
+          if((v===selected||v===marked)&&dx<1.28&&z>1&&!chosen)cost+=9
           if(dx>=span)continue
           if(volley&&v.side===u.side&&v.type!==2&&z>=q.slotZ&&dx<1)cost+=3
           const dz=(z-q.slotZ)*.25
+          if(packed&&dx<.52&&dx*dx+dz*dz<.73*.73)cost+=1.5
           const overlap=Math.max(0,span-Math.sqrt(dx*dx+dz*dz))
           // Leave an open silhouette around a controlled fighter or boss.
           cost+=(overlap*overlap+(dx<span*.25?.05:0)+(dx<.59&&Math.abs(dz)<.38?.32:0))*(priority(v)<3?12:5)
@@ -92,6 +100,8 @@ function ranks({units,selected,marked,order}){
         if(cost<best){best=cost;p.slotX=x;p.slotZ=z}
       }
     }
+    // Give direct control the nearest file, inside the edge of the road.
+    if(u===selected||u===marked)p.slotZ=2.42
     p.low=volley&&p.slotZ>0
     p.radius=radius
     p.ranked=true
@@ -177,7 +187,7 @@ function arrange(b,t){
     p.placed=true
     p.x=u.x+p.dx
     if(u.ram){p.x=u.x;p.z=u.z;continue}
-    p.z=clamp(u.z*1.12*(1-.66*pit)+pit*1.12+p.dz,-1.85,2.1)
+    p.z=clamp(u.z*1.12*(1-.66*pit)+pit*1.12+p.dz,p.ranked?-2.2:-1.85,p.ranked?2.42:2.1)
   }
 }
 
@@ -945,7 +955,7 @@ function indicators({draw,selected,b},visible){
       if(neighbors>=5)break
     }
     p.compact=neighbors>=5
-    if(p.compact&&ratio>=.3&&b.time-u.flash>1.6)continue
+    if(p.compact&&ratio>=.3&&b.time-Math.max(u.flash??-10,p.lostAt??-10)>.78)continue
     // Keep unit order within each priority so moving ranks don't swap rows.
     p.priority=u===selected?0:u===b.marked?1:u.boss?2:ratio<.3?3:4
     labels.push(u)
@@ -961,6 +971,9 @@ function indicators({draw,selected,b},visible){
       const other=formation.get(v)
       if(Math.abs(x-other.x)<w*.5+.35)floor=Math.max(floor,other.crown)
     }
+    // A compact meter over another helmet is hard to assign. Let an
+    // urgent wound or a chosen opponent keep the space above that file.
+    if(p.compact&&p.priority===4&&placed.some(q=>Math.abs(x-q.x)<1.02))continue
     let y=floor+(chosen?.47:.176)
     // Bottom-up packing in projected space. In extreme piles keep the most
     // useful bars by the troops rather than stacking a column into the HUD.
