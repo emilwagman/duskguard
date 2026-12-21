@@ -180,6 +180,10 @@ function ranks(b){
       const desired=lead.slotX+dir*clamp((u.x-lead.slotX)*dir,space,selected.range+.35)
       p.slotX=clamp(desired,Math.max(-20.85,u.x-1.04),Math.min(20.85,u.x+1.04))
     }
+    // Give the first file room to clear the red worker before the march.
+    if(b.bases?.[1]?.mineX&&u.side<0&&b.time<.6&&!chosen){
+      p.slotX+=(u.x<17?-.98:.46)*(1-smooth(b.time/.6))
+    }
     p.low=volley&&p.slotZ>0
     p.radius=radius
     p.ranked=true
@@ -275,6 +279,10 @@ function arrange(b,t){
   }
   ranks(b)
   workFiles(b)
+  for(const u of units)if(!u.type&&u.side<0&&b.bases?.[1]?.mineX){
+    const p=formation.get(u)
+    p.ranked=true;p.slotX=u.x+.68*smooth((19.7-u.x)/3);p.slotZ=1.04
+  }
   for(let i=0;i<units.length;i++){
     const u=units[i],p=formation.get(u)
     const dt=clamp(t-p.time,0,.1)
@@ -293,10 +301,10 @@ function arrange(b,t){
     else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.saluteAt!=null&&time-u.saluteAt>.18?-1:u.side
     // A worker stays turned toward the keep until the load is banked.
     // Time the pivot in simulation seconds, even at 2× and during replay.
-    if(!u.type&&!u.nell&&!b.camp&&!b.pageant&&u.x<-11.8){
+    if(!u.type&&!u.nell&&!b.camp&&!b.pageant&&u.side*u.x<-11.8){
       if(p.loaded===false&&u.load)p.liftAt=time
       p.loaded=!!u.load
-      const left=!!(u.load||u.moving&&p.facing<0&&u.x<(b.mineX??-16)-.8)
+      const left=u.side<0?!u.load&&u.x<20.1:!!(u.load||u.moving&&p.facing<0&&u.x<(b.mineX??-16)-.8)
       if(p.left!==left){
         p.pivotAt=p.left==null?-1:time
         p.turnFrom=p.turn??Number(left)
@@ -807,7 +815,8 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const thanks=miner&&camp>=0?camp-1:still||u.saluteAt==null?-1:b.time-u.saluteAt
   const salute=smooth((thanks-.23)/.33)*(1-smooth((thanks-1.22)/.4))
   const nodDown=reply*.35+smooth((thanks-.53)/.28)*(1-smooth((thanks-.89)/.32))
-  const mining=miner&&!u.moving&&!u.load&&Math.abs(u.x-(b.mineX??-16))<.8
+  const pitX=u.side<0?b.bases?.[1]?.mineX??16:b.mineX??-16
+  const mining=miner&&!u.moving&&!u.load&&Math.abs(u.x-pitX)<.8
   // The pick reaches the vein just as the load changes. Keep its
   // follow-through on the first steps away from the seam.
   const swing=u.digAt!=null&&!u.load?(b.time-u.digAt)/.4:-1
@@ -816,8 +825,8 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const recovery=smooth(haul/.24)
   // A fresh recruit arrives with no cooldown. Start his first swing
   // on the final stride instead of dropping the pick from rest in one tick.
-  const approach=working&&u.moving&&!u.load&&p.facing===1&&u.x<(b.mineX??-16)+u.z*.32
-  const eta=approach?((b.mineX??-16)+u.z*.32-u.x)/2.8:0
+  const approach=working&&u.moving&&!u.load&&p.facing===u.side&&u.side*(pitX+u.z*.32-u.x)>0
+  const eta=approach?Math.abs(pitX+u.z*.32-u.x)/2.8:0
   const blow=swing>=0?swing:(mining||approach)&&b.time>0?1-Math.max(cd,eta)/.46:0
   const raisedPick=smooth(blow/.36)*(1-smooth((blow-.36)/.47))*(1-settle)
   const dig=(1-settle)*(u.load?1-recovery:smooth((blow-.36)/.6))
@@ -911,7 +920,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
       }
     }
   }
-  const leather=miner?0x825432:cloth
+  const leather=miner?u.side<0?0xb73729:0x825432:cloth
   part(6,leather,hipX+.007,hips+.026,0,.412*heft,.345,.479*heft,0,.395)
   part(6,armored?iron:leather,hipX+.004,hips-.125,0,.445*heft,.134,.488*heft,0,.395)
   if(!armored&&!miner)part(6,coat,hipX+.004,hips-.145,0,.498,.121,.546,0,.395)
@@ -1024,7 +1033,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     if(miner){
       const tip=salute*.31
       if(salute>0)face(1,hair,cx-.032,cy+.17,0,.47,.216,.44)
-      face(1,0xe3c691,cx-.055-.08*tip,cy+.211+.32*tip,0,.579,.288,.527,.113+tip)
+      face(1,u.side<0?0xe34d33:0xe3c691,cx-.055-.08*tip,cy+.211+.32*tip,0,.579,.288,.527,.113+tip)
       face(6,coat,cx-.023,cy+.16+.32*tip,0,.59,.109,.568,tip)
       face(6,0xb78850,cx+.035-.08*tip,cy+.113+.32*tip,0,.769,.06,.684,tip,.39)
       part(0,oak,-.227+lean*.53,shoulder-.128,-.036,.315,.478,.4,.166)

@@ -160,6 +160,12 @@ export function terrain({draw,b,t,focus,width,height,light}){
    }
   }
  }
+ const red=b.bases?.[1]
+ if(!b.pageant&&!b.camp&&red?.mineX&&right>10&&left<18.5){
+  const home=red.loads<b.homeLoads
+  const leftOver=home?1-red.loads/b.homeLoads:1-(red.loads-b.homeLoads)/b.roadLoads
+  if(leftOver>0)westfordSeam((i,c,x,y,z,w,h,d,r,a)=>draw(i,c,-x,y,z,w,h,d,-r,-a),16-red.mineX,leftOver)
+ }
  if(!b.pageant&&left<-10&&right>-18.5){
   const home=b.homeLoads&&!b.camp?Math.max(0,1-b.extracted/b.homeLoads):1
   if(home>0){

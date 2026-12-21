@@ -135,6 +135,7 @@ function record(source){
     if(kind==='hammer'&&!value&&windup)missed=windup
    }
    if(raid&&tick>raid.tick&&tick<=raid.tick+360&&kind==='fall'&&value===1&&victim?.type===0)raid.lost++
+   if(kind==='raided')moments.push({tick,x,label:value?'Red shipment lost':'Red mine stopped'})
    if(!minerLost&&kind==='fall'&&value===1&&victim?.type===0){
     minerLost=true
     if(source.stage===12&&source.terrain?.logs&&source.time>=source.terrain.ready)

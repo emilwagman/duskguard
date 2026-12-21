@@ -3,6 +3,7 @@ import {breakShield,impact,secondTarget,openThrust,thrustTarget,advanceCharge,co
 export {equipWoodsman} from './orders.js'
 import {mineOrder,hitBeacon,missionBrief,encounter,command,siegeStep,equipWoodsman,passEscort,winterEscort} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
+const trainingTime=i=>1.55+i*.48
 export const minerLoad=(index,rank)=>[0,34,28,17,9][index]+rank*1.5
 // Miners are paid in roster order. Include queued workers when quoting
 // the next slot, but only fielded workers when reporting current yields.
@@ -244,7 +245,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    b.events.push(['withdraw',gate.x,0])
   }else if(!b.shieldWarning()){
    gate.shieldAt=0
-   if(b.units.filter(u=>u.side<0).length<17){
+   if(b.units.filter(u=>u.side<0&&u.type).length<17){
     add(-1,3).pavise=true
     b.events.push(['wall',gate.x,0])
    }
@@ -308,6 +309,21 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.brief="Four swordsmen are marching on the mine. Train an Archer or Spearman before expanding."
  }
  if(stage===15&&!watch)add(-1,1,16)
+ if(stage===1&&!watch&&!oath){
+  const red=b.bases[1]
+  red.purse=70
+  red.loads=0
+  red.mineX=16
+  const worker=add(-1,0,red.mineX)
+  worker.hp=worker.max=roster[0][2]
+  worker.z=0;worker.cd=.46
+ }
+ b.redRecruit=()=>{
+  const gate=b.bases[1]
+  if(gate?.purse==null||gate.empty||b.daily||b.result)return
+  const type=wave===0?2:1,price=roster[type][1]
+  return {type,price,gold:Math.floor(gate.purse),training:gate.paid?b.wave:0,waiting:!gate.paid&&b.wave<=trainingTime(type)}
+ }
  b.count=()=>b.units.filter(u=>u.side===1).length+b.queue.length
  // A distant retreat still allows work. Once raiders approach, the keep
  // stands between sheltered workers and the nearest attacker.
@@ -349,7 +365,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   }else return false
   return true
  }
- b.train=i=>{if(b.can(i)){b.gold-=roster[i][1];b.queue.push({i,t:1.55+i*.48,total:1.55+i*.48});return true}return false}
+ b.train=i=>{if(b.can(i)){b.gold-=roster[i][1];b.queue.push({i,t:trainingTime(i),total:trainingTime(i)});return true}return false}
  // Commands store indices only in the replay. A live mark follows the
  // same soldier when other units leave the field.
  b.lead=(action,arg)=>{
@@ -465,7 +481,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.step=dt=>{
  if(b.result)return
  b.events.length=0
- b.time+=dt;b.gold+=(b.time>165?6:5)*dt;b.mana=Math.min(18,b.mana+dt)
+ const west=stage===1&&!watch&&!b.oath&&!b.daily
+ const red=b.bases[1]
+ const income=(b.time+dt>165?6:5)*dt
+ if(west&&Number.isFinite(b.wave)&&red.purse!=null&&!red.empty)red.purse+=income
+ b.time+=dt;b.gold+=income;b.mana=Math.min(18,b.mana+dt)
  flight(b,dt)
  if(b.bases[1].pitchSpent){
   burn(b.bases[1],dt)
@@ -553,10 +573,24 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.events.push(['rally',19.5,0])
  }
  // A novice can outlast the first garrison even with a slow muster.
- const west=stage===1&&!watch&&!b.oath&&!b.daily
  if(west&&wave>=16)b.bases[1].empty=true
  const patrolLimit=west?16:Math.ceil((stage===15?174:192)/interval)
- if((watch||wave<patrolLimit)&&(b.wave-=dt)<=0&&(stage!==15||watch||b.bases[1].hp>0)){
+ // Wait for a paid training slot. Once the gate has committed the gold,
+ // killing a carrier can only delay a later recruit. The full clock runs
+ // on both sides, including a save taken on the tick a worker arrives.
+ const recruit=wave===0?2:1
+ const cost=west&&red.purse!=null?roster[recruit][1]:0
+ if(watch||wave<patrolLimit){
+  b.wave-=dt
+  if(cost&&!red.paid&&b.wave<=trainingTime(recruit)){
+   if(red.purse>=cost){
+    red.purse-=cost
+    red.paid=true
+   }else b.wave=trainingTime(recruit)
+  }
+ }
+ if((watch||wave<patrolLimit)&&b.wave<=0&&(stage!==15||watch||b.bases[1].hp>0)){
+ if(cost)delete red.paid
  if(watch){
  b.round++
  b.wave=Math.max(9,18-b.round*.35)
@@ -585,7 +619,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  if(!west&&wave===patrolLimit)b.events.push(['lastWave',20,0])
  if(west&&wave===16){
-  if(difficulty&&b.units.filter(v=>v.side<0).length<16)add(-1,1,20.35)
+  if(difficulty&&b.units.filter(v=>v.side<0&&v.type).length<16&&(!cost||red.purse>=cost)){
+   if(cost)red.purse-=cost
+   add(-1,1,20.35)
+  }
   b.bases[1].empty=true
   b.events.push(["lastPatrol",20,0])
  }
@@ -631,7 +668,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  else if(field[1]>=3&&field[1]>2*field[2]+field[3])k=stage>=8?4:2
  }
- if(b.units.filter(u=>u.side<0).length<17){
+ if(b.units.filter(u=>u.side<0&&u.type).length<17){
  // The woodsman's broad axe punishes a packed line. He has no shield.
  // Keep the original decks for challenges, including the no-bows oath.
  if((stage===2||stage===3)&&difficulty>0&&!b.daily&&!b.oath&&wave%(stage===2?7:6)===2&&b.units.filter(v=>v.side<0).length<16){
@@ -677,6 +714,22 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(u.charge!=null){advanceCharge(b,u,dt);continue}
  const move=x=>{cancel(u);let dx=x-u.x;if(Math.abs(dx)>.09){u.moving=true;u.walk+=dt*10;u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*(u.rushing?2.85:[2.8,3,2.4,1.8,1.45][u.type]))}}
  if(!u.type){
+  if(u.side<0){
+   // Mirror the player's 2.4 second loading and unloading cycle. Credit
+   // only cargo delivered alive at the gate. Retreat when no more troops can train.
+   const goal=red.empty||!u.load&&red.loads>=b.homeLoads+b.roadLoads?22.2:u.load?20:red.mineX
+   if(Math.abs(goal-u.x)>.1)move(goal)
+   else if(goal===22.2)u.retired=true
+   else if(u.cd<=0){
+    if(u.load){
+     const amount=minerLoad(1,0)
+     red.purse+=amount
+     b.events.push(['redGold',u.x,u.z,amount])
+    }else if(++red.loads===b.homeLoads)red.mineX=13.6
+    u.load=!u.load;u.cd=2.4
+   }
+   continue
+  }
   miners++
   if(u.digAt!=null&&!u.load){
    if(shelter){delete u.digAt;u.rich=false;b.veins++}
@@ -772,7 +825,9 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(s<0||b.order===2)move(target.x)
  else move(b.order===0?-19.2:(b.line??-12)-(u.type===2?3:0)+u.z*.68)}
  }
- b.units=b.units.filter(u=>{if(u.retired)return false;if(u.hp>0)return true;if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side,u]);if(b.selected===u)b.selected=null;return false})
+ b.units=b.units.filter(u=>{if(u.retired)return false;if(u.hp>0)return true;if(u.side<0&&!u.type&&red.purse!=null){
+  b.events.push(['raided',u.x,u.z,u.load])
+ }if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side,u]);if(b.selected===u)b.selected=null;return false})
  // Resolve the final blow before checking for victory. A single tick
  // of melee can cross both the rally threshold and zero gate health.
  if(stage===15&&!watch){

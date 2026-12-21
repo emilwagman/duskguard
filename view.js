@@ -164,7 +164,7 @@ export function pick(e,b,padding=0,nearby=null){
   if(dx<=2.65*scale+padding&&dy<=2.42*scale+padding)unit=u
   continue
  }
- if(!u.type&&u!==marked&&u!==seam)continue
+ if(!u.type&&u.side>0&&u!==marked&&u!==seam)continue
  const at=actorPosition(u),p=new T.Vector3()
  let d=fighterDistance(u,p,camera,e,innerWidth,innerHeight,innerHeight/height)
  if(b.selected&&(u===axe?.target||u.vanguard&&u===ridgeShot(b)?.target)&&d<=17)d-=13
@@ -595,6 +595,7 @@ function siege(b,t){
   shadow(-16.38,-2.61,4.43,2.77)
   shadow(-15.01,-1.06,2.16,1.11)
  }
+ if(b.bases[1]?.mineX&&b.bases[1].loads<b.homeLoads+b.roadLoads)shadow(b.bases[1].mineX-.81,1.21,2.31,1.1)
  if(b.oreLeft)shadow(b.mineX+.81,1.21,2.31,1.1)
  for(const gate of b.bases){
   const hp=gate.hp/gate.max
