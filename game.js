@@ -1569,7 +1569,9 @@ function hud(){
  hold.title=rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
  $('#spell').disabled=b.mana<18;caption($('#spell'),b.mana<18?'Volley '+Math.ceil(18-b.mana):fireReady(b)?'Volley 🔥':'Volley!')
  $('#manual').hidden=!b.selected
- $('#manual').classList.toggle('counter-ready',!!(b.selected&&ridgeShot(b)))
+ const lessonCut=b.selected&&b.guidedSword===b.selected&&!b.skillReady&&firstClash(b)
+ const readyCut=lessonCut&&lessonCut.close.length>0&&lessonCut.close.length===lessonCut.approaching
+ $('#manual').classList.toggle('counter-ready',!!(readyCut||b.selected&&ridgeShot(b)))
  if(b.selected){
  let u=b.selected
  caption($('#manual span'),(u.caller?'Will':roster[u.type][0])+' '+Math.ceil(u.hp))
@@ -1579,7 +1581,7 @@ function hud(){
  if(second)$('#strike').style.setProperty('--remaining',(u.secondUntil-b.time)/2)
  if(thrust)$('#strike').style.setProperty('--remaining',thrustLeft(b))
  $('#strike').disabled=wait>0&&!thrust&&!second
- caption($('#strike'),second?'Second shot':thrust?'Thrust':wait>0?Math.ceil(wait)+'s':shieldShot(b)||ridgeShot(b)?'Javelin':hornTarget(b)?'Rally':b.aim?aimedSkills[u.type]:skills[u.type])
+ caption($('#strike'),second?'Second shot':thrust||thrustTarget(b,true)?'Thrust':wait>0?Math.ceil(wait)+'s':shieldShot(b)||ridgeShot(b)?'Javelin':hornTarget(b)?'Rally':b.aim?aimedSkills[u.type]:skills[u.type])
  }
  // Tactical instructions take precedence over persistent reminders.
  const quiet=!b.selected&&!$('#banner').textContent

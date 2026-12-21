@@ -59,7 +59,7 @@ function closeRival(b){
   for(const v of b.units){
     if(v.side===u.side||v.hp<=0)continue
     const d=Math.abs(v.x-u.x)
-    if(d<best){best=d;rival=v}
+    if(d<best-(b.stage===1&&u.type===1?1e-8:0)){best=d;rival=v}
   }
   if(best<=u.range&&rival?.type&&!rival.ram)return rival
 }
@@ -82,7 +82,19 @@ function ranks(b){
     }
   }
   const fullPit=b.stage===1&&units.filter(v=>!v.type&&v.side===1).length===4
-  const duel=u=>u===knight||u===spear
+  // Stage the first sword exchange on the near side of the road.
+  // Choose the closest pair, preserving roster order on tied distances
+  // just as target selection does. The second raider stays behind.
+  let blue,red
+  if(b.stage===1&&!b.watch&&!b.daily&&!b.oath&&!b.kills&&!b.losses&&!selected&&order!==0&&!fullPit){
+    let gap=6.4
+    for(const a of front)if(a.side===1&&a.type===1&&a.hp>0)
+      for(const v of front)if(v.side<0&&v.type===1&&v.hp>0){
+        const d=Math.abs(a.x-v.x)
+        if(d<gap-1e-8){blue=a;red=v;gap=d}
+      }
+  }
+  const duel=u=>u===knight||u===spear||u===blue||u===red
   const priority=u=>u===selected?0:u===marked?1:u.boss||duel(u)?2:u.moving?5:u.type===2?4:3
   // File the foremost stationary bows first so late arrivals fill the rear.
   front.sort((a,b)=>priority(a)-priority(b)||(priority(a)===4?b.x*b.side-a.x*a.side:0))
@@ -93,7 +105,8 @@ function ranks(b){
     const lead=paired&&formation.get(selected)
     const radius=u.marshal?.98:u.boss?.71:u.type===4?.61:.51
     const raider=fullPit&&u.side<0&&u.x<-12&&u.x>-19.5
-    const row=chosen||u.marshal||raider?1.88:u.boss?0:u.z*1.12
+    const wing=blue&&!chosen&&u.type===1&&Math.abs(u.x-(u.side===1?blue:red).x)<4
+    const row=wing?-1.78:chosen||u.marshal||raider?1.88:u.boss?0:u.z*1.12
     const packed=front.length>=10&&u.type!==2&&Math.abs(u.x)<16&&!chosen&&!moving
     const crowded=packed&&front.length>=20
     const reach=u.type===2?2.6:packed?(u.type===1?2.08:2.6):u.type===1?1.56:2.08
@@ -128,7 +141,7 @@ function ranks(b){
       if(offset!==0&&Math.abs(x)>20.85)continue
       for(const z of packed?meleeLanes:lanes){
         if(volley&&z===0)continue
-        if((chosen||u.marshal||raider)&&z<1)continue
+        if((chosen||u.marshal||raider&&!wing)&&z<1)continue
         let cost=offset*offset*.17+Math.abs(z-row)*.048
         if(firing){
           cost-=offset*offset*.087
@@ -148,7 +161,7 @@ function ranks(b){
           if(p.placed)cost+=.15*Math.abs(z-u.z*1.12-p.dz)
         }
         // Preserve the marching file as neighbors pass through the line.
-        if(p.placed&&moving)cost+=.15*Math.abs(offset*u.side-p.dx)+.06*Math.abs(z-u.z*1.12-p.dz)
+        if(p.placed&&moving&&!wing)cost+=.15*Math.abs(offset*u.side-p.dx)+.06*Math.abs(z-u.z*1.12-p.dz)
         if(cost>=best)continue
         for(let j=0;j<i;j++){
           const v=front[j],q=formation.get(v)
@@ -184,6 +197,7 @@ function ranks(b){
     if(b.stage===1&&b.bases?.[1]?.mineX&&u.side<0&&b.time<.6&&!chosen){
       p.slotX+=(u.x<17?-.98:.46)*(1-smooth(b.time/.6))
     }
+    if(u===blue||u===red)p.slotZ=1.88
     if(u.warden){
       const step=u.descendAt==null?0:smooth((b.time-u.descendAt)/.39)
       p.lift=1.48*(1-step)
@@ -266,15 +280,15 @@ function workFiles(b,side=1){
           const gap=Math.abs(q.slotX-x)
           if(fleeing&&v.side<0&&gap<1.38)cost+=Math.max(0,1.38-gap)*5
           if(v===lead&&gap<.81)cost+=1.2
-          // Check a quarter second ahead. Head-on workers need to choose
+          // Check the next step. Head-on workers need to choose
           // their passing lane before their silhouettes touch.
           if(b.stage===1&&side===1&&gap<3){
             const direction=u.moving?(u.load||shelter?-1:1):0
             const approach=direction-(v.moving?q.facing:0)
             if((q.slotX-x)*approach>0){
-              const pass=Math.max(0,gap-.7*Math.abs(approach))
+              const pass=Math.max(0,gap-(v.type?.7:1)*Math.abs(approach))
               const clear=Math.hypot(pass,.25*(z-q.slotZ))
-              cost+=8*Math.max(0,1.04-clear)**2
+              cost+=(v.type?12:5)*Math.max(0,1.04-clear)**2
             }
           }
           if(gap>1.5)continue
@@ -858,7 +872,16 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const cut=drive*drive*(2-drive)
   const anticipation=smooth(charge/(u.overhead?.42:release))
   const finish=bound?1-smooth(Math.abs(u.charge-u.x)/1.44):0
-  const wind=(1-settle)*(bound?1-finish:aimed?1:anticipation*(1-cut))
+  // A led swordsman signals Cleave range by drawing back his blade.
+  // Relax as the target moves away, and hand off to the real strike.
+  let poised=0
+  if(blade&&b.stage===1&&u===selected&&!aimed&&!bound&&!u.moving&&!b.result&&
+     b.time>=b.skillReady&&elapsed>.34&&!still){
+    const enemy=b.marked||b.units.find(v=>v.side<0&&v.hp>0&&Math.abs(v.x-u.x)<4.4)
+    if(enemy)poised=.76*smooth((4.4-Math.abs(enemy.x-u.x))/1.45)
+  }
+  const readyCut=poised*(1-cut)
+  const wind=(1-settle)*(bound?1-finish:aimed?1:Math.max(anticipation,poised)*(1-cut))
   const special=u.special>6.48
   const follow=heavy?.155:guard?.1:.095
   const recover=heavy?.69:guard?.45:.38
@@ -880,8 +903,8 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     p.thrustAt=u.thrustAt
   }
   const extension=manual?clamp(((p.thrustGap??1.3)-1.76)/.55,-.77,1)*thrust:0
-  const reverse=blade&&u.swing%3===2&&!special&&!aimed&&!counter
-  const stab=blade&&(u.swing%3===0&&!special||aimed||bound||driven<.4)
+  const reverse=blade&&!poised&&u.swing%3===2&&!special&&!aimed&&!counter
+  const stab=blade&&!poised&&(u.swing%3===0&&!special||aimed||bound||driven<.4)
   // After a successful counter the Marshal buckles and uses his hammer
   // as a prop. blocked and hit coincide only on his repelled overhead.
   const stagger=u.staggerUntil>0?smooth((b.time-u.staggerUntil+2.35)/.2)*(1-smooth((b.time-u.staggerUntil+.42)/.42)):u.marshal&&u.blocked!=null&&u.hit===u.blocked?
@@ -930,11 +953,12 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const dig=(1-settle)*(u.load?1-recovery:smooth((blow-.36)/.6))
   const distance=clamp((p.reach??u.range??0)/f-(guard?1.8:heavy?2.1:1.3),-.22,.35)
   const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
-  const strideOut=Math.max(0,extension)
+  const cleave=blade&&u.cutAt!=null&&u.hit===u.cutAt&&!winding&&!aimed&&b.stage===1
+  const strideOut=cleave?clamp(((p.reach??1.7)-1.65)/1.3)*hit:Math.max(0,extension)
   // Short weapons catch close to the body. A spearman also slides the
   // shaft back through his grip, keeping the point on the guard.
   const rock=stop*(heavy?0:guard?.31:axe?.26:.29)+rebound*.12
-  const hipX=shift-rock*.51-.084*shove+.18*strideOut
+  const hipX=shift-rock*.51-.084*shove+(cleave?.36:.18)*strideOut
   const lunge=hit*(guard?.148:heavy?.193:ranger?.012:.133)*(special?1.22:1)
   // An arrow whistles over the practice guard and he ducks too late.
   const pass=still||u.duckAt==null?-2:b.time-u.duckAt
@@ -1232,10 +1256,10 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const call=smooth(age/.24)*(1-smooth((age-1.23)/.33))
   const lift=call*(1-wind)*(1-hit)+.5*duck
   const extend=guard?.16:heavy?.062:stab?.216:.115
-  const reach=extend+.21*distance
+  const reach=extend+.21*distance+(cleave?.23*strideOut:0)
   const overhead=heavy&&(u.overhead||u.rushing)?wind:0
-  const gx=.263*raisedPick-(heavy?.09:.255)*stop-.114*rebound+.187*rally+.183*inspect-.118*ease+(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
-  const gy=.726*raisedPick+.415*rebound+.646*rally+.32*inspect-.175*ease+.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
+  const gx=-.74*readyCut+.263*raisedPick-(heavy?.09:.255)*stop-.114*rebound+.187*rally+.183*inspect-.118*ease+(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
+  const gy=.22*readyCut+.726*raisedPick+.415*rebound+.646*rally+.32*inspect-.175*ease+.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
   const grip=miner?.56+.12*atEase-.44*raisedPick+1.42*dig:
     counter?.69+.87*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.18*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.18*p.ready)+.04*step-.821*bash+sling*wind*(.965-.18*p.ready):
@@ -1306,6 +1330,8 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   // include facing, formation rank, profile scaling and body motion.
   p.tipX=p.tipY=p.tipZ=undefined
   p.thrust=guard||stab;p.rising=reverse
+  p.primed=readyCut>.54
+  p.cleave=cleave&&elapsed<.08
   if(ranger){
     p.bowHeight=bowY*f+jump
     // Keep each limb segment at a fixed length as the tips bend, then

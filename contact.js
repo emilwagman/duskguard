@@ -99,6 +99,13 @@ export function cancel(u){
 export function attack(b,u,target){
  if(!u.impactAt){
   if(u.cd>0)return
+  // In Westford, let the first committed blade finish its cut before
+  // the other swordsman replies. Apply once per recruit, on either side.
+  if(b.stage===1&&!b.watch&&!b.oath&&!b.daily&&!b.kills&&!b.losses&&u.type===1&&!u.swing&&
+     target.type===1&&target.impactAt>b.time&&Math.abs(target.aimX-u.x)<.24){
+   u.cd=target.impactAt-b.time+.105
+   return
+  }
   u.windAt=b.time
   if(u.rushing)b.events.push(['ridgeRaise',u.x,u.z])
   if(u.marshal&&target.type>0&&b.time>=(u.nextHammer||0)&&b.warning<=0){
@@ -402,18 +409,20 @@ export function thrustLeft(b){
  const age=b.time-b.selected.cutAt
  return Math.max(0,Math.min(1,(1.35-age)/1.12))
 }
-export function thrustTarget(b){
+// Preview only changes the label during recovery. The strike command
+// still requires the live target and the full 0.23 s between attacks.
+export function thrustTarget(b,preview=false){
  const u=b.selected
  if(b.result||!u||u.type!==1||u.hp<=0||u.cutAt==null||u.goal!=null||b.time>=b.skillReady)return null
  const age=b.time-u.cutAt
- if(age<.23||!thrustLeft(b))return null
- let target=null,range=u.range+.65
+ if((age<.23&&!preview)||!thrustLeft(b))return null
+ let target=null,range=Infinity
  for(const v of b.units){
   if(v.side!==-1||v.hp<=0||v.exposedAt!==u.cutAt)continue
   const gap=Math.abs(v.x-u.x)
-  if(gap>range)continue
+  if(gap>u.range+.65)continue
   if(v===b.marked)return v
-  if(!target||gap<range){target=v;range=gap}
+  if(!target||gap<range-1e-8||Math.abs(gap-range)<=1e-8&&v.hp<target.hp){target=v;range=gap}
  }
  return target
 }

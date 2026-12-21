@@ -9,14 +9,33 @@ export function trace(state,p,time,show,emit){
   points.length=0
   if(!show||!Number.isFinite(p.tipX))return
  }
+ // The renderer clears the mesh on every paint. Re-emit a held
+ // stroke on intervening frames without appending duplicate points.
  const prev=points.at(-1)
- if(prev&&prev.t===time)return
- if(prev&&(prev.dir!==p.facing||Math.hypot(p.tipX-prev.x,p.tipY-prev.y)>1.85))points.length=0
- state.last=time
- const span=p.thrust?.087:.31
  const x=p.tipX,y=p.tipY,z=p.tipZ+.045
- const dx=x-p.x,dy=y-1.42,length=Math.max(.1,Math.hypot(dx,dy))
- points.push({x,y,z,t:time,dir:p.facing,a:x-dx*span/length,b:y-dy*span/length})
+ const cut=p.cleave&&prev?.primed&&prev.dir===p.facing&&Math.abs(z-prev.z)<.55
+ if(!prev||prev.t!==time||cut){
+  state.last=time
+  const span=p.thrust?.087:.31
+  function point(x,y,z,t,primed){
+   const dx=x-p.x,dy=y-1.42,length=Math.max(.1,Math.hypot(dx,dy))
+   points.push({x,y,z,t,dir:p.facing,a:x-dx*span/length,b:y-dy*span/length,primed})
+  }
+  if(cut){
+   // The input commits between ticks. Interpolate the arc between the
+   // raised blade and contact about the shoulder, in world coordinates.
+   points.length=0
+   const from=Math.atan2(prev.y-1.42,(prev.x-p.x)*p.facing)
+   const to=Math.atan2(y-1.42,(x-p.x)*p.facing)
+   const r0=Math.hypot(prev.y-1.42,prev.x-p.x),r1=Math.hypot(y-1.42,x-p.x)
+   for(let j=0;j<7;j++){
+    const t=j/7,a=from+(to-from)*t,r=r0+(r1-r0)*t
+    point(p.x+p.facing*r*Math.cos(a),1.42+r*Math.sin(a),prev.z+(z-prev.z)*t,time-.083*(1-t))
+   }
+  }else if(prev&&(prev.dir!==p.facing||Math.hypot(x-prev.x,y-prev.y)>1.85))points.length=0
+  if(p.primed)points.length=0
+  point(x,y,z,time,p.primed)
+ }
  while(points.length>9||time-points[0].t>.103)points.shift()
  for(let i=1;i<points.length;i++){
   const a=points[i-1],b=points[i]
@@ -52,7 +71,7 @@ export function blades(scene){
    if(!records.has(u))records.set(u,fresh())
    const lead=u.impactAt-b.time,age=b.time-u.hit
    warm=u.special>6.48||u.boss
-   trace(records.get(u),p,b.time,lead>0&&lead<.145||age>=0&&age<.16,segment)
+   trace(records.get(u),p,b.time,p.primed||lead>0&&lead<.145||age>=0&&age<.16,segment)
   },
   end(){
    mesh.visible=n>0

@@ -515,6 +515,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   }
   b.events.push(['heavy',v.x,v.z,v.side,v])
  }
+ // Keep an automatic cut from interrupting the manual follow-through.
+ if(stage===1&&u.type===1)u.cd=Math.max(u.cd,.26)
  cancel(u);u.hit=b.time;u.special=7;b.skillReady=b.time+7;return true
  }
  b.step=dt=>{
@@ -841,7 +843,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  let s=u.side,target=b.bases[s===1?1:0],d=Math.abs(target.x-u.x)
  if(target.hp<=0)d=Infinity
- for(let v of b.units)if(v.hp>0&&v.side!==s&&Math.abs(v.x-u.x)<d){target=v;d=Math.abs(v.x-u.x)}
+ // At Westford two raiders reach the same spot from different
+ // distances. Ignore numerical noise so the first keeps the duel.
+ const tolerance=west&&u.type===1?1e-8:0
+ for(let v of b.units)if(v.hp>0&&v.side!==s&&Math.abs(v.x-u.x)<d-tolerance){target=v;d=Math.abs(v.x-u.x)}
  // Compare defenders with the gate centre first. Only the gate itself
  // gets extra reach for its projecting stonework.
  if(target.type===-1)d-=1.5
