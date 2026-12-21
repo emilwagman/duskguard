@@ -181,6 +181,15 @@ const pitSteps=[0,-.4,.4,-.8,.8,1.2,-1.2]
 const pitFiles=[1.95,.38,-1.68]
 function workFiles(b){
   const crew=b.units.filter(u=>u.type===0&&u.side===1&&u.x<-14&&!u.nell)
+  // Keep the first worker on the camera side of the wheelbarrow.
+  // At the gate he must be in front of the arch, not inside the tower.
+  if(crew.length===1&&b.stage===1&&!b.camp&&!b.pageant){
+    const u=crew[0],p=formation.get(u)
+    p.slotX=u.x-.68*smooth((u.x+19.7)/3)
+    p.slotZ=1.04
+    p.ranked=true
+    return
+  }
   if(crew.length<2)return
   const lead=b.seam?.()||crew.find(u=>u.rich)
   crew.sort((a,v)=>Number(v===lead)-Number(a===lead)||Number(!!a.moving)-Number(!!v.moving))
@@ -188,13 +197,15 @@ function workFiles(b){
   for(const u of crew){
     const p=formation.get(u)
     const pit=smooth((u.x+19.7)/3)
-    const row=u.load&&u!==lead?-1.68:1.95
+    const shelter=b.order===0&&u.x<-17
+    const row=shelter?1.95:u.load&&u!==lead?-1.68:1.95
     let best=Infinity
     for(const offset of pitSteps){
       const dx=offset-.58*pit
       if(Math.abs(dx)>1.45)continue
       for(const z of pitFiles){
         const x=u.x+dx
+        if(shelter&&z<0)continue
         let cost=.31*offset*offset+.17*dx*dx+(u===lead?.52:.085)*Math.abs(z-row)
         if(p.placed)cost+=.34*Math.abs(dx-p.dx)+.18*Math.abs(z-p.z)
         if(cost>=best)continue
@@ -252,6 +263,21 @@ function arrange(b,t){
     }else if(u.moving&&Math.abs(u.x-p.lastX)>.0001)p.facing=Math.sign(u.x-p.lastX)
     // Keep facing the target through recovery, even if it fell on contact.
     else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.saluteAt!=null&&time-u.saluteAt>.18?-1:u.side
+    // A worker stays turned toward the keep until the load is banked.
+    // Time the pivot in simulation seconds, even at 2× and during replay.
+    if(!u.type&&!u.nell&&!b.camp&&!b.pageant&&u.x<-14){
+      if(p.loaded===false&&u.load)p.liftAt=time
+      p.loaded=!!u.load
+      const left=!!(u.load||u.moving&&p.facing<0&&u.x<-16.8)
+      if(p.left!==left){
+        p.pivotAt=p.left==null?-1:time
+        p.turnFrom=p.turn??Number(left)
+        p.left=left
+      }
+      const angle=smooth((time-p.pivotAt)/.39)
+      p.turn=p.turnFrom+(Number(left)-p.turnFrom)*angle
+      p.facing=left?-1:1
+    }
     const hold=order===1&&(line!=null||u.type===3&&(b.stage===4||b.stage===5||b.stage===8||b.stage===14)&&b.units.some(v=>v.rushing&&v.impactAt&&Math.abs(v.x-u.x)<=4.4))&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
     p.brace+=((hold?1:0)-p.brace)*(1-Math.exp(-dt*12))
     const travel=u.x-p.lastX
@@ -526,8 +552,10 @@ function gatehouse({b,draw,t,still},u){
       piece(5,0x331811,a*.19,beamY+.54,1.14,.58,.21,.08,a*.58)
       piece(5,0xff7846,a*.19,beamY+.54,1.22,.49,.119,.06,a*.58)
     }
-    bar(draw,x,beamY,z+1.06,hp,meter,2.41,.138)
-    for(const a of sides)piece(0,brass,a*1.268,beamY,1.076,.084,.263,.083)
+    if(hp<1||b.stage!==1||u.reloadUntil>b.time||b.warning){
+      bar(draw,x,beamY,z+1.06,hp,meter,2.41,.138)
+      for(const a of sides)piece(0,brass,a*1.268,beamY,1.076,.084,.263,.083)
+    }
     for(let j=0;j<18*(1-hp);j++){
       const ax=Math.sin(j*19)*2.21
       piece(1,masonry[j%6],ax,.12,1+Math.cos(j)*.34,.249,.227,.335,j)
@@ -623,7 +651,10 @@ function batteringRam({draw,b,still},u,p){
 }
 
 function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
-  const {x,z,phase}=p,k=u.type,s=p.facing
+  const {x,z,phase}=p,k=u.type
+  const working=k===0&&p.turn!=null&&!portrait&&!b.camp&&!b.pageant
+  const yaw=working?-Math.PI*p.turn:0
+  const ca=Math.cos(yaw),sa=Math.sin(yaw),s=working?1:p.facing
   const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
   const axe=u.woodsman,miner=k===0,blade=k===1&&!axe,ranger=k===2,guard=k===3,heavy=k===4
@@ -729,11 +760,19 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const salute=smooth((thanks-.23)/.33)*(1-smooth((thanks-1.22)/.4))
   const nodDown=reply*.35+smooth((thanks-.53)/.28)*(1-smooth((thanks-.89)/.32))
   const mining=miner&&!u.moving&&!u.load&&Math.abs(u.x+16)<.8
-  // The delivery timer continues while walking. Strike just before loading,
-  // even when a short walk leaves less than a full swing at the seam.
-  const stroke=u.cd>0?Math.PI/2+(.29-u.cd)*6.8:b.time*6.8+phase
+  // The pick reaches the vein just as the load changes. Keep its
+  // follow-through on the first steps away from the seam.
   const swing=u.digAt!=null&&!u.load?(b.time-u.digAt)/.4:-1
-  const dig=(1-settle)*(swing>=0?smooth((swing-.29)/.48):mining?(1+Math.sin(stroke))*.5:0)
+  const haul=u.load?b.time-(p.liftAt??-10):Infinity
+  const cd=Math.max(0,u.cd||0)
+  const recovery=smooth(haul/.24)
+  // A fresh recruit arrives with no cooldown. Start his first swing
+  // on the final stride instead of dropping the pick from rest in one tick.
+  const approach=working&&u.moving&&!u.load&&p.facing===1&&u.x<-16+u.z*.32
+  const eta=approach?(-16+u.z*.32-u.x)/2.8:0
+  const blow=swing>=0?swing:(mining||approach)&&b.time>0?1-Math.max(cd,eta)/.46:0
+  const raisedPick=smooth(blow/.36)*(1-smooth((blow-.36)/.47))*(1-settle)
+  const dig=(1-settle)*(u.load?1-recovery:smooth((blow-.36)/.6))
   const distance=clamp((p.reach??u.range??0)/f-(guard?1.8:heavy?2.1:1.3),-.22,.35)
   const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
   const strideOut=Math.max(0,extension)
@@ -760,10 +799,10 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const hop=blade&&won&&u.hp>u.max*.25?clamp((beat-.14)/.46):0
   const jump=1.24*hop*(1-hop)+(log==null?0:.82*Math.max(0,1-((x-log)/1.88)**2))
   // The head moves independently when drawing, crouching or recoiling.
-  p.headX=x+s*headX*f
+  p.headX=x+ca*s*headX*f
   p.headY=headY*f+jump
   function part(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
-    draw(i,c,x+s*a*f,y*f+(i===5?0:jump),z+l*f,w*f,h*f,d*f,r*s,turn*s)
+    draw(i,c,x+(ca*s*a+sa*l)*f,y*f+(i===5?0:jump),z+(ca*l-sa*s*a)*f,w*f,h*f,d*f,r*s,turn*s+yaw)
   }
   function link(i,c,a,y,ax,ay,l,w,d=w){
     part(i,c,(a+ax)/2,(y+ay)/2,l,w,Math.hypot(ax-a,ay-y)+.018,d,-Math.atan2(ax-a,ay-y))
@@ -909,6 +948,9 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     function face(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
       const size=armored?1.18:miner?1.21:1.27
       part(i,c,cx+(a-cx)*size,cy+(y-cy+.23)*size-.23,l*size,w*size,h*size,d*size,r,turn)
+      // A turning miner has two cheeks. Keep both eyes visible head-on.
+      if(working&&l>.1&&ca<.78)
+        part(i,c,cx+(a-cx)*size,cy+(y-cy+.23)*size-.23,-l*size,w*size,h*size,d*size,r,-turn)
     }
     face(1,skin,cx,cy,0,.496,.546,.489)
     face(1,miner?0xe19060:skin,cx+.228,cy-.024,.09,miner?.198:.154,miner?.157:.128,.145)
@@ -953,11 +995,21 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
           part(1,brass,lamp,shoulder+.555,0,.119,.133,.066)
         }
       }
-      if(u.rich&&u.load){
-        part(1,0xffcb38,-.427+lean*.5,shoulder+.295,.152,.337,.31,.334)
-        part(1,0xfff5ac,-.46+lean*.5,shoulder+.369,.285,.15)
+      if(u.load){
+        const full=working?smooth(haul/.21):1
+        const packed=-.31+lean*.53
+        // At the gate the ore lifts out of the creel and drops toward
+        // the arch. The last visible nugget vanishes on the payout tick.
+        const drop=working&&!still&&!u.moving&&u.x<-19.85?smooth(1-cd/.45):0
+        const goldX=packed+1.23*drop
+        const goldY=shoulder+.185+.93*4*drop*(1-drop)-.56*drop
+        const size=(u.rich?.371:.277)*full*(1-drop*.44)
+        if(size>.001){
+          for(const a of sides)part(1,a===1?0xffab13:0xffd24b,goldX+a*.111,goldY,.078*a,size,size*.84,size)
+          part(1,0xffcb38,goldX-.091,goldY+.42*size,0,size,size*.89,size)
+          part(1,0xfff5ac,goldX-.095,goldY+.62*size,(ca<0?-1:1)*.39*size,size*.45)
+        }
       }
-      if(u.load)for(const a of sides)part(1,a===1?brass:gilt,-.308+lean*.5+.059*a,shoulder+.169,.078*a,.187,.178,.187)
     }else if(ranger){
       // Folded wool cap and a pale goose feather. The feather bends
       // backwards as the bow comes up and springs back on release.
@@ -1015,13 +1067,13 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const extend=guard?.16:heavy?.062:stab?.216:.115
   const reach=extend+.21*distance
   const overhead=heavy&&(u.overhead||u.rushing)?wind:0
-  const gx=-(heavy?.09:.255)*stop-.114*rebound+.187*rally+.183*inspect-.118*ease+(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
-  const gy=.415*rebound+.646*rally+.32*inspect-.175*ease+.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
-  const grip=miner?(mining?-.27+2.52*dig:.411):
+  const gx=.263*raisedPick-(heavy?.09:.255)*stop-.114*rebound+.187*rally+.183*inspect-.118*ease+(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
+  const gy=.726*raisedPick+.415*rebound+.646*rally+.32*inspect-.175*ease+.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
+  const grip=miner?.56+.12*atEase-.44*raisedPick+1.42*dig:
     counter?.69+.87*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.18*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.18*p.ready)+.04*step-.821*bash+sling*wind*(.965-.18*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
-  const angle=grip+(miner&&!mining?.241*atEase:0)-(guard?.36:blade?.28:.49)*rebound+.71*ease-.19*inspect-.226*rally-.45*reply+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
+  const angle=grip-(guard?.36:blade?.28:.49)*rebound+.71*ease-.19*inspect-.226*rally-.45*reply+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
   const dx=Math.sin(angle),dy=Math.cos(angle)
   const drawstring=(1-settle)*(aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045))
   const raised=(1-settle)*(aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit)
@@ -1135,11 +1187,11 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     link(0,hide,gx-.214*dx,gy-.214*dy,gx,gy,.278,.078)
     link(0,blade?(oldIron?0x887568:weapon?cuttingEdge:edge):oak,gx,gy,ax,ay,.28,blade?(weapon?.176:.145):.098)
     if(miner){
-      if(mining&&!still&&swing<0){
-        const age=((stroke+tau*4-Math.PI/2)%tau)/6.8
-        if(age<.32)for(let j=0;j<4;j++){
-          const life=age/.32
-          part(1,j%2?0xffd877:oak,1.38+age*(j-1.6)*1.5,.28+age*(3.3+j*.37-14*age),.27+age*(j-1.5),.107*(1-life))
+      if(!still&&haul<.29&&u.digAt==null){
+        const age=haul
+        for(let j=0;j<4;j++){
+          const life=age/.29
+          draw(1,j%2?0xffd877:oak,x+1.22+age*(j-1.6)*1.5,.28+age*(3.3+j*.37-14*age),z+.29+age*(j-1.5),.107*(1-life))
         }
       }
       part(0,mine?edge:iron,ax,ay,.288,mine?.611:.542,mine?.145:.111,.102,-angle)
@@ -1359,7 +1411,8 @@ export function actors(context){
       context.endFighter?.()
     }
   }
-  const seam=!b.rehearsing&&b.seam?.(),carrier=!b.rehearsing&&richMiner(b)
+  const showOre=!b.rehearsing&&!(b.coachSword&&b.time>0&&b.time<14)
+  const seam=showOre&&b.seam?.(),carrier=showOre&&richMiner(b)
   for(const marked of [seam,carrier]){
     if(!marked||!visible.includes(marked))continue
     if(marked===carrier&&seam&&Math.abs(actorPosition(seam).x-actorPosition(marked).x)<1.9)continue

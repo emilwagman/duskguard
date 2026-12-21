@@ -9,6 +9,32 @@ const palettes=[
 const wood=0x5a3b24,bark=0x402c20,oak=0x9d7043,iron=0x3c3934
 const rand=n=>(Math.sin(n*72.743)*13573.92%1+1)%1
 const sides=[-1,1]
+// Westford starts with an open seam. Keep the route to the gate empty
+// and put the bright face at the end of the miner's actual downswing.
+function westfordSeam(draw){
+ const stone=[0x554c42,0x655a4e,0x7d7058]
+ const ore=[0xea9725,0xffc448,0xffdf7c]
+ for(const [i,x,y,z,w,h,d] of [
+  [0,-15.28,.208,.91,1.15,.61,.8],
+  [1,-14.99,.16,1.24,.64,.48,.54],
+  [2,-15.68,.105,1.23,.57,.292,.42],
+  [0,-14.59,.069,1.32,.42,.193,.31],
+  [1,-15.41,.066,1.51,.44,.183,.32]
+ ]){
+  draw(1,stone[i],x,y,z,w,h,d,.29-i*.21,x)
+ }
+ for(const [i,x,y,z,w] of [
+  [0,-15.4,.455,.975,.35],
+  [1,-15.34,.414,1.09,.304],
+  [2,-15.25,.331,1.225,.21],
+  [0,-15.17,.257,1.36,.174],
+  [1,-15.02,.216,1.455,.136],
+  [1,-14.87,.342,1.209,.208],
+  [2,-15.64,.209,1.257,.137],
+  [1,-15.39,.14,1.531,.141],
+  [0,-14.54,.129,1.393,.116]
+ ])draw(1,ore[i],x,y,z,w,w*.81,w*.87,x*2,x)
+}
 function mine(draw,snow){
  const x=-16.36,z=-2.64
  function m(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
@@ -118,5 +144,8 @@ export function terrain({draw,b,t,focus,width,height,light}){
    }
   }
  }
- if(!b.pageant&&left<-13&&right>-18.5)mine(draw,snow)
+ if(!b.pageant&&left<-13&&right>-18.5){
+  if(b.stage===1&&!b.camp)westfordSeam(draw)
+  else mine(draw,snow)
+ }
 }

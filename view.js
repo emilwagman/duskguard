@@ -188,6 +188,7 @@ export function pick(e,b,padding=0,nearby=null){
  if(d<best&&d<radius+padding){best=d;unit=u}
  }
  // Give defenders first refusal over any part of the gate they cover.
+ if(!unit&&b.gateReady?.())unit=pick(e,{units:[b.bases[0]]}).unit
  if(!unit&&b.selected&&b.bases[1].hp>0)unit=pick(e,{units:[b.bases[1]]}).unit
  return {unit,x:Math.max(-20,Math.min(20,focus+(e.clientX/innerWidth-.5)*width))}
 }
@@ -403,6 +404,15 @@ function projectiles(b,dt){
    origins.set(a,{x:start.x+direction*.59,z:start.z,y:start.bowHeight??1.47})
   }
   const start=origins.get(a),goal=actorPosition(a.to),p=a.t,dx=goal.x-start.x
+  if(a.gateVolley){
+   // Fan out from both blue towers, converge on the actual targets.
+   for(let j=0;j<4;j++){
+    const from=start.x+(j%2?1.7:-1.7),span=goal.x-from
+    const arc=1.5+j*.29,land=.88+j*.18
+    arrow(from+span*p,4.1+(land-4.1)*p+4*p*(1-p)*arc,start.z+(goal.z-start.z)*p,span,land-4.1+4*arc*(1-2*p))
+   }
+   continue
+  }
   const launch=a.high?4.08:start.y,land=a.signal?3.45:a.to.type===-1?1.69:1.19
   const longbow=(a.aimed||a.quick||a.second)&&!a.javelin
   const apex=a.cover?1.32:a.high?.11*Math.abs(dx)+.05:shotRise(dx,longbow)
@@ -741,9 +751,9 @@ export function renderDispatch(target,b){
  if(target.width!==sw||target.height!==sh){target.width=sw;target.height=sh}
  setRoad(b.level,b.stage)
  const hero=b.units[0],ratio=w/h
- const H=b.fitting?Math.max(hero.type===4?3.5:hero.type===3?3.14:2.86,(hero.type===3?3.6:2.62)/ratio):Math.max(hero.marshal?4.6:hero.type===4?3.8:3.15,(hero.ram?15:hero.type===3?10:7.7)/ratio)
+ const H=b.card?(hero.type===4?1.99:1.75):b.fitting?Math.max(hero.type===4?3.5:hero.type===3?3.14:2.86,(hero.type===3?3.6:2.62)/ratio):Math.max(hero.marshal?4.6:hero.type===4?3.8:3.15,(hero.ram?15:hero.type===3?10:7.7)/ratio)
  const W=H*ratio
- const x=b.fitting?(hero.type===3?.85:.32):-W*(hero.ram?.30:hero.side===1?.285:.32),y=H*(b.fitting?.444:.415),t=b.time
+ const x=b.card?(hero.type===3?.36:.18):b.fitting?(hero.type===3?.85:.32):-W*(hero.ram?.30:hero.side===1?.285:.32),y=b.card?(hero.type===4?2.12:hero.type===0?1.62:1.85):H*(b.fitting?.444:.415),t=b.time
  const lens=portraitCamera
  Object.assign(lens,{left:-W/2,right:W/2,top:H/2,bottom:-H/2})
  lens.updateProjectionMatrix();lens.position.set(x,y+10,40);lens.lookAt(x,y,0)
@@ -751,8 +761,10 @@ export function renderDispatch(target,b){
  for(const m of decals)m.count=0
  trails.begin();trails.end()
  const ctx={b,t,draw,light,still,portrait:true,focus:x,width:W,height:H,endFighter(){figure=0},beginFighter(u,p){figure=155;shadow(p.x,p.z,1.62,.87)}}
- landscape({...ctx,rise:b.fitting?.43:y-H*.126})
- terrain(ctx)
+ if(!b.card){
+  landscape({...ctx,rise:b.fitting?.43:y-H*.126})
+  terrain(ctx)
+ }
  actors(ctx)
  if(hero.type===2&&t-hero.hit<.34){
   const flight=(t-hero.hit)*11
@@ -760,12 +772,15 @@ export function renderDispatch(target,b){
  }
  const previous=R.getViewport(new T.Vector4()),d=R.getPixelRatio()
  const shadows=R.shadowMap.enabled
+ const hidden=b.card?scene.children.filter(m=>m.visible&&!m.isLight&&!pools.includes(m)):[]
  try{
+  for(const m of hidden)m.visible=false
   R.shadowMap.enabled=false
   R.setViewport(0,0,sw/d,sh/d)
   submit(lens)
   target.getContext('2d').drawImage(canvas,0,canvas.height-sh,sw,sh,0,0,sw,sh)
  }finally{
+  for(const m of hidden)m.visible=true
   R.setViewport(previous)
   R.shadowMap.enabled=shadows
  }

@@ -239,6 +239,7 @@ export function firstClash(b){
 }
 export function liveRate(b,preferred){
  if(b.aim)return .35
+ if(preferred===.5)return .5
  if(b.stage===10){
   const cue=mineOrder(b)
   const age=b.time-(cue===1?b.terrain.blueAt:cue===0?b.terrain.alarmAt:undefined)

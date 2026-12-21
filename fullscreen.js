@@ -93,39 +93,19 @@ export function setupFullscreen() {
     }
   }
 
-  // Gilt corners contract toward the central lozenge in fullscreen mode.
-  function button() {
-    const el = document.createElement('button')
-    el.type = 'button'
-    el.className = 'screen-key'
-    el.innerHTML = '<svg aria-hidden="true" focusable="false" viewBox="0 0 28 28">' +
-      '<path class="screen-expand" d="M3 11V3H11 M17 3H25V11 M25 17V25H17 M11 25H3V17"/>' +
-      '<path class="screen-shrink" d="M3 10H10V3 M18 3V10H25 M25 18H18V25 M10 25V18H3"/>' +
-      '<path class="screen-gem" d="M14 9 18 14 14 19 10 14Z"/></svg>'
-    el.onclick = toggle
-    return el
-  }
-  function sync() {
-    const on = active()
-    const label = on ? 'Exit full screen' : canEnter() ? 'Enter full screen' : 'Full screen options'
-    document.querySelectorAll('button.screen-key').forEach(el => {
-      el.setAttribute('aria-label', label)
-      el.setAttribute('aria-pressed', String(on))
-      el.title = label
-    })
+  const screen=document.createElement('button')
+  screen.type='button'
+  screen.className='screen-key'
+  screen.onclick=toggle
+  $('#splash').append(screen)
+  function sync(){
+    screen.textContent=active()?'Exit full screen':'Full screen'
+    screen.setAttribute('aria-pressed',String(active()))
     queueMeasure()
   }
-  $('#splash').append(button())
-  $('#hud .controls').insertBefore(button(), $('#pause'))
-  const atlas = $('#atlas')
-  function equipMap() {
-    const header = atlas.querySelector('.atlas-top')
-    if (header && !header.querySelector('.screen-key')) header.append(button())
-    sync()
-  }
-  new MutationObserver(equipMap).observe(atlas, {childList:true})
-  equipMap()
+  sync()
   for (const name of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(name, sync)
   // Older WebKit fires an error event instead of returning a rejecting Promise.
   document.addEventListener('webkitfullscreenerror', showHelp)
+  return toggle
 }

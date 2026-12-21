@@ -330,6 +330,24 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    }
   }
  }
+ // Each Westford gate gets a single massed shot. The player chooses
+ // when to spend theirs, and can let the regular tower keep firing.
+ b.gateReady=()=>stage===1&&!watch&&!oath&&!b.daily&&!b.result&&
+  b.bases[0].hp>0&&!b.bases[0].spent&&b.units.some(u=>u.side<0&&u.hp>0&&Math.abs(u.x+16.5)<=5)
+ b.gateVolley=()=>{
+  if(!b.gateReady())return false
+  const keep=b.bases[0]
+  keep.spent=true
+  keep.arrows=9
+  keep.reloadUntil=b.time+9
+  for(const u of b.units){
+   if(u.hp<=0||u.side>0||Math.abs(u.x+16.5)>5)continue
+   loose(b,keep,u,72,true)
+   const shot=b.shots.at(-1)
+   shot.duration=.65;shot.gateVolley=true
+  }
+  return true
+ }
  b.cast=(x=volleyCenter(b.units),aimed=false)=>{
   if(b.result||stage<6||b.banned(2)||b.mana<18||!Number.isFinite(x)||Math.abs(x)>26)return false
   b.mana=0
@@ -713,4 +731,44 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  else if(b.clock&&b.time>=b.clock)b.result=b.defend?1:-1
  }
  return b
+}
+
+// A quiet first shift uses the real mining, training and movement ticks.
+// The enemy column sets out only once the player hires a guard.
+export function firstShift(b){
+ if(b.stage!==1||b.time||b.watch||b.daily||b.oath||b.perks.some(Boolean))return
+ const enemies=b.units.filter(u=>u.side<0)
+ b.units=b.units.filter(u=>u.side>0&&!u.type)
+ const wave=b.wave
+ b.wave=Infinity
+ b.gold=21
+ const miner=b.units[0]
+ let phase='pick'
+ function act(){
+  if(phase==='pick'){
+   if(!b.hewing(0))return false
+   phase='carry'
+  }else if(phase==='miner'){
+   if(!b.train(0))return false
+   phase='crew'
+  }else if(phase==='guard'){
+   if(!b.train(1))return false
+   phase='done'
+   b.units.push(...enemies)
+   b.wave=wave;b.time=0;b.mana=0
+   b.events.length=0
+  }else return false
+  return true
+ }
+ function step(){
+  if(phase!=='carry'&&phase!=='crew')return
+  const cash=b.gold,earned=b.earned
+  b.step(1/30)
+  // Keep the first three deposits exact. Normal tax income begins at muster.
+  b.gold=cash+b.earned-earned
+  if(phase==='carry'&&b.can(0))phase='miner'
+  else if(phase==='crew'&&b.can(1))phase='guard'
+  return b.events
+ }
+ return {get phase(){return phase},get carrying(){return !!miner.load},act,step}
 }

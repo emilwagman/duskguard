@@ -15,7 +15,7 @@ import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,mi
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport,saltLine} from './hud.js'
-import {battle,volleyCenter,minerLoad,mineReport,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
+import {battle,firstShift,volleyCenter,minerLoad,mineReport,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
 import {fitting,equipment,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
@@ -39,9 +39,9 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
 let accumulator=0,impactPause=0
 const points=()=>Math.floor(save.cleared/3)-save.perks.reduce((a,v)=>a+v,0)
 const slots=checkpoints(save.cleared)
-let lastWrite=0
+let shift=null,shiftClock=0,lastWrite=0
 function saveBattle(){
- if(!visible||!b||!playing||b.result)return
+ if(shift||!visible||!b||!playing||b.result)return
  slots.write(b,recording)
  lastWrite=b.time
 }
@@ -73,10 +73,8 @@ function icon(i){return '<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>
 const portrait=i=>'<span class="portrait-medal commander-'+i+'" aria-hidden="true"></span>'
 function briefing(){
  const intro=$('#banner')
- const ally=b.oath||b.daily||b.watch||b.stage===1
- const who=ally?'Captain Rowan':captains[b.level-1][0]
- const orders=b.stage===1&&b.seam()?'Tap ◆◆ to swing the pick. Train Miners and Swordsmen, then attack the red gate.':b.oath?oaths[b.level-1][1]:b.brief
- intro.innerHTML=portrait(ally?5:b.level-1)+'<span><b>'+(ally?'Orders from ':'Facing ')+who+(b.ally?' · With '+allies[b.ally.id].name:'')+'</b>'+orders+'</span>'
+ const orders=b.stage===1&&b.seam()?'Train swordsmen and take the red gate.':b.oath?oaths[b.level-1][1]:b.brief
+ intro.textContent=orders
  timer=Infinity
 }
 function banner(msg,seconds=3){
@@ -277,6 +275,7 @@ function guide(back,section=0){
    ['War Horn','After Cape Guard, spend Volley and lead a Knight. Tap Rally or drag a charge through three soldiers to restore Volley once per campaign battle. Gates and rams do not count.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. At Tidehaven, tap Hit beacon to spend Volley on the fire before the raiders land.'],
    ['Fire arrows','After Ash Ridge, drag Volley onto a ram to burn it for 270 extra damage or onto the enemy gate for 120 damage and six seconds without regular tower shots or scheduled reinforcements. Horn volleys still land. At Black Forge only rams can burn, and none come on Story. Tap Volley to save your fire shot.'],
+   ['Fire from your gate','At Westford, each gate can fire one volley. Tap Fire gate volley when the enemy reaches your mine. Your tower then takes 9 seconds to reload.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. At Westford this stops the counterattack and silences the tower for 9 seconds. From Windmill Hill, exposed hits can trigger a counterattack. At the mill, a second hit in a row can bring an extra sword. Hold to stop the raid or drag Long shot onto the Woodsman.']
   ],[],
   [
@@ -302,7 +301,7 @@ function guide(back,section=0){
 }
 const training=$('#training')
 training.onclick=()=>{
- if(!visible||!b||b.result||review||procession)return
+ if(shift||!visible||!b||b.result||review||procession)return
  volleyDrag.cancel();lineDrag.cancel();aiming.cancel();pan.cancel();saveBattle();music(0)
  showTraining()
 }
@@ -341,19 +340,46 @@ function showTraining(scroll=0){
  $('#lineup').scrollTop=scroll
 }
 
+const pauseIcons={
+ resume:'M7 4v16l12-8z',
+ restart:'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+ options:'M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+ leave:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
+ back:'M20 12H4m7-7-7 7 7 7',
+ guide:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+ screen:'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5'
+}
+function pauseList(heading,rows){
+ const items=rows.map(([id,label,fn,symbol])=>'<button id="'+id+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+pauseIcons[symbol||id]+'"/></svg>'+label+'</button>').join('')
+ buttons('<section class="pause-list"><h2 tabindex="-1">'+heading+'</h2>'+items+'</section>',Object.fromEntries(rows.map(([id,label,fn])=>[id,fn])))
+ panel.querySelector('h2').focus({preventScroll:true})
+}
+function battleOptions(){
+ pauseList('Options',[
+  ...(shift?[['skip','Skip introduction',()=>{save.mined=true;persist();start(1)},'resume']]:[]),
+  ['audio','Controls & sound',()=>controlsMenu(battleOptions),'options'],
+  ['guide','Field guide',()=>guide(battleOptions)],
+  ['screen',document.fullscreenElement||document.webkitFullscreenElement?'Exit full screen':'Full screen',()=>fullScreen().then(battleOptions)],
+  ['home','Main menu',title,'leave'],
+  ['back','Back',pause]
+ ])
+}
 function pause(){
  volleyDrag.cancel();lineDrag.cancel();aiming.cancel()
  pan.cancel()
  saveBattle()
  music(0)
  const home=b.watch||b.daily
- const detail=home?'':'<p class="feat">★ '+feat(b.stage,!winterEscort(b))[0]+'</p>'
- const captain=b.ally?'<p class="orders"><b>'+allies[b.ally.id].name+' · '+b.ally.left+' left</b> · '+allies[b.ally.id].tip+'</p>':b.stage>=2&&!home?'<p class="orders"><b>'+captains[b.level-1][0]+'</b> · '+captains[b.level-1][1]+'</p>':''
- const head='<div class="council">'+portrait(home?5:b.level-1)+'<div><small>'+difficulty[b.difficulty]+' · '+clock(b.time)+'</small><h1>'+b.name+'</h1></div></div>'
- const currentBrief=b.stage===6&&b.duel&&!b.daily&&b.time>=20?stages[5][1]:b.brief
- const text='<p>'+(b.oath?oaths[b.level-1][1]+' ':'')+currentBrief+'</p>'+(b.terrain?'<p>'+terrainHint(b.stage)+(b.stage===6?' · '+Math.ceil(b.terrain.supply)+' healing left':'')+'</p>':'')+detail+captain
- const controls='<div class="row"><button id="guide">Field guide</button><button id="audio">Controls</button></div><div class="row">'+(home?'':'<button id="leave">Map</button>')+'<button id="home">Title</button><button id="restart">Restart</button><button id="resume" class="primary">Resume</button></div>'
- buttons('<div class="pause-grid"><div>'+head+text+'</div><div>'+controls+'</div></div>',{restart:()=>start(b.stage,null,b.watch,b.oath,b.daily),home:title,leave:campaign,resume,guide:()=>guide(pause),audio:()=>controlsMenu(pause)})
+ pauseList('Paused',[
+  ['resume','Resume',resume],
+  ['restart','Restart',()=>pauseList('Restart battle?',[
+   ['back','Cancel',pause],
+   ...(!home&&!b.oath&&b.stage===1&&!shift?[['mine','Start at the mine',()=>start(1,null,false,false,null,true),'restart']]:[]),
+   ['restart','Restart battle',()=>start(b.stage,null,b.watch,b.oath,b.daily)]
+  ])],
+  ['options','Options',battleOptions],
+  ['leave',home?'Main menu':'Campaign map',home?title:campaign]
+ ])
 }
 function openReview(back,highlight,raid=null){
  const r=recording.reader()
@@ -592,16 +618,16 @@ function drawReview(dt){
  $('#log-line').textContent=event?(tick<event.tick?'Coming up · ':'')+event.label:troops.length+' fighters  ·  '+state.losses+' lost  ·  '+state.kills+' defeated'
  render(state,state.time+r.tail,dt*r.rate,r.tail)
 }
-function resume(){panel.close();if(playing)music(b.level)}
-function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||false,day=restore?.daily){
+function resume(){panel.close();if(playing||shift)music(b.level)}
+function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||false,day=restore?.daily,fromMine=false){
  openingBow=null;lastWrite=0
  pan.cancel()
  accumulator=impactPause=0
  const challenge=day?daily(new Date(day)):null
  current=watch||challenge?Math.min(save.cleared+1,15):n;panel.close();map.close();splash.close();document.body.classList.add("fighting");$("#hud").hidden=false;$("#hud").inert=false
- b=battle(n,challenge?.perks||restore?.perks||[...save.perks],challenge?1:restore?.difficulty??save.difficulty,watch,oath,challenge?.seed)
+ b=battle(n,fromMine?[0,0,0]:challenge?.perks||restore?.perks||[...save.perks],challenge?1:restore?.difficulty??save.difficulty,watch,oath,challenge?.seed)
  if(challenge){challenge.setup(b);b.daily=challenge.id}
- b.coachSword=n===1&&!save.cleared&&!watch&&!oath&&!challenge
+ b.coachSword=n===1&&(fromMine||!save.cleared)&&!watch&&!oath&&!challenge
  if(restore)b.restore(restore)
  else {enlist(b,save.adviser,save.cleared);slots.clear(b)}
  if(b.coachSword&&restore?.guidedSword&&b.selected?.type===1)b.guidedSword=b.selected
@@ -609,14 +635,92 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  b.feather=!!save.feather
  recording=recorder(b,restore?.history)
  dress(b.stage)
+ cardSize=-1
  alarmAt=mineAlertAt=-Infinity;lastMineOrder=null;keepAlert.hidden=true;prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))
  // Keep the background flush with the last unlocked troop card.
- $('#hud nav').style.maxWidth=recruits.filter(el=>!el.hidden).length*130+'px'
+ $('#hud nav').style.maxWidth=b.stage===1?'360px':recruits.filter(el=>!el.hidden).length*130+'px'
  $('#spell').hidden=n<6||b.banned(2)
  if(openingShot()){scout(followPoint(b,position().width));track()}
  briefing();sound('start');hud();next=0
+ shift=!restore&&b.coachSword&&(fromMine||!save.mined)?firstShift(b):null
+ $('#shift').hidden=!shift
+ if(shift){
+  shiftClock=0
+  b.rehearsing=true
+  banner('',0);scout(-18);shiftHud()
+ }
  if(restore){playing=true;banner('Battle restored',2);render(b,sceneTime,.1);pause()}
+}
+// Reuse the battlefield mesh, equipment and light for each recruit.
+let cardSize=-1
+function drawCards(){
+ if(cardSize===viewportRevision)return
+ cardSize=viewportRevision
+ for(let i=0;i<recruits.length;i++){
+  const el=recruits[i]
+  if(el.hidden)continue
+  let image=el.querySelector('canvas')
+  if(!image){
+   image=document.createElement('canvas')
+   image.className='recruit-art'
+   image.setAttribute('aria-hidden','true')
+   el.prepend(image)
+  }
+  const {scene}=fitting(b.stage-1,b.arms,b.perks,i?1:0,i).pair[0]
+  scene.card=true;scene.feather=b.feather
+  renderDispatch(image,scene)
+ }
+}
+function shiftHud(){
+ const phase=shift.phase
+ const mining=phase==='pick',worker=phase==='miner',guard=phase==='guard'
+ caption($('#gold'),'◆ '+b.gold)
+ caption($('#shift p'),mining?'Tap the miner to dig for gold.':worker?'Hire a second miner to bring in more gold.':guard?'You can now afford your first guard.':phase==='crew'?(b.queue.length?'Your second miner is getting ready.':'Both miners work automatically.'):'He brings the gold back to the gate.')
+ const key=$('#shift-action')
+ key.hidden=!(mining||worker||guard)
+ caption(key,mining?'Swing pick':worker?'Hire miner   ◆ 60':'Train swordsman   ◆ 75')
+}
+function shiftAction(){
+ if(!shift||!shift.act())return
+ if(shift.phase==='done'){
+  shift=null;$('#shift').hidden=true
+  delete b.rehearsing
+  save.mined=true;persist()
+  recording=recorder(b)
+  playing=true;accumulator=0;track()
+  sound('select')
+  b.teachHire=true
+  banner('Your swordsman will guard the mine.',2.6)
+  hud();saveBattle()
+  return
+ }
+ if(shift.phase==='carry')music(1)
+ sound('select');shiftHud()
+}
+$('#shift-action').onclick=shiftAction
+function shiftFrame(dt){
+ shiftClock+=dt
+ while(shiftClock>=1/30){
+  shiftClock-=1/30
+  const events=shift.step()
+  if(!events)continue
+  for(const [name,x,z,value] of events){
+   if(name==='ore'){sound('pick');burst('ore',x,z);vibrate(10)}
+   if(name==='train')sound('select')
+   if(name==='gold'){
+    sound('pouch')
+    if(!calm){
+     const label=document.createElement('span')
+     label.className='deposit';label.textContent='+'+value
+     $('#hud').append(label);setTimeout(()=>label.remove(),900)
+    }
+   }
+  }
+  shiftHud()
+ }
+ sceneTime+=dt
+ render(b,sceneTime,dt)
 }
 function openingShot(){
  return !playing&&b.stage===2&&!b.time&&!b.oath&&!b.watch&&!b.daily
@@ -876,7 +980,9 @@ function results(){
 const skills=['','Cleave','Long shot','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
  let el=document.createElement('button');el.innerHTML=icon(i)+name+'<b>◆ '+cost+'</b><sup></sup><em></em>'
- el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');if(i===1&&b.stage===7&&!b.warning&&!b.selected){
+ el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select')
+ if(i===1&&b.coachSword&&b.time<9&&!b.warning){b.teachHire=false;banner('Hold keeps your line by the mine.',2)}
+ if(i===1&&b.stage===7&&!b.warning&&!b.selected){
   const line=saltLine(b)
   if(line)banner(line.prompt,1.35)
  }if(!i&&b.stage===1&&!b.oath&&!b.daily&&b.time<30&&!b.warning&&!b.selected){
@@ -921,7 +1027,7 @@ function fireVolley(x){
 }
 const volleyDrag=lineControl($('#spell'),()=>b,position,fireVolley,()=>pan.cancel(),true)
 $('#spell').onclick=()=>fireVolley()
-$('#speed').onclick=e=>{rate=3-rate;e.target.textContent=rate+'×';sound('select')}
+$('#speed').onclick=e=>{rate=rate===1?2:rate===2?.5:1;e.target.textContent=rate===.5?'½×':rate+'×';sound('select')}
 $('#pause').onclick=()=>{if(!b.result)pause()}
 function shieldBreak(){
  sound('shatter');vibrate(22)
@@ -1021,6 +1127,13 @@ canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
  if(!e.isPrimary){pan.cancel();return}
  if(!b||b.result||review||lesson||procession||e.button!==0||b.aim)return
+ if(shift){
+  if(shift.phase==='pick'){
+   const at=pick(e,b,18)
+   if(at.unit===b.units[0]||Math.abs(at.x+15)<1.5&&Math.abs(e.clientY/canvas.clientHeight-.6)<.12)shiftAction()
+  }
+  return
+ }
  if(!playing&&timer===Infinity)timer=.12
  const nearby=[]
  landing=pick(e,b,0,nearby)
@@ -1030,10 +1143,11 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=pan.move
 canvas.onpointercancel=pan.cancel
 canvas.onpointerup=e=>{
- if(!pan.up(e)||b.result)return
+ if(shift||!pan.up(e)||b.result)return
  commitTap(landing)
 }
 function commitTap({unit,x,bell}){
+ if(unit===b.bases[0]&&b.gateReady()){beacon.click();return}
  if(bell!=null){
   if(mineOrder(b)===bell)orders[bell].click()
   return
@@ -1104,7 +1218,7 @@ plaque.onpointerdown=e=>{
  scrub(e,true)
 }
 plaque.onpointermove=e=>{if(plaque.hasPointerCapture(e.pointerId))scrub(e)}
-document.onvisibilitychange=()=>{if(document.hidden&&visible&&!splash.open&&playing&&!panel.open&&!map.open&&!b.result)pause()}
+document.onvisibilitychange=()=>{if(document.hidden&&visible&&!splash.open&&(playing||shift)&&!panel.open&&!map.open&&!b.result)pause()}
 window.addEventListener('keydown',e=>{
  if(review){
   if(e.key==='Escape')closeReview()
@@ -1115,6 +1229,7 @@ window.addEventListener('keydown',e=>{
  if(procession){if(e.key==='Escape')endFilm();return}
  if(splash.open||panel.open||map.open||!b||b.result||e.repeat)return
  if(e.key==='Escape')pause()
+ if(shift)return
  if(e.key>='1'&&e.key<='5')recruits[+e.key-1].click()
  if(['a','s','d'].includes(e.key))orders['asd'.indexOf(e.key)].click()
  if(e.code==='Space'&&b.selected&&e.target===document.body){e.preventDefault();$('#strike').click()}
@@ -1155,6 +1270,13 @@ function logButton(el,s){
 }
 const beacon=$('#beacon')
 beacon.onclick=()=>{
+ if(playing&&b.stage===1&&b.gateVolley()){
+  recording.command('gate')
+  sound('pulse');vibrate(12)
+  banner('Volley spent · Tower reloads in 9s',1.8)
+  hud()
+  return
+ }
  if(playing&&(b.stage===11||b.stage===12)){
   const ram=burnWindow(b)
   if(!ram||b.mana<18)return
@@ -1185,10 +1307,14 @@ function reloadLabel(b){
  return tower.reloadUntil>b.time&&!tower.empty?'Reload · '+Math.ceil(tower.reloadUntil-b.time)+'s':''
 }
 function hud(){
+ const defend=playing&&!b.selected&&!b.warning&&b.gateReady()
  const burn=playing&&b.mana>=18&&burnWindow(b)
  beacon.classList.toggle('burn',!!burn)
- beacon.hidden=!burn&&(!playing||!!b.selected||!beaconLit(b))
- if(burn){
+ beacon.hidden=!defend&&!burn&&(!playing||!!b.selected||!beaconLit(b))
+ if(defend){
+  beacon.disabled=false
+  caption(beacon,'Fire gate volley')
+ }else if(burn){
   beacon.disabled=false
   caption(beacon,'Burn ram')
  }else if(!beacon.hidden){
@@ -1243,6 +1369,7 @@ function hud(){
  const counter=saltLine(b)
  const objective=fieldObjective(b)||counter&&{label:counter.label,urgent:counter.need>0}
  const level=$('#level')
+ level.hidden=!(commander||b.watch||b.clock||objective||reloadLabel(b))
  level.classList.toggle('urgent',!!objective?.urgent&&!commander&&!b.clock)
  caption(level,commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,Math.ceil(b.clock-b.time-1e-8))):objective?objective.label:reloadLabel(b)||(b.daily?'Daily':b.stage)+' · '+b.name)
  const wall=b.units.some(u=>u.pavise)
@@ -1329,6 +1456,8 @@ function frame(now){
   return
  }
  if(splash.open||map.open||panel.open||!visible)return
+ if(shift){shiftFrame(dt);return}
+ drawCards()
  if(!b.result)aiming.update()
  if(playing&&!b.result){
  const pauseTime=Math.min(impactPause,dt)
@@ -1501,7 +1630,12 @@ function frame(now){
  }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
  }
- const clash=playing&&firstClash(b)
+ if(b.teachHire&&b.can(1)&&!b.warning&&!b.selected&&b.time<8){
+  b.teachHire=false
+  banner('Train a second swordsman.',2.5)
+ }
+ const gateBusy=b.gateReady()||b.bases[0].reloadUntil>b.time+7
+ const clash=playing&&(b.selected||!gateBusy)&&firstClash(b)
  if(b.guidedSword&&!b.aim){
   const u=b.guidedSword
   if(!clash||b.selected!==u||b.skillReady&&(u.cutAt==null||!thrustLeft(b)))releaseSword()
@@ -1589,7 +1723,7 @@ function frame(now){
  }
  if(playing&&beaconLit(b)&&!b.warning)banner((b.time+.5+18-b.mana+1e-8>=dockEnd&&!b.barrage?'Raiders land in ':b.selected?'Release to aim Volley · ':'Volley the beacon · ')+Math.ceil(dockEnd-b.time)+'s',.2)
  const broken=b.stage===14&&b.units.some(u=>u.abbeyKnight&&u.staggerUntil>b.time+.65)
- if(b.warning>0&&!b.result)banner((b.order===1?broken?'Armour broken · Stay on Hold':'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Fast volley · Hold to stop the raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
+ if(b.warning>0&&!b.result)banner((b.order===1?broken?'Armour broken · Stay on Hold':'Braced · Stay on Hold':b.stage===1?'Red gate volley · Tap Hold':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Fast volley · Hold to stop the raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  const rush=(b.stage===4||b.stage===5||b.stage===8||b.stage===14)&&b.units.find(u=>u.rushing&&u.impactAt)
  if(rush&&!b.result&&!b.aim){
   const guard=ridgeGuard(b,rush)
@@ -1613,7 +1747,7 @@ function frame(now){
  if(resumeFight(b,position(),dt,!playing||!(save.settings.returnFight??!calm)||scoutingMap||pan.busy()))track()
  const pace=liveRate(b,rate)
  const speed=$('#speed')
- const speedLabel=b.aim?'Aim':pace===.5?'½×':pace===rate?rate+'×':'2×↓'
+ const speedLabel=b.aim?'Aim':pace===.5?'½×':pace+'×'
  if(speed.textContent!==speedLabel)speed.textContent=speedLabel
  sceneTime+=dt*pace
  render(b,sceneTime,dt,b.result?1.35-ending:0,shot)
@@ -1624,6 +1758,7 @@ panel.addEventListener('close',()=>{
  if(splash.open){camp=campsite(save.cleared,armsIndex(),save.perks,save.lamp===true,save.feather===true);campSize=-1}
 })
 function title(){
+ shift=null
  camp=campsite(save.cleared,armsIndex(),save.perks,save.lamp===true,save.feather===true)
  prepare(1);campSize=-1
  music(0);visible=false;playing=false;map.close();panel.close();$('#hud').hidden=true
@@ -1638,7 +1773,7 @@ function title(){
 }
 splash.oncancel=e=>e.preventDefault()
 $('#routes').onclick=()=>{current=slots.get('campaign')?.stage||current;campaign()}
-$('#journey').onclick=()=>{sound('upgrade');const checkpoint=slots.get('campaign');if(checkpoint)start(checkpoint.stage,checkpoint);else campaign()}
+$('#journey').onclick=()=>{sound('upgrade');const checkpoint=slots.get('campaign');if(checkpoint)start(checkpoint.stage,checkpoint);else if(!save.cleared&&!save.mined)start(1);else campaign()}
 $('#how').onclick=()=>guide(()=>panel.close())
 $('#settings').onclick=forge
 $('#daily').onclick=()=>{
@@ -1658,7 +1793,7 @@ document.addEventListener('wheel',e=>{
  if(visible&&!map.open&&!panel.open&&!splash.open&&(e.ctrlKey||e.metaKey))e.preventDefault()
 },{passive:false})
 dress()
-setupFullscreen()
+const fullScreen=setupFullscreen()
 $('#error').textContent=''
 title()
 requestAnimationFrame(frame)

@@ -18,6 +18,7 @@ function applyInput(state,action,arg){
  else if(action==='train')state.train(arg)
  else if(action==='aim')commitAim(state,arg)
  else if(action==='strike')state.strike()
+ else if(action==='gate')state.gateVolley()
  else if(action==='log')state.rollLog()
  else if(action==='fire')state.cast(arg,true)
  else if(action==='cast')state.cast(arg)

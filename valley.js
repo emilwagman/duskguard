@@ -37,7 +37,11 @@ export function valley(scene){
   for(const g of groups){scene.remove(g);g.geometry.dispose()}
   groups=[];landmark=null;lamps.length=0;flags.length=0;held=null
   const [blue,haze,rock,grass,pine,water,gold]=(stage===0?[0x455077,0xffb073,0x524660,0x807045,0x263832,0x826369,0xffce88]:regions[level-1]).map(C)
-  if(stage===11){
+  const west=stage===1
+  if(west){
+   blue.set(0x5086aa);haze.set(0xffe6bf);rock.set(0x51677e)
+   grass.set(0x929e52);pine.set(0x374b3c);water.set(0x729ba2)
+  }else if(stage===11){
    blue.set(0x465e72);haze.set(0xecd6b6);grass.set(0x857a55);gold.set(0xffe6ad)
   }else if(stage===12){
    blue.set(0x282e50);haze.set(0xe38668);rock.set(0x52415a);grass.set(0x845044);gold.set(0xffac55)
@@ -133,6 +137,12 @@ export function valley(scene){
      const w=sat((8-abs(u))*.32)
      return rise+(saddle-8.5*(v-.5)**2-rise)*w
     }
+    if(west){
+     // The first field rises directly from the turf behind the road.
+     // Broad folds leave an unbroken band of light behind the infantry.
+     const ridge=.56+.3*sin(.37*x+phase)+.16*cos(x*.74+v*3)
+     return .41+v*2.7+sin(v*Math.PI)*ridge+.12*v*cos(a*2)
+    }
     const harbour=stage===9?.82*sat((4.85-abs(x-site-5.83))*.66):0
     return .45-harbour+v*2.75+sin(v*Math.PI)*(.63+.55*sin(a)+.14*cos(2*a))+.29*v*cos(a*2)
    }
@@ -218,6 +228,13 @@ export function valley(scene){
        const chalk=shade.clone().lerp(haze,.48+.19*sin(3*x+v))
        q.tint.lerp(chalk,sat((4.3-h)*3.3)).lerp(snowLight,.25*sat(1-abs(gap)*3.8))
       }
+     }else if(west){
+      const sunlit=.5+.5*cos(.4*x+phase+4*v+.46*cos(1.13*x))
+      const pasture=grass.clone().lerp(pine,.09+.48*(1-sunlit))
+       .lerp(gold,.07+.14*sunlit).lerp(glow,.14*v).lerp(haze,.068)
+      // Follow the shadow cast by the grass verge onto the packed track.
+      const rise=sat((v-.008)*4.9)
+      q.tint=C(0x5c6137).lerp(pasture,rise*rise*(3-2*rise))
      }else{
       const sunlit=.5+.5*sin(x*.32+phase+4*v+sin(x*.48))
       const field=.5+.5*sin(x*.85+3*sin(v*1.9+phase)+.46*cos(x*.97))
@@ -259,10 +276,10 @@ export function valley(scene){
     }
     for(let i=-5;i<=5;i++){
      const x0=i*5.84+sin(stage*.78+i*17)
-     const depth=.49+.12*sin(2*i+phase)
+     const depth=west?.635+.073*sin(2*i+phase):.49+.12*sin(2*i+phase)
      const boundary=(x,t)=>depth+.022*sin(x*.93+phase)+.066*t
      // Thin field boundaries follow the ground and taper at each end.
-     const band=(x,t)=>.10+.035*cos(x*.61+phase)
+     const band=(x,t)=>(.10+.035*cos(x*.61+phase))*(west?sat(9*t)*sat((1-t)*9):1)
      if(!frost&&i%3!==0){
       strip(x0,x0+4.9,22,(x,t)=>[boundary(x,t),boundary(x,t)+band(x,t)],crop)
       for(let j=1;j<=3;j++)strip(x0,x0+4.9,22,(x,t)=>{
@@ -278,10 +295,10 @@ export function valley(scene){
     // A cart track wanders up the valley towards the settlement.
     let a,b
     for(let j=0;j<=56;j++){
-     const v=.12+.76*j/56
+     const v=west?.015+.93*j/56:.12+.76*j/56
      const x=site+(.74*sin(v*13+stage)+.46*cos(v*8))*(1.9-v)
      const w=(.265-.2*v)*(bridge?sat((.89-v)*6):1)
-     const color=trail.clone().lerp(grass,sat((.44-v)*2.8))
+     const color=west?trail.clone().lerp(C(0x96794b),.63*(1-v)):trail.clone().lerp(grass,sat((.44-v)*2.8))
      const c=terrainPoint(x-w,v,color),d=terrainPoint(x+w,v,color)
      if(bridge){c.y+=.036;d.y+=.036}
      if(j){painted(a,c,d);painted(a,d,b)}
@@ -304,6 +321,7 @@ export function valley(scene){
      return hill(x,v)
     }
     function cottage(x,v,w,h){
+     if(west){h*=.84;w*=1.08}
      const edge=v-w*.3/span
      const foot=[-.5,0,.5].map(a=>ground(x+w*a,edge))
      const low=Math.min(...foot),high=max(...foot)
@@ -403,6 +421,39 @@ export function valley(scene){
       const ring=Array.from({length:6},(_,j)=>new T.Vector3(x+.124*cos(j*1.047),foot.y,foot.z+.128*sin(j*1.047)))
       for(let j=0;j<6;j++)tri(ring[(j+1)%6],ring[j],tip,leaf,.35)
      }
+     if(west){
+      // Three little orchards following the lanes below the chapel. Root
+      // each tree against the actual triangle so the slope meets its trunk.
+      const offset=(x,v,dy)=>point(x,v,ground(x,v)+dy)
+      for(const [u,v,size] of [
+       [-2.7,.34,.37],[-2.44,.32,.5],[-2.1,.29,.45],[-1.85,.29,.28],
+       [-1.22,.25,.38],[-.96,.29,.31],[-.74,.34,.42],
+       [.43,.39,.45],[.82,.38,.53],[1.16,.33,.29],[1.43,.27,.39],
+       [2.26,.256,.32],[2.65,.24,.45],[2.87,.26,.48],
+       [-.87,.132,.54],[-.46,.125,.64],[-.26,.153,.46],[.13,.14,.58]
+      ]){
+       const x=site+u,p=offset(x,v,0)
+       const tree=(a,b,c=0)=>new T.Vector3(x+a*size,p.y+b*size,p.z+c*size)
+       const leaf=pine.clone().lerp(grass,.18+.12*sin(x*18))
+       const light=leaf.clone().lerp(gold,.05+.08*cos(x*9))
+       const soil=grass.clone().lerp(pine,.72)
+       const a=offset(x-size*.93,v,.038),d=offset(x+size*.46,v,.038)
+       const m=offset(x,v-size*.017,.038),n=offset(x,v+size*.017,.038)
+       tri(a,m,n,soil,.32);tri(m,d,n,soil,.32)
+       tri(tree(-.062,-.14),tree(.065,-.14),tree(.018,.83),C(0x443626),.26)
+       for(const [dx,dy,r] of [[-.19,.52,.33],[.14,.55,.31],[0,.8,.39]]){
+        const ring=Array.from({length:6},(_,j)=>{
+         const angle=j*Math.PI/3+x
+         return tree(dx+r*cos(angle),dy+.12*r*sin(angle*4),.84*r*sin(angle))
+        })
+        const top=tree(dx+.08,dy+r),bottom=tree(dx,dy-.65*r)
+        for(let j=0;j<6;j++){
+         const a=ring[j],d=ring[(j+1)%6]
+         tri(d,a,top,light,.28);tri(a,d,bottom,leaf,.28)
+        }
+       }
+      }
+     }
      if(inland){
       let a,b
       for(let j=0;j<=48;j++){
@@ -410,8 +461,11 @@ export function valley(scene){
        const x=site+1.9*sin((v-.45)*21)*(1.3-2*v)
        const c=point(x-.089,v,hill(x-.089,v)+.085)
        const d=point(x+.089,v,hill(x+.089,v)+.085)
-       const chalk=haze.clone().lerp(grass,.42)
-       if(j&&hill(x,v)>waterline(v)){tri(a,c,d,chalk,.34);tri(a,d,b,chalk,.34)}
+       const chalk=west?C(0xd0b27a):haze.clone().lerp(grass,.42)
+       if(j&&hill(x,v)>waterline(v)){
+        if(west){a.tint=b.tint=c.tint=d.tint=chalk.clone().lerp(glow,.3);painted(a,c,d);painted(a,d,b)}
+        else{tri(a,c,d,chalk,.34);tri(a,d,b,chalk,.34)}
+       }
        a=c;b=d
       }
      }
@@ -425,10 +479,10 @@ export function valley(scene){
      const v=k<0?(k<-2?.49:.29)+rand()*.09:cv+rand()*.08,h=hill(x,v)
      if(layer===1&&(h<waterline(v)+.15||k>=0&&abs(x-site)<(bridge?5.76:2.15))||layer===2&&v<.77)continue
      const p=point(x,v,h-.08),size=(.34+rand()*.69)*(layer===1?.61:.82)
-     const fir=k<0||level===2||level===4||k%3===0
+     const fir=!west&&(k<0||level===2||level===4||k%3===0)
      const tint=pine.clone().lerp(grass,rand()*.32)
-     const f=layer===1?.43:.36
-     const offset=(x,y,z)=>p.clone().add(new T.Vector3(x*size,y*size,z*size))
+     const f=layer===1?.43:west?.32:.36
+     const offset=(x,y,z)=>p.clone().add(new T.Vector3(x*size,y*size*(west?.81:1),z*size))
      // Trunk, skirt and second whorl on firs. Oaks have a broader lit crown.
      const trunk=tint.clone().multiplyScalar(.53)
      tri(offset(-.055,0,0),offset(.055,0,0),offset(0,.84,0),trunk,f)
@@ -589,6 +643,19 @@ export function valley(scene){
   }
   groups.forEach((g,i)=>{
    const s=height/15
+   if(b.stage===1&&!b.camp&&height>=12){
+    // On a tall phone, move the village up the hill without stretching
+    // roofs, doors or the bell tower. Preserve the 1:4 camera pitch.
+    // The near field shares the road's speed at its foot and approaches
+    // the village's speed at the crest, in a single affine transform.
+    const vertical=i===1?1:i===2?(3.11*s-.97)/2.7:s
+    const lift=i===1?(s-1)*3.95:i===2?.97-.41*vertical:0
+    const taper=i===2?.71/14:0
+    const offset=i===2?-4.2*taper:i===1?.77:.93
+    g.matrix.set(1,0,-taper*focus,offset*focus,0,vertical,(1-vertical)*.25,rise+lift,0,0,1,0,0,0,0,1)
+    g.matrixWorldNeedsUpdate=true
+    return
+   }
    // Preserve the camera pitch as the skyline opens up on portrait screens.
    g.matrix.set(1,0,0,focus*[.93,.77,.48][i],0,s,(1-s)*.25,rise,0,0,1,0,0,0,0,1)
    g.matrixWorldNeedsUpdate=true

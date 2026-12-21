@@ -88,6 +88,34 @@ export function skyline(stage,x,y,z,tri,pos,flags=[]){
    if(ford)flags.push([start,pos.length])
    part(0,stage===13?0xffba57:oak,cx,.29,.24,.14,.33,.06)
   }
+ }else if(stage===1){
+  // Westford chapel. A warm limestone nave, steep tile roof and
+  // open belfry distinguish the hamlet from the two fighting keeps.
+  const lime=0xd6b881,shadow=0x392f2c
+  const roof=(cx,h,width,depth)=>{
+   for(const side of [-1,1]){
+    const p=(a,b,c)=>new T.Vector3(x+cx+a*width,y+h+b,z+c*depth)
+    const a=p(-.54,-.055,side*.56),b=p(.54,-.055,side*.56)
+    const c=p(-.54,.34,0),d=p(.54,.34,0),paint=new T.Color(tile)
+    tri(a,b,c,paint,.21);tri(c,b,d,paint,.21)
+    tri(p(side*.5,-.05,-.5),p(side*.5,-.05,.5),p(side*.5,.34,0),new T.Color(lime),.24)
+   }
+  }
+  part(0,lime,-.75,.147,0,1.14,.95,.73)
+  roof(-.75,.62,1.16,.78)
+  for(const a of [-1.17,-.87,-.57]){
+   part(0,shadow,a,.37,.37,.085,.276,.034)
+   part(0,lime,a-.121,.2,.39,.069,.72,.127)
+  }
+  part(0,stone,0,.49,0,.63,1.57,.64)
+  for(const a of [-.297,.297])part(0,lime,a,.49,.032,.066,1.57,.681)
+  part(0,shadow,0,.14,.338,.155,.368,.043)
+  part(0,cream,0,.89,0,.71,.077,.71)
+  for(const a of [-.125,.125])part(0,shadow,a,1.106,.324,.137,.262,.031)
+  part(0,lime,0,1.301,0,.707,.077,.707)
+  part(2,slate,0,1.763,0,.995,.9,.995)
+  part(0,oak,0,2.273,0,.04,.249,.04)
+  part(0,oak,0,2.318,0,.202,.036,.038)
  }else if(stage<7){
   tower(0,0,stage===5?1.83:1.28,.68,stage!==4)
   if(stage!==4)hall(-.66,.47,.86)
