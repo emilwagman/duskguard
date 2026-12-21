@@ -147,6 +147,10 @@ function record(source){
     if(last?.label==='First contact'&&tick-last.tick<60)moments.pop()
     moments.push({tick,x,label:aimedSkills[value]})
    }
+   if(kind==='warHorn'){
+    if(moments.at(-1)?.label==='Charge'&&tick-moments.at(-1).tick<20)moments.pop()
+    moments.push({tick,x,label:'War Horn · Volley ready'})
+   }
    if(kind==='patrol'){
     const label=value===2?'Two Woodsmen':'Shield patrol'
     note(label,x)

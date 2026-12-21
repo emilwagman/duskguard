@@ -26,7 +26,7 @@ export function milestones(stages){
   for(let n=1;n<=stages.length;n++){
     const type=stages[n]?.[2]>stages[n-1][2]?stages[n][2]-1:null
     const forge=n%3===0,volley=n===5,watch=n===3
-    if(type||forge||volley||n===2||n===10)list.push({n,fire:n===10,type,forge,volley,watch,steel:n===2})
+    if(type||forge||volley||n===2||n===8||n===10)list.push({n,horn:n===8,fire:n===10,type,forge,volley,watch,steel:n===2})
   }
   return list
 }
@@ -35,6 +35,7 @@ export function reward(n,cleared,list){
   if(n<=cleared)return ''
   const win=list.find(m=>m.n===n)
   const earned=list.find(m=>m.n===n-1)
+  if(win?.horn)return 'Win for War Horn'
   if(win?.fire)return 'Win for Fire arrows'
   if(earned?.fire)return 'New · Fire arrows'
   if(win?.steel)return 'Win for Stonebridge steel'

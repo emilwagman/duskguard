@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {firstClash,hammerReady,hammerWindow,shieldShot,bridgeShot,axeShot,lookoutShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {hornGuide,hornTarget,hornReady,firstClash,hammerReady,hammerWindow,shieldShot,bridgeShot,axeShot,lookoutShot,capeCharge,secondTarget,thrustLeft,thrustTarget,ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -104,12 +104,12 @@ function rewards(select,stars,seals){
  const arrowFan='<svg viewBox="0 0 52 52" aria-hidden="true">'+[-24,0,24].map(angle=>'<g transform="rotate('+angle+' 26 40)"><path d="M26 41V10" stroke="#f8d493" stroke-width="2.7"/><path d="M26 2L20 16L26 13L32 16Z" fill="#fff1cd"/><path d="M25 37L21 33V43L25 48ZM27 37L31 33V43L27 48Z" fill="#88b8ef"/></g>').join('')+'</svg>'
  const prizes=milestones(stages)
  const nextStage=prizes.find(m=>m.n>save.cleared)?.n
- const rows=prizes.map(({n,type,forge,volley,watch,steel,fire})=>{
+ const rows=prizes.map(({n,type,forge,volley,watch,steel,fire,horn})=>{
   const held=n<=save.cleared
   const ally=forge?allies[n/3-1]:null
-  const art=steel?bust(1,3):type?bust(type,n+1):ally?portrait(n/3-1):fire||volley?arrowFan:emblem(armsIndex())
-  const name=steel?'Stonebridge steel':type?roster[type][0]+' · ◆ '+roster[type][1]:fire?'Fire arrows':volley?'Volley':ally?ally.name+' · '+ally.skill:'First light'
-  const extras=[steel?'Swordsmen strike back on a close parry':type?skills[type]:fire?'Drag Volley onto a ram or gate once per battle':volley?'Call down arrows every 18s':ally?ally.tip.replace(/\.$/,''):'The convoy comes home',watch?'Night Watch':null,forge?'Forge +1':null].filter(Boolean)
+  const art=horn?bust(4,9):steel?bust(1,3):type?bust(type,n+1):ally?portrait(n/3-1):fire||volley?arrowFan:emblem(armsIndex())
+  const name=horn?'War Horn':steel?'Stonebridge steel':type?roster[type][0]+' · ◆ '+roster[type][1]:fire?'Fire arrows':volley?'Volley':ally?ally.name+' · '+ally.skill:'First light'
+  const extras=[horn?'Charge through three soldiers to restore Volley once per battle':steel?'Swordsmen strike back on a close parry':type?skills[type]:fire?'Drag Volley onto a ram or gate once per battle':volley?'Call down arrows every 18s':ally?ally.tip.replace(/\.$/,''):'The convoy comes home',watch?'Night Watch':null,forge?'Forge +1':null].filter(Boolean)
   if(type&&ally)extras.push(ally.name+' joins your council')
   actions['prize'+n]=()=>{panel.close();select(n)}
   return '<button id="prize'+n+'" data-earned="'+held+'"><span class="prize-art">'+art+'</span><span><small>'+(held?'✓ ':n===nextStage?'Next · ':'')+n+' · '+stages[n-1][0]+'</small><strong>'+name+'</strong>'+extras.join(' · ')+'</span><b>›</b></button>'
@@ -271,6 +271,7 @@ function guide(back,section=0){
    ['Tower shield patrol','From Black Forge through Abbey Road on Standard and Veteran, three or more Archers outnumbering your Spearmen can draw a tower shield. A Swordsman or Knight in the field or first in training deters it. Tap the marked Spearman, then Javelin to break it. A rolling log works too.'],
    ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls guards. The first brings a tower shield. Break it with a sword or javelin. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
+   ['War Horn','After Cape Guard, spend Volley and lead a Knight. Tap Rally or drag a charge through three soldiers to restore Volley once per campaign battle. Gates and rams do not count.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. At Tidehaven, tap Hit beacon to spend Volley on the fire before the raiders land.'],
    ['Fire arrows','After Ash Ridge, drag Volley onto a ram to burn it for 270 extra damage or onto the enemy gate for 120 damage and six seconds without regular tower shots or scheduled reinforcements. Horn volleys still land. At Black Forge only rams can burn, and none come on Story. Tap Volley to save your fire shot.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. At Westford this stops the counterattack and silences the tower for 9 seconds. From Windmill Hill, exposed hits can trigger a counterattack. At the mill, a second hit in a row can bring an extra sword. Hold to stop the raid or drag Long shot onto the Woodsman.']
@@ -768,6 +769,7 @@ function results(){
  if(signal)tips='Port gate at '+Math.ceil(100*b.bases[1].hp/b.bases[1].max)+'%. Rewind once to the last 75 seconds. Tap Hit beacon when Volley is ready to stop the landing.'
  const dispatch={3:'The mill turns again. Night Watch unlocked.',6:'The last sleigh crosses the pass.',9:'The grain fleet catches the tide.',12:'Iron rims carry the carts to Kingsford.'}
  let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' Forge +1.':'Your keep survived.'):tips
+ if(win&&b.fresh&&b.stage===8)msg='War Horn unlocked · After Volley, charge through three soldiers to restore it once per battle.'
  if(win&&b.fresh&&b.stage===10)msg='Fire arrows unlocked · Drag Volley onto a ram or gate once per battle.'
  if(win&&msg==='Your keep survived.'&&b.captured)msg='You cut off the patrol at the flag.'
  if(win&&!b.oath)msg+=(msg==='Your keep survived.'?' ':'<br>')+(b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health · '+(feat(b.stage,!winterEscort(b))[1](b)?'★':'☆')+' '+feat(b.stage,!winterEscort(b))[0]
@@ -808,7 +810,11 @@ orders.forEach((v,i)=>v.onclick=()=>{begin();releaseSword();b.command(i);recordi
 }
 if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Drag Hold onto the road to regroup',1.75);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
 function fireVolley(x){
- if(!b.cast(x,Number.isFinite(x)))return
+ if(!b.cast(x,Number.isFinite(x))){
+  if(!b.result&&!b.warning&&b.mana>=18&&x==null)
+   banner(fireReady(b)&&!b.defend?'No troops · Drag Volley to the gate':'No troops in sight · Volley saved',1.5)
+  return
+ }
  recording.command(b.barrage.fire?'fire':'cast',b.barrage.x)
  sound('pulse');hud()
 }
@@ -835,6 +841,8 @@ function aimStrike(index){
 }
 const aiming=aimControl($('#strike'),()=>b,pick,aimStrike,banner,true)
 $('#strike').onclick=()=>{
+ const group=hornTarget(b)
+ if(group){aimStrike(b.units.indexOf(group));return}
  const guide=bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)
  if(guide&&b.selected){aimStrike(b.units.indexOf(guide.target));return}
  if(openingShot()&&b.selected?.type===2){
@@ -953,7 +961,7 @@ function commitTap({unit,x}){
   else if(unit.type===3&&b.units.some(v=>v.rushing))banner('Drag Bash to the Knight to throw a javelin',2.4)
   else if(unit.type===2&&b.bases[1].signal&&unit.x>=8)banner('Drag Long shot to the red banner · Fewer arrows for 9s',2.8)
   else if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
-  else if(unit.type===4)banner('Drag Crush to charge · Aim for the back row',2.8)
+  else if(unit.type===4)banner(hornReady(b)?'Charge through three to restore Volley':'Drag Crush to charge · Aim for the back row',2.8)
   else if(unit.type===1)banner(b.stage===1?'Cleave up close · Tap again when it turns gold':'Tap past a nearby foe to flank · Drag Cleave to lunge',2.4)
   else banner('Tap to '+skills[unit.type]+' · Drag for '+aimedSkills[unit.type],2.4)
  }else if(b.selected){begin();lead('move',x)}
@@ -1157,7 +1165,7 @@ function hud(){
  if(second)$('#strike').style.setProperty('--remaining',(u.secondUntil-b.time)/2)
  if(thrust)$('#strike').style.setProperty('--remaining',thrustLeft(b))
  $('#strike').disabled=wait>0&&!thrust&&!second
- caption($('#strike'),second?'Second shot':thrust?'Thrust':wait>0?Math.ceil(wait)+'s':shieldShot(b)?'Javelin':b.aim?aimedSkills[u.type]:skills[u.type])
+ caption($('#strike'),second?'Second shot':thrust?'Thrust':wait>0?Math.ceil(wait)+'s':shieldShot(b)?'Javelin':hornTarget(b)?'Rally':b.aim?aimedSkills[u.type]:skills[u.type])
  }
  // Tactical instructions take precedence over persistent reminders.
  const quiet=!b.selected&&!$('#banner').textContent
@@ -1264,6 +1272,7 @@ function frame(now){
  if(name==='lookout'){sound('watch');banner('Lookout · Stop his horn before the wagon',2);continue}
  if(name==='ambush'){sound('fieldHorn');banner(value?'Ambush · Axes strike multiple troops':'The lookout called an ambush',2.4);continue}
  if(name==='fall'&&victim?.lookout&&!victim.callAt){sound('upgrade');banner('Horn silenced · Ambush stopped',2.3)}
+ if(name==='warHorn'){sound('fieldHorn');vibrate([25,40,25]);if(!b.warning)banner('War Horn · Volley ready',2.2);continue}
  if(name==='call'){sound('fieldHorn');banner('Will sounds the horn · An Archer joins you',3.3);continue}
  if(name==='bridge'){banner('Bridge patrol · Put swords in front of bows',3);continue}
  if(name==='fall'&&victim?.caller&&victim.callAt==null&&!b.warning&&!b.daily){
@@ -1374,12 +1383,13 @@ function frame(now){
   else if(clash.follow)banner('Tap Thrust for a second hit',.16)
   else if(!b.skillReady)banner(clash.close.length>1?'Tap Cleave · Both in reach':clash.close.length?(clash.approaching>1?'Wait a moment to hit both':'Tap Cleave · One in reach'):'Wait for the raiders to come closer',.16)
  }
- const shot=bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
+ const shot=bridgeShot(b)||axeShot(b)||lookoutShot(b)||shieldShot(b)||hornGuide(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
  if(playing&&b.stage===7&&b.sent&&!b.captured&&b.time<b.muster+4&&!b.warning&&!b.selected&&!shot){
   const line=saltLine(b)
   if(line)banner('Shields block arrows · '+line.prompt,.18)
  }
- if(playing&&shot?.axe)banner(b.selected?'Tap the Woodsman or Long shot':'Tap the marked Archer to stop the axe',.15)
+ if(playing&&shot?.horn)banner('Tap the marked Knight to rally',.15)
+ else if(playing&&shot?.axe)banner(b.selected?'Tap the Woodsman or Long shot':'Tap the marked Archer to stop the axe',.15)
  else if(playing&&shot?.shield&&!b.warning)banner(b.selected?'Tap the tower shield or Javelin':'Tap the marked Spearman to break a shield',.15)
  else if(playing&&shot?.lookout&&!b.warning){
   if(shot.target.ambusher)banner(b.selected?'Long shot · Fell the Woodsman':'Ambush · Tap an Archer to stop the axe',.15)
@@ -1395,6 +1405,7 @@ function frame(now){
     b.units.some(u=>u.caller&&u.hp>0)&&!b.units.some(u=>u.outrider)){
   banner('Keep Will alive · Horn in '+Math.ceil(6-b.time)+'s',.15)
  }
+ if(playing&&hornTarget(b)&&!b.warning&&!b.units.some(u=>u.overhead))banner('Tap Rally · Hit three to restore Volley',.16)
  if(playing&&capeCharge(b))banner(b.selected?'Drag Crush onto the back row':'Tap your Knight · Four in reach',.2)
  const support=playing&&!b.result&&!b.aim&&b.patrolCounter()
  if(support&&b.wave<=6){

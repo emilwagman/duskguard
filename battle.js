@@ -424,6 +424,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
     b.events.push(['ignite',target.x,target.z,target.ram?'ram':'gate'])
    }
   }
+  if(b.barrage.horn){
+   b.mana=18
+   b.events.push(['warHorn',b.barrage.x,0])
+  }
   b.barrage=null
  }
  encounter(b,dt,add,power)

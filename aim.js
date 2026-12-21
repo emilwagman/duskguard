@@ -1,5 +1,5 @@
 import {troopName} from './battle.js'
-import {chargePreview,inReach,aimedSkills} from './contact.js'
+import {hornReady,hornCount,chargePreview,inReach,aimedSkills} from './contact.js'
 
 // Capture the skill button so lifting over an order never triggers it.
 // A plain tap remains a native click for keyboard and assistive input.
@@ -34,7 +34,7 @@ export function aimControl(button,read,pick,fire,banner,panEdges=false){
   const name=troopName(target)
   const sweep=target&&u.type===4?chargePreview(b,u,target):null
   if(sweep)b.aim.sweep=sweep
-  const label=sweep?'Charge · '+sweep.length+(sweep.length===1?' target':' targets')+(sweep.some(v=>v.type===-1)?' · Gate':''):target?.pavise?(u.type===2?'Tower shield · Arrows blocked':aimedSkills[u.type]+' · Break shield'):target?.signal&&u.type===2?'Cut banner · Fewer arrows for 9s':target?aimedSkills[u.type]+' · '+name+' · '+Math.ceil(target.hp)+' HP':v?'Out of reach':'Drag onto an enemy'
+  const label=sweep?'Charge · '+sweep.length+(sweep.length===1?' target':' targets')+(hornReady(b)&&hornCount(sweep)>=3?' · War Horn':sweep.some(v=>v.type===-1)?' · Gate':''):target?.pavise?(u.type===2?'Tower shield · Arrows blocked':aimedSkills[u.type]+' · Break shield'):target?.signal&&u.type===2?'Cut banner · Fewer arrows for 9s':target?aimedSkills[u.type]+' · '+name+' · '+Math.ceil(target.hp)+' HP':v?'Out of reach':'Drag onto an enemy'
   if(!(b.warning>0||b.units.some(v=>v.overhead)))banner(label,.2)
  }
  button.onpointerdown=e=>{

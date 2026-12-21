@@ -382,6 +382,31 @@ export function capeCharge(b){
  if(knight?.type!==4||knight.charge!=null)return
  return b.units.find(v=>chargePreview(b,knight,v).filter(t=>t.type>0).length===4)
 }
+// Cape Guard teaches the charge. The horn rewards a later charge through
+// three living soldiers. A gate or a siege engine never counts as a soldier.
+export function hornReady(b){
+ return b.stage>=9&&!b.watch&&!b.daily&&!b.oath&&!b.result&&b.time>=18&&b.mana<18&&!b.bases[0].hornSpent
+}
+export function hornCount(group){
+ return group.filter(v=>v.type>0&&!v.ram&&v.hp>0).length
+}
+export function hornTarget(b,u=b.selected){
+ if(u?.type!==4||u.side!==1||u.charge!=null||b.marked||b.aim||b.time<b.skillReady||!hornReady(b))return
+ let best=2,target
+ for(const v of b.units){
+  if(v.side!==-1||!inReach(u,v))continue
+  const hits=hornCount(chargePreview(b,u,v))
+  if(hits>best){best=hits;target=v}
+  if(best===4)break
+ }
+ return target
+}
+export function hornGuide(b){
+ if(b.stage!==9||b.selected||b.rehearsing||b.order===0||b.warning||b.mana>14||
+    b.time>=80&&b.time<104&&!b.bases[1].port||!hornReady(b))return
+ const bow=b.units.find(u=>hornTarget(b,u))
+ if(bow)return {bow,horn:true}
+}
 export function advanceCharge(b,u,dt){
  const dx=u.charge-u.x
  u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*11)
@@ -390,6 +415,7 @@ export function advanceCharge(b,u,dt){
  delete u.charge
  u.directAt=b.time;u.hit=b.time;u.cd=Math.max(u.cd,.38)
  const victims=chargeTargets(b,u,u.x,u.aimX)
+ const horn=u.type===4&&u.side===1&&hornReady(b)&&hornCount(victims)>=3
  for(const v of victims){
   if(u.type===1)breakShield(b,v)
   hurt(b,v,u.damage*(v.type===-1&&u.type===4?2.45:1.55),'heavy',u.x)
@@ -398,6 +424,12 @@ export function advanceCharge(b,u,dt){
   if(u.type===4&&v.type===-1&&u.chargeGate)assist(b,'charge',v)
  }
  if(victims.length)b.events.push(['direct',victims[0].x,victims[0].z,u.type,null,victims.length])
+ if(horn){
+  b.bases[0].hornSpent=true
+  // Leave the previous flight intact until its arrows land.
+  if(b.barrage)b.barrage.horn=true
+  else {b.mana=18;b.events.push(['warHorn',u.x,u.z])}
+ }
 }
 
 // Use the Marshal's actual nearest target. An Archer can block the
