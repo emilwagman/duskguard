@@ -132,14 +132,39 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // to answer. The keep holds the report across saves and replay seeks.
  // At Cape Guard an isolated company of bows gives the garrison a
  // single chance to sortie. A melee recruit in training counts as cover.
- function exposedBows(){
-  if(b.queue.some(q=>q.i&&q.i!==2))return false
+ function exposedBows(minimum=3){
+  if(b.queue.some((q,i)=>(stage===8||i===0)&&q.i&&q.i!==2))return false
   let bows=0
   for(const u of b.units)if(u.side===1&&u.hp>0&&u.type){
    if(u.type!==2)return false
    bows++
   }
-  return bows>=3
+  return bows>=minimum
+ }
+ // On the coastal road the garrison can spare one tower shield.
+ // Store the deadline on the gate so continuing a save preserves the warning.
+ b.shieldWarning=()=>Math.max(0,(b.bases[1].shieldAt||0)-b.time)
+ function coastalPatrol(){
+  if((stage!==9&&stage!==10)||!difficulty||watch||oath||b.daily)return
+  const gate=b.bases[1]
+  if(gate.hp<=0||gate.shieldAt===0||b.time<46)return
+  if(gate.shieldAt==null){
+   if(b.time<=78&&exposedBows(4)){
+    gate.shieldAt=b.time+9
+    b.events.push(['shieldScout',gate.x,0])
+   }
+   return
+  }
+  if(!exposedBows(4)){
+   gate.shieldAt=0
+   b.events.push(['withdraw',gate.x,0])
+  }else if(!b.shieldWarning()){
+   gate.shieldAt=0
+   if(b.units.filter(u=>u.side<0).length<17){
+    add(-1,3).pavise=true
+    b.events.push(['wall',gate.x,0])
+   }
+  }
  }
  b.capeRisk=()=>!!b.bases[1].capeScout&&exposedBows()
  b.patrolCounter=()=>b.bases[1].scoutReport||0
@@ -338,6 +363,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(stage===10&&b.terrain&&type&&b.time<7.5)b.terrain.guarded=true
   b.events.push(['train',-20,0])
  }
+ coastalPatrol()
  // Once scouts see support committed they retire for this wave.
  const alert=b.bases[1].scoutReport
  if(alert&&(b.queue[0]?.i===alert||b.queue[0]?.i===3||
