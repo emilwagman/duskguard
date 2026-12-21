@@ -16,7 +16,7 @@ export function breakShield(b,v){
  b.events.push(['shatter',v.x,v.z,v.side,v])
 }
 function hurt(b,v,damage,kind,x){
- if(v.hp<=0)return
+ if(v.hp<=0||b.inside?.(v))return
  impact(b,v,x)
  v.force=Math.min(1,damage/68)
  if(kind==='block'||kind==='parry')v.blocked=b.time

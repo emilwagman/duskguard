@@ -364,6 +364,9 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // A distant retreat still allows work. Once raiders approach, the keep
  // stands between sheltered workers and the nearest attacker.
  b.sheltering=()=>b.order===0&&b.units.some(v=>v.side<0&&v.hp>0&&v.x<=-3)
+ // At this depth the worker has crossed the threshold, including
+ // when the order changes before he has walked out again.
+ b.inside=u=>u.side===1&&u.type===0&&!u.nell&&u.hp>0&&!u.load&&u.x<=-21.62
  b.miners=()=>b.units.filter(u=>u.side===1&&!u.type).length+b.queue.filter(q=>!q.i).length
  b.can=i=>!b.result&&i>=0&&i<limit&&b.gold>=roster[i][1]&&!b.banned(i)&&b.count()<b.cap&&(i!==0||b.oreLeft>0&&b.miners()<b.minerCap)
  // Open the first seam before the Westford clock starts. Later, the
@@ -792,7 +795,9 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    else u.retired=true
    continue
   }
-  const goal=u.load?-20:shelter?-22.3+u.z*.28:b.mineX+u.z*.32
+  // Queue behind the threshold. On release, each following worker
+  // reaches the arch about a third of a second after the one ahead.
+  const goal=u.load?-20:shelter?-22.74-(miners-1)*.86:b.mineX+u.z*.32
   if(Math.abs(goal-u.x)>.1)move(goal)
   else if(u.cd<=0&&(u.load||!shelter)){
    if(u.load){

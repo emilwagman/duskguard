@@ -234,21 +234,15 @@ function workFiles(b,side=1){
     return
   }
   const raid=b.stage===1&&crew.length===4&&b.units.some(v=>v.side<0&&v.hp>0&&v.x<-12)
-  const safe=b.stage===1&&crew.length===4&&b.sheltering?.()
   const lead=side===1?b.seam?.()||crew.find(u=>u.rich):b.marked||crew.find(u=>!u.moving&&!u.load)
-  if(!safe)crew.sort((a,v)=>Number(v===lead)-Number(a===lead)||Number(!!a.moving)-Number(!!v.moving))
+  crew.sort((a,v)=>Number(v===lead)-Number(a===lead)||Number(!!a.moving)-Number(!!v.moving))
   const nearby=b.units.filter(u=>u.type&&side*u.x<-12&&formation.get(u).ranked)
   for(const u of crew){
     const p=formation.get(u)
     const pit=smooth((side*u.x+19.7)/3)
     const shelter=side===1&&b.order===0&&u.x<-17
-    // Keep the sheltered crew in two staggered files clear of the arch.
-    if(safe&&u.x<-18.5){
-      const index=crew.indexOf(u)
-      p.slotX=u.x+clamp(-22.76+(index%2)*1.18+(index>1?.48:0)-u.x,-1.45,1.45)
-      p.slotZ=index>1?2.36:-.55
-      p.ranked=true
-      nearby.push(u)
+    if(b.inside?.(u)){
+      p.slotX=u.x;p.slotZ=0;p.ranked=true
       continue
     }
     const fleeing=raid&&!shelter&&u.x>-18.6
@@ -429,6 +423,15 @@ function arrange(b,t){
     p.x=u.x+p.dx
     if(u.ram){p.x=u.x;p.z=u.z;continue}
     p.z=clamp(u.z*1.12*(1-.66*pit)+pit*1.12+p.dz,p.ranked?-2.2:-1.85,p.ranked?2.42:2.1)
+    // Bend the path into the arch, allowing the actual masonry to
+    // occlude the worker before we stop drawing him. Reverse on exit.
+    p.door=0
+    if(b.inside&&u.side===1&&!u.type&&!u.load&&!u.nell&&u.x<-19.85){
+      const cross=clamp((-19.85-u.x)/1.77)
+      p.door=smooth(cross)
+      p.x+=(-21-p.x)*smooth(cross*1.35)
+      p.z+=(-3.55-p.z)*p.door
+    }
     if(p.lift){p.x=p.slotX;p.z=p.slotZ;p.dx=p.x-u.x;p.dz=p.z-u.z*1.12}
   }
 }
@@ -581,7 +584,13 @@ function gatehouse({b,draw,t,still},u){
   if(hp>0)block(0x201c1a,0,.98,.564,1.82,1.98,.12)
   // Slide the bars up into the arch, clipping each bar at the curve.
   const delivery=still?0:receiving(b,u)
-  const raised=Math.max(gateLift(b,u),delivery*.63),lift=raised*2.35
+  let inside=0,passage=0
+  if(s===1&&hp>0&&b.inside)for(const v of b.units){
+    if(b.inside(v)){inside++;continue}
+    if(v.side!==1||v.type||v.load||v.hp<=0)continue
+    passage=Math.max(passage,smooth((-19.36-v.x)/.75)*smooth((v.x+21.62)/.54))
+  }
+  const raised=Math.max(gateLift(b,u),delivery*.63,passage),lift=raised*2.35
   for(let j=0;j<10;j++){
     const a=(j-4.5)*.177
     const h=1.72+Math.sqrt(1-a*a)
@@ -610,6 +619,12 @@ function gatehouse({b,draw,t,still},u){
   block(0x49443e,0,3.3,.52,3.12,.117,.59)
   block(masonry[2],0,3.414,.52,3.14,.104,.66)
   for(let j=-2;j<3;j++)if(hp>.34||j!==0)block(masonry[j+2],j*.57,3.67,.51,.32,.412,.48)
+  // One lit slit per worker behind the portcullis.
+  if(inside)for(let j=0;j<4;j++){
+    const dx=(j-1.5)*.49
+    piece(0,0x382a23,dx,3.04,.87,.288,.314,.11)
+    if(j<inside)piece(0,0xffcf6a,dx,3.04,.945,.15,.227,.045)
+  }
   // Fluted octagonal courses, slit windows and machicolations.
   for(const a of sides){
     const tx=1.88*a
@@ -792,7 +807,7 @@ function batteringRam({draw,b,still},u,p){
 function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const {x,z,phase}=p,k=u.type
   const working=k===0&&p.turn!=null&&!portrait&&!b.camp&&!b.pageant
-  const yaw=working?-Math.PI*p.turn-(p.bend||0)*(1-2*p.turn):0
+  const yaw=working?-Math.PI*p.turn-(p.bend||0)*(1-2*p.turn)-(p.door||0)*1.45:0
   const ca=Math.cos(yaw),sa=Math.sin(yaw),s=working?1:p.facing
   const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
@@ -1458,7 +1473,7 @@ function indicators({draw,selected,b},visible){
     p.life=ratio
     p.pointed=u===opening||volley&&b.gateTarget(u)
     const key=p.pointed||u===selected||u===b.marked||u===b.aim?.target||u.boss||u.ram
-    if(!key&&ratio>=1)continue
+    if(p.door>.48||!key&&ratio>=1)continue
     // Use compact meters in dense ranks. Keep critical health and fresh
     // damage legible and restore the usual bar when a fighter breaks away.
     let neighbors=0
@@ -1561,6 +1576,7 @@ export function actors(context){
   for(const u of b.bases)if(Math.abs(u.x-focus)<width*.5+4.5)gatehouse(context,u)
   for(const u of b.units){
     const p=actorPosition(u)
+    if(b.inside?.(u))continue
     if(Math.abs(p.x-focus)<width*.5+3.45){
       visible.push(u)
       context.beginFighter?.(u,p,b)

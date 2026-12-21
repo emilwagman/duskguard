@@ -47,7 +47,8 @@ export function scoutStrip(container){
   clash.hidden=fight==null
   if(!clash.hidden)place(clash,fight)
   count=0
-  b.bases.forEach(marker);b.units.forEach(marker)
+  b.bases.forEach(marker)
+  for(const u of b.units)if(!b.inside?.(u))marker(u)
   for(let i=count;i<boxes.length;i++)if(!boxes[i].hidden)boxes[i].hidden=true
   place(camera,width>=52?-26:focus-width/2)
   camera.style.width=pct(Math.min(52,width))

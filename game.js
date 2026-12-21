@@ -1481,12 +1481,14 @@ function hud(){
   logButton(timber,b)
  }
  const view=position()
- const shelter=b.sheltering()&&b.units.some(u=>u.type===0&&u.side===1)
+ const workers=b.sheltering()?b.units.filter(u=>u.type===0&&u.side===1&&u.hp>0&&!u.nell):[]
+ const shelter=workers.length>0,inside=workers.filter(b.inside).length
+ const refuge=shelter?'Miners inside · '+inside+'/'+workers.length:''
  if(shelter!==training.classList.contains('shelter')){
   training.classList.toggle('shelter',shelter)
   if(shelter&&playing&&!b.warning&&!b.result){
-   const moving=b.units.some(u=>!u.type&&u.side===1&&u.x>-21)
-   banner(defend?'Gate volley hits all marked enemies':moving?'Miners retreating · Hold to resume work':'Mining paused · Hold to resume',2.4)
+   const moving=inside<workers.length
+   banner(defend?'Gate volley hits all marked enemies':moving?'Miners retreating · Hold to resume work':'Mining paused · Hold to resume',1.65)
    mineAlertAt=b.time
   }
  }
@@ -1517,9 +1519,9 @@ function hud(){
   caption(returnLine,fightX!=null?'⚔︎›':'➜')
  }
  const upcoming=b.queue[0]
- training.setAttribute('aria-label',Math.floor(b.gold)+' gold, '+b.count()+' of '+b.cap+' places used. '+musterReport(b)+(shelter?'. Mining paused':'')+'. Manage training')
+ training.setAttribute('aria-label',Math.floor(b.gold)+' gold, '+b.count()+' of '+b.cap+' places used. '+musterReport(b)+(shelter?'. Mining paused. '+refuge:'')+'. Manage training')
  training.classList.toggle('busy',!!upcoming)
- caption($('#gold'),(shelter?'Ⅱ ':'◆ ')+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
+ caption($('#gold'),'◆ '+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  const commander=b.stage===15&&b.units.find(u=>u.marshal)
  const counter=saltLine(b)
  const supply=!b.warning&&view.focus+view.width*.5>16&&b.redRecruit()
@@ -1528,7 +1530,7 @@ function hud(){
   supply.waiting?'Red gate needs ◆ '+(supply.price-supply.gold):
   'Red ◆ '+supply.gold+' · '+party+' '+supply.price)
  const objective=fieldObjective(b)||(counter&&{label:counter.label,urgent:counter.need>0})||
-  (!b.warning&&reloadLabel(b)?{label:reloadLabel(b)}:pay?{label:pay}:null)
+  (!b.warning&&reloadLabel(b)?{label:reloadLabel(b)}:pay?{label:pay}:shelter&&!b.warning&&!b.result&&!b.selected?{label:refuge}:null)
  const level=$('#level')
  const task=$('#task')
  task.hidden=!objective
@@ -1667,6 +1669,7 @@ function frame(now){
   continue
  }
  if(name==='firstBow'){
+  if(b.order===0)continue
   banner(b.order===2||b.selected?'Win Westford to recruit Archers':'Archer firing · Tap Attack to close the gap',2.8)
   continue
  }
