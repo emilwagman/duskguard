@@ -92,12 +92,90 @@ export function skyline(stage,x,y,z,tri,pos,flags=[]){
   tower(0,0,stage===5?1.83:1.28,.68,stage!==4)
   if(stage!==4)hall(-.66,.47,.86)
   if(stage===6)tower(-1.22,0,1.04,.52)
- }else if(stage<=9){
-  tower(0,0,1.56,.74,false)
-  part(1,oak,0,1.7,0,.32,.38,.32)
-  part(1,0xffdc77,0,1.69,0,.35,.19,.35)
-  part(2,tile,0,2,0,.59,.35,.59)
-  if(stage===9)hall(.92,.48,1.22)
+ }else if(stage===7){
+  // The salt merchants' toll house and walled approach.
+  tower(-.43,0,1.08,.61,false)
+  hall(.33,.51,1.16)
+  part(0,oak,-.42,.235,.293,.204,.42,.055)
+  part(0,oak,-.43,1.58,0,.033,1.19,.033)
+  const flag=(a,b)=>new T.Vector3(x-.43+a,y+2.01+b,z)
+  tri(flag(0,0),flag(0,-.34),flag(.75,-.14),new T.Color(0xb5522d),.19)
+  for(const s of [-1,1]){
+   part(0,stone,s*.79,-.08,.34,.95,.55,.18)
+   part(0,cream,s*.79,.213,.34,.98,.061,.2)
+  }
+ }else if(stage===8){
+  // A pair of coastal drums flank the sea gate.
+  hall(0,.64,1.58)
+  for(const s of [-1,1]){
+   tower(.74*s,0,s===1?1.38:1.75,.65,s<0)
+   part(1,stone,.74*s,.05,0,.79,.78,.79)
+   part(1,cream,.74*s,.413,0,.764,.07,.764)
+  }
+  part(0,oak,0,.22,.316,.32,.5,.076)
+  for(let i=-2;i<=2;i++)part(0,cream,i*.14,.83,.3,.092,.146,.11)
+ }else if(stage===9){
+  // Tidehaven beacon with a timber gallery, lantern and stone plinth.
+  tower(0,0,1.58,.74,false)
+  part(1,stone,0,.07,0,.97,.82,.97)
+  part(1,cream,0,.475,0,.91,.075,.91)
+  part(0,oak,0,.23,.47,.168,.34,.064)
+  part(0,slate,0,.88,.36,.078,.19,.04)
+  part(1,oak,0,1.66,0,.926,.096,.926)
+  part(1,0xffcb55,0,1.88,0,.59,.39,.59)
+  for(let j=0;j<8;j++){
+   const a=j*Math.PI/4
+   part(0,oak,.312*Math.sin(a),1.88,.312*Math.cos(a),.037,.42,.037)
+  }
+  part(2,tile,0,2.25,0,.876,.47,.876)
+  part(0,oak,0,2.48,0,.036,.34,.036)
+  // Narrow half-timbered storehouse on the sheltered side.
+  hall(.75,.38,.84)
+  part(0,tile,.75,.66,.23,.99,.31,.14)
+  part(0,oak,.75,.194,.296,.18,.4,.06)
+  // A clinker-built cog. The hull crosses the water plane, and the
+  // broad square sail swells between the yard and its belayed sheets.
+  const depth=.68,cx=5.04,cz=16*(.5-depth)
+  // Correct the world-space height for the orthographic terrain slope.
+  const cy=2.79+depth*1.23-4.61+cz*.25
+  pivot={ship:true,x:x+cx,y:y+cy,start:pos.length}
+  const p=(a,b,c=0)=>new T.Vector3(x+cx+a,y+cy+b,z+cz+c)
+  const plank=new T.Color(0x56392d),cloth=new T.Color(0xffedb5),stripe=new T.Color(0x97452b)
+  const rope=(a,b,c,d,w=.018)=>part(0,oak,cx+(a+c)/2,cy+(b+d)/2,cz,Math.hypot(c-a,d-b),w,w,Math.atan2(d-b,c-a))
+  for(let j=0;j<12;j++){
+   const l=j/6-1,r=l+1/6
+   const keel=a=>p(a*.78,-.17+.27*a**6)
+   const rim=a=>p(a*1.04,.17+.18*a**4,.19)
+   tri(keel(l),keel(r),rim(l),plank,.28)
+   tri(rim(l),keel(r),rim(r),plank,.28)
+   rope(l*1.04,.18+.18*l**4,r*1.04,.18+.18*r**4,.044)
+  }
+  rope(0,.1,0,2.05,.048)
+  rope(-.72,1.74,.65,1.61,.043)
+  rope(-.98,.33,0,1.85)
+  rope(.99,.33,0,1.85)
+  rope(.66,.27,1.36,.62,.042)
+  tri(p(0,2.04),p(0,1.88),p(-.52,1.96),stripe,.15)
+  for(let j=0;j<7;j++)for(let k=0;k<4;k++){
+   const sail=(i,q)=>{
+    const u=i/7,v=q/4
+    return p(-.668+1.236*u+.19*v,1.72-.11*u-v*(.99+.128*Math.sin(u*Math.PI)),.065+.32*Math.sin(v*Math.PI))
+   }
+   const a=sail(j,k),b=sail(j,k+1),c=sail(j+1,k+1),d=sail(j+1,k)
+   const paint=j===1||j===5?stripe:cloth
+   tri(a,b,c,paint,.22);tri(a,c,d,paint,.22)
+  }
+  // Broken glints across the water below the hull, in the same mesh.
+  pivot.glints=pos.length-pivot.start
+  const reflection=new T.Color(0x2d6872),foam=new T.Color(0xe6f5eb)
+  for(let i=0;i<18;i++){
+   const v=.664-.019*i,a=.126*Math.sin(i*8),w=.87-.033*i+.064*Math.cos(i*13)
+   const q=dx=>new T.Vector3(x+cx+a+dx,2.79+v*1.23-(18+16*v)*.25+.02,-18-16*v)
+   const tip=q(w*.21)
+   tip.y+=.018
+   tri(q(-w),q(w),tip,i%5===0?foam:reflection,.24)
+  }
+  pivot.source=pos.slice(pivot.start)
  }else if(stage<=12){
   hall(0,.64,1.72)
   for(let i=0;i<stage-9;i++){
@@ -119,6 +197,25 @@ export function turnMill(pivot,attr,time){
   const dx=source[i]-x,dy=source[i+1]-y
   attr.array[start+i]=x+dx*c-dy*s
   attr.array[start+i+1]=y+dx*s+dy*c
+ }
+ attr.clearUpdateRanges();attr.addUpdateRange(start,source.length);attr.needsUpdate=true
+}
+
+// Use battle time for deterministic seeking. A reduced-motion view keeps
+// the vessel moored. The tide clock still reports the exact deadline.
+export function sailTide(pivot,attr,time){
+ const {start,source,x,y}=pivot
+ if(pivot.last===time)return
+ pivot.last=time
+ const tide=Math.min(1,Math.max(0,(time-120)/35))
+ const drift=1.84*tide*tide
+ const bob=.023*Math.sin(time*1.83),heel=.026*Math.sin(time*1.47)
+ const c=Math.cos(heel),s=Math.sin(heel)
+ for(let i=0;i<source.length;i+=3){
+  const dx=source[i]-x,dy=source[i+1]-y
+  const glint=i>=pivot.glints
+  attr.array[start+i]=x+drift+(glint?dx+.056*Math.sin(time*2+Math.floor(i/9)):dx*c-dy*s)
+  attr.array[start+i+1]=glint?source[i+1]:y+bob+dx*s+dy*c
  }
  attr.clearUpdateRanges();attr.addUpdateRange(start,source.length);attr.needsUpdate=true
 }

@@ -1,5 +1,5 @@
 import {fordSiege,holdsFord} from './orders.js'
-import {skyline,turnMill} from './skyline.js'
+import {skyline,turnMill,sailTide} from './skyline.js'
 import * as T from './three.js'
 // Each crest is a height field in world space. Bake skylight and aerial
 // perspective into its vertices so no distant geometry needs a shadow pass.
@@ -31,11 +31,11 @@ export function valley(scene){
 
  const lamps=[],flags=[]
  let held=null
- let previous,groups=[],sky,mill,ripples
+ let previous,groups=[],sky,landmark,ripples
  const surface=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false})
  function build(stage,level){
   for(const g of groups){scene.remove(g);g.geometry.dispose()}
-  groups=[];mill=null;lamps.length=0;flags.length=0;held=null
+  groups=[];landmark=null;lamps.length=0;flags.length=0;held=null
   const [blue,haze,rock,grass,pine,water,gold]=(stage===0?[0x455077,0xffb073,0x524660,0x807045,0x263832,0x826369,0xffce88]:regions[level-1]).map(C)
   const shade=C([0x56748c,0x6481a2,0x567088,0x605770,0x504e78][level-1])
   const snowLight=C(0xfaf8f1).lerp(gold,.11),snowBlue=C(0x9cb5d3).lerp(shade,.17)
@@ -111,7 +111,8 @@ export function valley(scene){
      if(level===3){
       const ledge=abs(u+.44*sin(1.7*u+v))+.85*abs(v-.5)
       const bluff=4.62-.049*u*u-8.1*(v-.5)**2-1.6*sat((ledge-2.36)*1.6)
-      const spit=rise-.67+.12*sin(x*2+phase)
+      const cove=stage===9?sat((4.35-abs(u-5.95))*.92):0
+      const spit=rise-.67+.12*sin(x*2+phase)-2.4*cove
       return max(bluff,spit)
      }
      if(bridge){
@@ -127,7 +128,8 @@ export function valley(scene){
      const w=sat((8-abs(u))*.32)
      return rise+(saddle-8.5*(v-.5)**2-rise)*w
     }
-    return .45+v*2.75+sin(v*Math.PI)*(.63+.55*sin(a)+.14*cos(2*a))+.29*v*cos(a*2)
+    const harbour=stage===9?.82*sat((4.85-abs(x-site-5.83))*.66):0
+    return .45-harbour+v*2.75+sin(v*Math.PI)*(.63+.55*sin(a)+.14*cos(2*a))+.29*v*cos(a*2)
    }
    function point(x,v,h=hill(x,v)){
     const d=distance+span*v
@@ -183,7 +185,7 @@ export function valley(scene){
      prev=row
     }
    }
-   const line=[],n=layer?112:158,m=layer===1?13:14
+   const terraces=[],line=[],n=layer?112:158,m=layer===1?13:14
    for(let j=0;j<=m;j++){
     const row=[]
     for(let i=0;i<=n;i++){
@@ -203,6 +205,10 @@ export function valley(scene){
       const sunlit=.5+.5*cos(.48*x+phase+v*4.2)
       q.tint=grass.clone().lerp(pine,.64-.38*sunlit).lerp(gold,.07*sunlit)
        .lerp(glow,.25+.12*v).lerp(haze,.11+.21*sat(1-abs(gap)*2.5))
+      // Shade the crest under the settlement, warming the facing bank.
+      const town=bridge?abs(abs(x-site)-3.9):abs(x-site)
+      const contact=sat(1-abs(v-.433)*6.8)*sat(1-town*.29)
+      q.tint.lerp(pine,.46*contact)
       if(level===3){
        const chalk=shade.clone().lerp(haze,.48+.19*sin(3*x+v))
        q.tint.lerp(chalk,sat((4.3-h)*3.3)).lerp(snowLight,.25*sat(1-abs(gap)*3.8))
@@ -217,6 +223,7 @@ export function valley(scene){
      }
      row.push(q)
      if(!i||!j)continue
+     if(layer===1&&abs(x-site)<9)terraces.push([line[i-1],line[i],q],[line[i-1],q,row[i-1]])
      const light=[.21,.19,.075][layer]
      painted(line[i-1],line[i],q,light)
      painted(line[i-1],q,row[i-1],light)
@@ -277,31 +284,67 @@ export function valley(scene){
     }
    }
    if(layer===1){
-    // Houses share walls, pitched roofs and deep eaves. Sink their footings
-    // into the hill so the cluster follows its actual elevation.
+    // Sample the actual triangles, including their random displacement.
+    // Slopes at the cliff edge can drop by more than a house height.
+    function ground(x,v){
+     const z=-distance-span*v
+     for(const [a,b,c] of terraces){
+      const dx=x-a.x,dz=z-a.z
+      const bx=b.x-a.x,bz=b.z-a.z,cx=c.x-a.x,cz=c.z-a.z
+      const det=bx*cz-bz*cx
+      if(abs(det)<1e-8)continue
+      const s=(dx*cz-dz*cx)/det,t=(bx*dz-bz*dx)/det
+      if(s>=-1e-7&&t>=-1e-7&&s+t<1.0000001)return a.y+s*(b.y-a.y)+t*(c.y-a.y)-z*.25
+     }
+     return hill(x,v)
+    }
     function cottage(x,v,w,h){
-     const y=hill(x,v)-.025
-     if(y<waterline(v)+.08)return
+     const edge=v-w*.3/span
+     const foot=[-.5,0,.5].map(a=>ground(x+w*a,edge))
+     const low=Math.min(...foot),high=max(...foot)
+     if(low<waterline(v)+.08||high-low>.38)return
+     const y=high-.044
      const p=point(x,v,y)
      const corner=(a,b,c)=>new T.Vector3(p.x+w*a,p.y+h*b,p.z+w*c)
-     const roof=level===2?snowLight:C(level===1?0x985434:level===3?0xa35f3a:0x493b47)
-     const lime=C(0xdfc692),wood=C(0x463436)
+     const roof=level===2?snowLight:C(level===1?0x87432c:level===3?0x97452b:0x493b47)
+     const lime=C(0xe4c696),wood=C(0x463436),rock=C(0x766452)
+     const footY=(low-y-.29)/h
      function wall(a,b,c,d,paint){
-      tri(a,b,c,paint,.29);tri(a,c,d,paint,.29)
+      tri(a,b,c,paint,.225);tri(a,c,d,paint,.225)
      }
-     wall(corner(-.5,-1,.3),corner(.5,-1,.3),corner(.5,1,.3),corner(-.5,1,.3),lime)
+     const face=(l,r,b,t,paint,z=.32)=>wall(corner(l,b,z),corner(r,b,z),corner(r,t,z),corner(l,t,z),paint)
+     face(-.5,.5,footY,1,lime,.3)
+     face(-.51,.51,footY,.19,rock,.315)
+     face(-.5,.5,.89,1,wood)
+     const gable=sin(x*14+stage)>.18
+     if(gable){
+      tri(corner(-.5,1,.3),corner(.5,1,.3),corner(0,1.94,.3),lime,.27)
+      face(-.045,.045,1,1.81,wood)
+     }
      for(const s of [-1,1]){
-      const a=corner(s*.5,-1,-.3),b=corner(s*.5,-1,.3)
+      const a=corner(s*.5,footY,-.3),b=corner(s*.5,footY,.3)
       const c=corner(s*.5,1,.3),d=corner(s*.5,1,-.3)
       wall(a,b,c,d,lime)
-      tri(c,d,corner(s*.5,1.74,0),lime,.29)
-      wall(corner(-.58,.9,.39*s),corner(.58,.9,.39*s),corner(.58,1.75,0),corner(-.58,1.75,0),roof)
-      const q=.245*s
+      if(gable){
+       wall(corner(s*.58,.9,.4),corner(s*.58,.9,-.4),corner(0,1.98,-.4),corner(0,1.98,.4),roof)
+       wall(corner(s*.58,.9,.4),corner(0,1.98,.4),corner(0,1.83,.4),corner(s*.58,.77,.4),wood)
+      }else{
+       tri(c,d,corner(s*.5,1.74,0),lime,.29)
+       wall(corner(-.58,.9,.39*s),corner(.58,.9,.39*s),corner(.58,1.75,0),corner(-.58,1.75,0),roof)
+      }
+      const q=.265*s
       if(stage===15&&s===1)lamps.push(corner(q,.61,.36))
-      wall(corner(q-.068,.42,.31),corner(q+.068,.42,.31),corner(q+.068,.8,.31),corner(q-.068,.8,.31),wood)
+      face(q-.069,q+.069,.42,.76,wood)
+      face(s*.46-.034,s*.46+.034,.15,1,wood)
      }
-     wall(corner(-.08,0,.32),corner(.08,0,.32),corner(.08,.72,.32),corner(-.08,.72,.32),wood)
-     wall(corner(.21,1.25,.12),corner(.31,1.25,.12),corner(.31,2,.12),corner(.21,2,.12),wood)
+     face(-.094,.094,.04,.74,wood)
+     if(!gable)face(.21,.31,1.25,2,wood,.12)
+     // A short, irregular stone retaining wall follows the uphill path.
+     for(let j=0;j<4;j++){
+      const left=-.58+j*.29,r=left+.292
+      const h0=.09+.046*sin(x*3+j)
+      face(left,r,footY,h0,rock.clone().multiplyScalar(.77+.15*cos(j*3+x)),.43)
+     }
     }
     if(bridge){
      // Broken reflections on the near side of the stone cutwaters.
@@ -339,8 +382,20 @@ export function valley(scene){
     }else{
      const inland=level!==3
      for(const dir of [-1,1])for(let i=0;i<4;i++){
-      const x=site+dir*(1.15+.51*i+.11*sin(stage+i))
-      cottage(x,.42-.028*(i%3),.38+.12*cos(3*i+phase),.22+.09*sin(i+phase))
+      if(i===2&&dir===(stage%2?1:-1))continue
+      const x=site+dir*((stage===8?1.29:level===3?.95:1.21)+.52*i+.082*sin(stage*dir+i))
+      cottage(x,.406-.041*((i+dir+1)%3),.44+.085*cos(3*i+phase),.26+.055*sin(i+phase))
+     }
+     // Pair dark cypresses with the pale façades at the edge of town.
+     for(const side of [-1,1])for(let n=0;n<3;n++){
+      const x=site+side*(.81+.16*n+(side===(stage%2?1:-1)?1.05:0))
+      const v=.322-.015*n
+      const h=ground(x,v)
+      if(h<waterline(v)+.08)continue
+      const foot=point(x,v,h-.16),tip=point(x,v,h+.29+.19*cos(stage+side+n*2.7))
+      const leaf=pine.clone().lerp(grass,.18)
+      const ring=Array.from({length:6},(_,j)=>new T.Vector3(x+.124*cos(j*1.047),foot.y,foot.z+.128*sin(j*1.047)))
+      for(let j=0;j<6;j++)tri(ring[(j+1)%6],ring[j],tip,leaf,.35)
      }
      if(inland){
       let a,b
@@ -422,7 +477,7 @@ export function valley(scene){
     const base=water.clone().lerp(shade,.18),shine=gold.clone().lerp(C(0xffffff),.31)
     ripples={start,crests,base,shine,strength:level===3?.85:.57}
    }
-   if(layer===1)mill=skyline(stage,site,(bridge?4.56:4.61)-26*.25,-26,tri,pos,flags)
+   if(layer===1)landmark=skyline(stage,site,(bridge?4.56:4.61)-26*.25,-26,tri,pos,flags)
    if(layer===1&&stage===15){
     for(const [x,h,z] of [[-.92,1.48,.26],[.92,1.48,.26],[.12,1.88,.01],[-1.38,1.02,.05],[1.38,1.02,.05]]){
      for(const a of [-1,1])lamps.push(new T.Vector3(site+x+a*.119,4.61-26*.25+h-.31,-26+z))
@@ -463,7 +518,16 @@ export function valley(scene){
     u.blue.value.copy(palette[0]);u.haze.value.copy(palette[1]);u.sun.value.copy(palette[6])
    }
   }
-  if(mill)turnMill(mill,groups[1].geometry.attributes.position,still?0:t)
+  if(landmark?.ship){
+   sailTide(landmark,groups[1].geometry.attributes.position,still?0:b.time||0)
+   if(light){
+    const x=-1.85+focus*.77,z=-25.58,s=height/15
+    const y=(4.61-26*.25+1.88)*s+(1-s)*.25*z+rise
+    const flame=still?1:1+.065*sin(t*9)
+    light(0xff9f29,x,y,z,1.52*flame)
+    light(0xffec94,x,y,z+.01,.5*flame)
+   }
+  }else if(landmark)turnMill(landmark,groups[1].geometry.attributes.position,still?0:t)
   sky.material.uniforms.drift.value=still?0:t*.021
   sky.material.uniforms.aspect.value=width/height
   const centre=(b.level===2?.28:.72)-focus*.004
