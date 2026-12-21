@@ -36,6 +36,12 @@ export function encounter(b,dt,add){
   for(const [i,type] of [3,3,2,2,1].entries())add(-1,type,17+i*.75)
   b.events.push(['wagon',18,0])
  }
+ if(stage===8&&b.duel&&!b.daily){
+  if(time>=5&&time-dt<5)b.events.push(['coast',18,0])
+  if(time>=12&&time-dt<12){
+   for(const [i,t] of [1,1,1,1,2].entries())add(-1,t,16+i*.9)
+  }
+ }
  const crossing=b.crossing
  const reserve=crossing?({4:[1,1,2],7:[3,3],11:[4,2],14:[4,3]})[stage]:[null,null,[1,1],[2,1],[3],[1,2],[4,1]][level+Number(stage===15)]
  if(crossing&&!b.sent&&time>=b.muster-18){

@@ -906,6 +906,7 @@ function frame(now){
   if(!calm)impactPause=.066
   vibrate(30);sound('breach');continue
  }
+ if(name==='coast'){sound('watch');banner('Four swordsmen coming · Fire Volley when they group',3.6);continue}
  if(name==='woodsman'){sound('watch');if(!b.warning)banner('Woodsman coming · Aim Long shot at the axe',3.3);continue}
  if(name==='chop'){if(value>=2&&!b.warning)banner('Axe hit '+(value+1)+' · Train Archers',1.65);continue}
  if(name==='flank'){banner(value+' swords charging · Cover spears with bows',1.8);sound('rally');continue}
