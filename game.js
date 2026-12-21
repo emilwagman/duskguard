@@ -15,7 +15,7 @@ import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,mi
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
-import {battle,roster,stages,troopName} from './battle.js'
+import {battle,roster,stages,troopName,fireReady,fireTarget} from './battle.js'
 import {fitting,equipment,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
@@ -104,12 +104,12 @@ function rewards(select,stars,seals){
  const arrowFan='<svg viewBox="0 0 52 52" aria-hidden="true">'+[-24,0,24].map(angle=>'<g transform="rotate('+angle+' 26 40)"><path d="M26 41V10" stroke="#f8d493" stroke-width="2.7"/><path d="M26 2L20 16L26 13L32 16Z" fill="#fff1cd"/><path d="M25 37L21 33V43L25 48ZM27 37L31 33V43L27 48Z" fill="#88b8ef"/></g>').join('')+'</svg>'
  const prizes=milestones(stages)
  const nextStage=prizes.find(m=>m.n>save.cleared)?.n
- const rows=prizes.map(({n,type,forge,volley,watch,steel})=>{
+ const rows=prizes.map(({n,type,forge,volley,watch,steel,fire})=>{
   const held=n<=save.cleared
   const ally=forge?allies[n/3-1]:null
-  const art=steel?bust(1,3):type?bust(type,n+1):ally?portrait(n/3-1):volley?arrowFan:emblem(armsIndex())
-  const name=steel?'Stonebridge steel':type?roster[type][0]+' · ◆ '+roster[type][1]:volley?'Volley':ally?ally.name+' · '+ally.skill:'First light'
-  const extras=[steel?'Swordsmen strike back on a close parry':type?skills[type]:volley?'Call down arrows every 18s':ally?ally.tip.replace(/\.$/,''):'The convoy comes home',watch?'Night Watch':null,forge?'Forge +1':null].filter(Boolean)
+  const art=steel?bust(1,3):type?bust(type,n+1):ally?portrait(n/3-1):fire||volley?arrowFan:emblem(armsIndex())
+  const name=steel?'Stonebridge steel':type?roster[type][0]+' · ◆ '+roster[type][1]:fire?'Fire arrows':volley?'Volley':ally?ally.name+' · '+ally.skill:'First light'
+  const extras=[steel?'Swordsmen strike back on a close parry':type?skills[type]:fire?'Drag Volley onto a ram or gate once per battle':volley?'Call down arrows every 18s':ally?ally.tip.replace(/\.$/,''):'The convoy comes home',watch?'Night Watch':null,forge?'Forge +1':null].filter(Boolean)
   if(type&&ally)extras.push(ally.name+' joins your council')
   actions['prize'+n]=()=>{panel.close();select(n)}
   return '<button id="prize'+n+'" data-earned="'+held+'"><span class="prize-art">'+art+'</span><span><small>'+(held?'✓ ':n===nextStage?'Next · ':'')+n+' · '+stages[n-1][0]+'</small><strong>'+name+'</strong>'+extras.join(' · ')+'</span><b>›</b></button>'
@@ -271,6 +271,7 @@ function guide(back,section=0){
    ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls guards. The first brings a tower shield. Break it with a sword or javelin. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. At Tidehaven, tap Hit beacon to spend Volley on the fire before the raiders land.'],
+   ['Fire arrows','After Ash Ridge, drag Volley onto a ram to burn it for 270 extra damage or onto the enemy gate for 120 damage and six seconds without regular tower shots or scheduled reinforcements. Horn volleys still land. At Black Forge only rams can burn, and none come on Story. Tap Volley to save your fire shot.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. At Westford this stops the counterattack and silences the tower for 9 seconds. From Windmill Hill, exposed hits can trigger a counterattack. At the mill, a second hit in a row can bring an extra sword. Hold to stop the raid or drag Long shot onto the Woodsman.']
   ],[],
   [
@@ -760,6 +761,7 @@ function results(){
  if(setback)tips=clock(setback.time)+' · '+setback.advice
  const dispatch={3:'The mill turns again. Night Watch unlocked.',6:'The last sleigh crosses the pass.',9:'The grain fleet catches the tide.',12:'Iron rims carry the carts to Kingsford.'}
  let msg=final?'The five provinces are united. Your best times across the campaign total '+clock(Object.values(save.best).reduce((a,v)=>a+v.time,0))+'.':win?(b.fresh&&b.stage%3===0?dispatch[b.stage]+' Forge +1.':'Your keep survived.'):tips
+ if(win&&b.fresh&&b.stage===10)msg='Fire arrows unlocked · Drag Volley onto a ram or gate once per battle.'
  if(win&&msg==='Your keep survived.'&&b.captured)msg='You cut off the patrol at the flag.'
  if(win&&!b.oath)msg+=(msg==='Your keep survived.'?' ':'<br>')+(b.bases[0].hp>=800?'★':'☆')+' Keep 80% gate health · '+(feat(b.stage)[1](b)?'★':'☆')+' '+feat(b.stage)[0]
  if(b.oath)msg=win?'Oath kept · '+oaths[b.level-1][0]+' · Seal earned':oaths[b.level-1][1]
@@ -791,8 +793,8 @@ orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('ord
 }
 if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Drag Hold onto the road to regroup',1.75);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
 function fireVolley(x){
- if(!b.cast(x))return
- recording.command('cast',b.barrage.x)
+ if(!b.cast(x,Number.isFinite(x)))return
+ recording.command(b.barrage.fire?'fire':'cast',b.barrage.x)
  sound('pulse');hud()
 }
 const volleyDrag=lineControl($('#spell'),()=>b,position,fireVolley,()=>pan.cancel(),true)
@@ -1090,7 +1092,7 @@ function hud(){
  hold.classList.toggle('incoming',!!imminent)
  hold.setAttribute('aria-label',rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':'Hold')
  hold.title=rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
- $('#spell').disabled=b.mana<18;caption($('#spell'),b.mana<18?'Volley '+Math.ceil(18-b.mana):'Volley!')
+ $('#spell').disabled=b.mana<18;caption($('#spell'),b.mana<18?'Volley '+Math.ceil(18-b.mana):fireReady(b)?'Volley 🔥':'Volley!')
  $('#manual').hidden=!b.selected
  if(b.selected){
  let u=b.selected
@@ -1229,7 +1231,7 @@ function frame(now){
  }
  if(name==='forgeRam'){sound('watch');banner(b.terrain.logs?'Ram coming · Save a log for its wheels':'Ram coming · Send a Knight',3);continue}
  if(name==='axle'){vibrate([24,32,14]);if(!calm)impactPause=.065;banner('Axle broken · Ram stopped',2);continue}
- if(name==='ram'){sound('watch');banner('Tap a Knight, then the ram to intercept',3.3);continue}
+ if(name==='ram'){sound('watch');banner(fireReady(b)?'Drag Volley onto the ram for Fire arrows':'Tap a Knight, then the ram to intercept',3.3);continue}
  if(name==='ramHit'){sound('breach');burst('heavy',x+2,0);vibrate(28);banner('Ram struck your gate · −'+value+' HP',1.8);continue}
  if(name==='fall'&&victim?.ram){sound('breach');burst('heavy',x,z);if(!b.warning&&victim.logHit==null)banner('Ram destroyed',1.6);continue}
  if(name==='wall'){banner(b.stage===9||b.stage===10?'Tower shield · Send two Swordsmen':'Tower shields · Train Swordsmen',3.3);sound('watch');continue}
@@ -1253,6 +1255,7 @@ function frame(now){
  if(name==='timber'){if(!b.warning)banner(value?'Log hit '+value+' raider'+(value===1?'':'s'):'Log missed',1.45);continue}
  if(name==='cover'){sound('rally');vibrate(21);continue}
  if(name==='terrain'){banner(value,2.4);sound(b.stage===6?'select':b.stage===14?'bell':'forge');continue}
+ if(name==='ignite'){sound('breach');burst('heavy',x,z);if(!b.warning)banner(value==='ram'?'Ram burning · 3s':'Gate burning · Waves delayed 6s',2);continue}
  if(name==='volley'){
   if(!b.warning)banner(value?'Volley · '+value+' hit':'Volley missed',1.25)
   sound(value?'hit':'bow')
@@ -1347,6 +1350,10 @@ function frame(now){
   const ram=forgeTarget(b)
   if(ram&&b.terrain.logs&&b.time>=b.terrain.ready)
    banner(b.selected?'Release to roll a log':'Tap Break ram · Costs one log',.18)
+ }
+ if(playing&&!b.warning&&b.previewVolley!=null&&fireReady(b)){
+  const target=fireTarget(b,b.previewVolley)
+  banner(target?(target.ram?'Release to burn ram':'Release to burn gate'):b.defend?'Aim at a ram for fire':'Aim at a ram or gate for fire',.16)
  }
  if(playing&&beaconLit(b)&&!b.warning)banner((b.time+.5+18-b.mana+1e-8>=dockEnd&&!b.barrage?'Raiders land in ':b.selected?'Release to aim Volley · ':'Volley the beacon · ')+Math.ceil(dockEnd-b.time)+'s',.2)
  if(b.warning>0&&!b.result)banner((b.order===1?'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Hold to stop a larger raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)

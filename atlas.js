@@ -26,7 +26,7 @@ export function milestones(stages){
   for(let n=1;n<=stages.length;n++){
     const type=stages[n]?.[2]>stages[n-1][2]?stages[n][2]-1:null
     const forge=n%3===0,volley=n===5,watch=n===3
-    if(type||forge||volley||n===2)list.push({n,type,forge,volley,watch,steel:n===2})
+    if(type||forge||volley||n===2||n===10)list.push({n,fire:n===10,type,forge,volley,watch,steel:n===2})
   }
   return list
 }
@@ -35,13 +35,15 @@ export function reward(n,cleared,list){
   if(n<=cleared)return ''
   const win=list.find(m=>m.n===n)
   const earned=list.find(m=>m.n===n-1)
+  if(win?.fire)return 'Win for Fire arrows'
+  if(earned?.fire)return 'New · Fire arrows'
   if(win?.steel)return 'Win for Stonebridge steel'
   if(win?.type)return 'Win for '+company[win.type]+(win.forge?' + Forge':'')
   if(win?.volley)return 'Win for Volley'
   if(earned?.volley)return (n===cleared+1?'New · ':'')+'Volley · Win for Forge +1'
   if(win?.forge)return 'Win for '+(allies[n/3-1]?.name||'First light')+' + Forge'
   if(earned?.type)return (n===cleared+1?'New · ':'Unlocks here · ')+company[earned.type]
-  if(n===10||n===13)return '3 victories to '+(n===10?'Oswin':'First light')
+  if(n===13)return '3 victories to First light'
   return ({11:'Next · Black Forge',14:'Next · The Last Keep'})[n]||''
 }
 const style=`

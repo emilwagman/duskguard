@@ -111,6 +111,7 @@ export function recorder(source){
     if(value==='hit')remember(4,x,'Knight charge','Keep a Spearman at the front. Hold before the blow or drag Bash onto the Knight to throw a javelin.')
    }
    if(kind==='axle')note('Axle broken',x)
+   if(kind==='ignite')note('Fire arrows',x)
    if(kind==='forgeRam')note('Ram approaching',x)
    if(kind==='ram')note('Battering ram',x)
    if(kind==='ramHit'){
@@ -196,6 +197,7 @@ export function recorder(source){
      else if(action==='aim')commitAim(state,arg)
      else if(action==='strike')state.strike()
      else if(action==='log')state.rollLog()
+     else if(action==='fire')state.cast(arg,true)
      else if(action==='cast')state.cast(arg)
     }
     if(current===target)return state

@@ -19,6 +19,21 @@ export function volleyCenter(units){
  }
  return center
 }
+export function fireReady(b){
+ return b.stage>=11&&!(b.defend&&!b.difficulty)&&!b.result&&!b.watch&&!b.daily&&!b.oath&&!!b.bases?.[1]&&!b.bases[1].pitchSpent
+}
+export function fireTarget(b,x){
+ if(!fireReady(b)||!Number.isFinite(x))return
+ const ram=b.units.find(u=>u.ram&&u.side<0&&u.hp>0&&Math.abs(u.x-x)<=2.5)
+ if(ram)return ram
+ const gate=b.bases[1]
+ if(!b.defend&&gate.hp>0&&Math.abs(gate.x-x)<=2.5)return gate
+}
+function burn(u,dt){
+ if(!u.burnLeft||u.hp<=0)return
+ u.hp-=(u.ram?90:20)*Math.min(u.burnLeft,dt)
+ u.burnLeft=Math.max(0,u.burnLeft-dt)
+}
 export function troopName(u){
  return u?.pavise?'Tower shield':u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
 }
@@ -72,7 +87,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // Separate the crossing signal from the first gate horn.
  if(stage===7&&b.duel)b.muster=58
  if(stage===8&&b.duel)b.brief='Tap Hold. Save ◆ 345 for a Knight, then drag Crush into the back row. Volley can also hit the group.'
- if(stage===11&&b.duel)b.brief='A ram is coming. Attack it with Knights. Hold the flag with two troops to stop the second ram.'
+ if(stage===11&&b.duel)b.brief='Drag Volley onto a ram or the enemy gate for Fire arrows once. Hold the flag with two to stop the second ram.'
  if(stage===13&&b.duel)b.brief='At 1:00 their trebuchet fires every 20s. Keep two fighters across the ford to stop it.'
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
@@ -281,10 +296,17 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    }
   }
  }
- b.cast=(x=volleyCenter(b.units))=>{
+ b.cast=(x=volleyCenter(b.units),aimed=false)=>{
   if(b.result||stage<6||b.banned(2)||b.mana<18||!Number.isFinite(x)||Math.abs(x)>26)return false
   b.mana=0
+  const target=aimed&&fireTarget(b,x)
   b.barrage={x,at:b.time+.5}
+  if(target){
+   b.bases[1].pitchSpent=true
+   target.pitchTarget=true
+   b.barrage.fire=true
+   b.barrage.x=target.x
+  }
   return true
  }
  b.strike=()=>{
@@ -349,6 +371,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.events.length=0
  b.time+=dt;b.gold+=(b.time>165?6:5)*dt;b.mana=Math.min(18,b.mana+dt)
  flight(b,dt)
+ if(b.bases[1].pitchSpent){
+  burn(b.bases[1],dt)
+  for(const u of b.units)if(u.ram)burn(u,dt)
+ }
  if(b.barrage&&b.time+1e-8>=b.barrage.at){
   let hits=0,stopped=0
   for(const u of b.units){
@@ -361,6 +387,18 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   }
   b.events.push([stopped&&!hits?'deflected':'volley',b.barrage.x,0,hits])
   hitBeacon(b,b.barrage.x)
+  if(b.barrage.fire){
+   const gate=b.bases[1],target=gate.pitchTarget?gate:b.units.find(u=>u.pitchTarget)
+   if(target&&target.hp>0){
+    target.burnLeft=target.ram?3:6
+    if(target===gate){
+     gate.arrows=Math.max(gate.arrows,6+dt)
+     b.wave+=6
+     gate.silentUntil=Math.max(gate.silentUntil||0,b.time+6)
+    }
+    b.events.push(['ignite',target.x,target.z,target.ram?'ram':'gate'])
+   }
+  }
   b.barrage=null
  }
  encounter(b,dt,add,power)

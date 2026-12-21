@@ -1,6 +1,6 @@
 import {figureLight,inkPass} from './ink.js'
 import {campFrame,campProps} from './camp.js'
-import {volleyRadius} from './battle.js'
+import {volleyRadius,fireTarget} from './battle.js'
 import {beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
 import {reach,ridgeGuard,shotRise} from './contact.js'
@@ -401,12 +401,13 @@ function projectiles(b,dt){
    }else arrow(x+9*(1-p),10.4-5.22*p-3.98*p*p,z,-9,-5.22-7.96*p)
   }
  }
- const centre=b.previewVolley??b.barrage?.x
+ const target=fireTarget(b,b.previewVolley),fire=target||b.barrage?.fire
+ const centre=target?.x??b.previewVolley??b.barrage?.x
  if(centre!=null){
   // Outer stakes show the landing zone. Gold marks the harder centre.
   for(const sign of [-1,1]){
    for(const radius of [volleyRadius,2.5]){
-    const x=centre+radius*sign,color=radius===volleyRadius?0xb7e1ff:0xffd06a
+    const x=centre+radius*sign,color=fire?0xff691b:radius===volleyRadius?0xb7e1ff:0xffd06a
     for(let i=-3;i<=3;i++)draw(5,color,x,.07,i*.76,.095,.044,.46)
     draw(5,color,x-sign*.28,.08,2.72,.66,.05,.09)
     draw(5,color,x-sign*.28,.08,-2.72,.66,.05,.09)
@@ -417,6 +418,7 @@ function projectiles(b,dt){
    const p=1-(b.barrage.at-b.time)/(.5-.024*(i%6))
    if(p<=0)continue
    const x=centre+((i*11)%27-13)*.392
+   if(fire)draw(7,0xff8426,x-7*(1-p),9.2-4*p-4.45*p*p,-1.7+(i*7%27)*.127,.16,.41,.16,.58)
    arrow(x-7*(1-p),9.2-4*p-4.45*p*p,-1.7+(i*7%27)*.127,7,-4-8.9*p)
   }
  }
@@ -517,7 +519,22 @@ function strikes(b){
  }
  trails.end()
 }
+function pitch(u,t){
+ if(!(u.burnLeft>0)||u.hp<=0)return
+ const y=u.ram?2.36:3.85,z=u.ram?u.z+.88:-1.37
+ for(let i=-5;i<=5;i++){
+  const h=(.96+.34*sin(t*16+i*7.6)+.22*sin(t*22-i))*Math.min(1,u.burnLeft*2)
+  const x=u.x+i*(u.ram?.26:.41)
+  draw(7,0xff6419,x,y+h*.34,z,.44,h*1.35,.34,.23*sin(t*8+i))
+  draw(7,0xffd359,x,y+h*.16,z+.17,.26,h*.82,.23)
+  if(i%4===0)light(0xff7624,x,y+.42,z+.3,1.8*h)
+ }
+}
 function siege(b,t){
+ if(b.bases[1]?.pitchSpent){
+  pitch(b.bases[1],t)
+  for(const u of b.units)if(u.ram)pitch(u,t)
+ }
  shadow(-16.38,-2.61,4.43,2.77)
  shadow(-15.01,-1.06,2.16,1.11)
  for(const gate of b.bases){
