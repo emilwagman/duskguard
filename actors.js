@@ -81,6 +81,7 @@ function ranks(b){
       if(!spear||v===selected||spear!==selected&&Math.abs(v.x-knight.x)<Math.abs(spear.x-knight.x))spear=v
     }
   }
+  const fullPit=b.stage===1&&units.filter(v=>!v.type&&v.side===1).length===4
   const duel=u=>u===knight||u===spear
   const priority=u=>u===selected?0:u===marked?1:u.boss||duel(u)?2:u.moving?5:u.type===2?4:3
   // File the foremost stationary bows first so late arrivals fill the rear.
@@ -91,7 +92,8 @@ function ranks(b){
     const paired=u===marked&&selected&&selected.type!==2&&Math.abs(selected.x-u.x)<=selected.range+.1
     const lead=paired&&formation.get(selected)
     const radius=u.marshal?.98:u.boss?.71:u.type===4?.61:.51
-    const row=chosen||u.marshal?1.88:u.boss?0:u.z*1.12
+    const raider=fullPit&&u.side<0&&u.x<-12&&u.x>-19.5
+    const row=chosen||u.marshal||raider?1.88:u.boss?0:u.z*1.12
     const packed=front.length>=10&&u.type!==2&&Math.abs(u.x)<16&&!chosen&&!moving
     const crowded=packed&&front.length>=20
     const reach=u.type===2?2.6:packed?(u.type===1?2.08:2.6):u.type===1?1.56:2.08
@@ -126,7 +128,7 @@ function ranks(b){
       if(offset!==0&&Math.abs(x)>20.85)continue
       for(const z of packed?meleeLanes:lanes){
         if(volley&&z===0)continue
-        if((chosen||u.marshal)&&z<1)continue
+        if((chosen||u.marshal||raider)&&z<1)continue
         let cost=offset*offset*.17+Math.abs(z-row)*.048
         if(firing){
           cost-=offset*offset*.087
@@ -187,6 +189,7 @@ function ranks(b){
 // let loaded miners pass behind the digging row on their way to the gate.
 const pitSteps=[0,-.4,.4,-.8,.8,1.2,-1.2]
 const pitFiles=[1.95,.38,-1.68]
+const escapeFiles=[-2.18,-.3,2.2]
 function workFiles(b){
   const crew=b.units.filter(u=>u.type===0&&u.side===1&&u.x<-14&&!u.nell)
   // Keep the first worker on the camera side of the wheelbarrow.
@@ -199,27 +202,44 @@ function workFiles(b){
     return
   }
   if(crew.length<2)return
+  const raid=b.stage===1&&crew.length===4&&b.units.some(v=>v.side<0&&v.hp>0&&v.x<-12)
+  const safe=b.stage===1&&crew.length===4&&b.sheltering?.()
   const lead=b.seam?.()||crew.find(u=>u.rich)
-  crew.sort((a,v)=>Number(v===lead)-Number(a===lead)||Number(!!a.moving)-Number(!!v.moving))
+  if(!safe)crew.sort((a,v)=>Number(v===lead)-Number(a===lead)||Number(!!a.moving)-Number(!!v.moving))
   const nearby=b.units.filter(u=>u.type&&u.x<-12&&formation.get(u).ranked)
   for(const u of crew){
     const p=formation.get(u)
     const pit=smooth((u.x+19.7)/3)
     const shelter=b.order===0&&u.x<-17
+    // Keep the sheltered crew in two staggered files clear of the arch.
+    if(safe&&u.x<-18.5){
+      const index=crew.indexOf(u)
+      p.slotX=u.x+clamp(-22.76+(index%2)*1.18+(index>1?.48:0)-u.x,-1.45,1.45)
+      p.slotZ=index>1?2.36:-.55
+      p.ranked=true
+      nearby.push(u)
+      continue
+    }
+    const fleeing=raid&&!shelter&&u.x>-18.6
     const row=shelter?1.95:u.load&&u!==lead?-1.68:1.95
     let best=Infinity
     for(const offset of pitSteps){
       const dx=offset-.58*pit
       if(Math.abs(dx)>1.45)continue
-      for(const z of pitFiles){
+      for(const z of fleeing?escapeFiles:pitFiles){
         const x=u.x+dx
         if(shelter&&z<0)continue
         let cost=.31*offset*offset+.17*dx*dx+(u===lead?.52:.085)*Math.abs(z-row)
+        if(fleeing){
+          cost+=Math.max(0,x+17.15)*1.1
+          if(z>0)cost+=.8
+        }
         if(p.placed)cost+=.34*Math.abs(dx-p.dx)+.18*Math.abs(z-p.z)
         if(cost>=best)continue
         for(const v of nearby){
           const q=formation.get(v)
           const gap=Math.abs(q.slotX-x)
+          if(fleeing&&v.side<0&&gap<1.38)cost+=Math.max(0,1.38-gap)*5
           if(v===lead&&gap<.81)cost+=1.2
           if(gap>1.5)continue
           const height=.25*(z-q.slotZ)+(v.type?.12:0)-(q.low?.32:0)
@@ -251,7 +271,7 @@ function arrange(b,t){
       p.order=order
     }
     p.ranked=false
-    if(!u.type)p.oreY=2.98
+    if(!u.type)p.oreY=null
   }
   ranks(b)
   workFiles(b)
@@ -1304,6 +1324,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
 
 function indicators({draw,selected,b},visible){
   const labels=[],opening=thrustTarget(b)
+  const volley=!selected&&!b.warning&&b.gateReady?.()
   for(const u of visible){
     const p=formation.get(u),ratio=clamp(u.hp/u.max)
     if(ratio<(p.life??ratio)){
@@ -1311,7 +1332,8 @@ function indicators({draw,selected,b},visible){
       p.lostAt=b.time
     }
     p.life=ratio
-    const key=u===opening||u===selected||u===b.marked||u===b.aim?.target||u.boss||u.ram
+    p.pointed=u===opening||volley&&b.gateTarget(u)
+    const key=p.pointed||u===selected||u===b.marked||u===b.aim?.target||u.boss||u.ram
     if(!key&&ratio>=1)continue
     // Use compact meters in dense ranks. Keep critical health and fresh
     // damage legible and restore the usual bar when a fighter breaks away.
@@ -1323,7 +1345,7 @@ function indicators({draw,selected,b},visible){
     p.compact=neighbors>=5
     if(p.compact&&ratio>=.3&&b.time-Math.max(u.flash??-10,p.lostAt??-10)>.78)continue
     // Keep unit order within each priority so moving ranks don't swap rows.
-    p.priority=u===selected?0:u===b.marked||u===opening?1:u.boss?2:ratio<.3?3:4
+    p.priority=u===selected?0:u===b.marked||p.pointed?1:u.boss?2:ratio<.3?3:4
     labels.push(u)
   }
   labels.sort((a,b)=>formation.get(a).priority-formation.get(b).priority)
@@ -1346,18 +1368,21 @@ function indicators({draw,selected,b},visible){
     for(const q of placed){
       if(Math.abs(x-q.x)<(w+q.width)*.5+.15&&y>q.bottom-.125&&y<q.top+.125)y=q.top+.136
     }
-    if(!chosen&&!u.boss&&y>floor+(p.priority===3?1.22:.86))continue
+    if(!chosen&&!u.boss&&!p.pointed&&y>floor+(p.priority===3?1.22:.86))continue
     p.width=w
     p.bottom=y-(chosen?.41:.107)
-    p.top=y+(u===opening?.41:chosen?.166:.107)
+    p.top=y+(p.pointed?.51:chosen?.166:.107)
     let i=placed.length
     while(i&&placed[i-1].bottom>p.bottom)i--
     placed.splice(i,0,p)
     // Place on one plane in front of raised weapons, outside captured poses.
     const z=4
     y+=z*.25
-    if(u===opening&&!chosen){
-      for(const side of sides)draw(5,0xffcf59,x+side*.104,y+.27,z+.05,.277,.082,.033,side*.579)
+    if(p.pointed&&!chosen){
+      for(const side of sides){
+        draw(5,black,x+side*.114,y+.32,z+.05,.38,.195,.04,side*.579)
+        draw(5,0xffcf59,x+side*.114,y+.32,z+.09,.313,.107,.04,side*.579)
+      }
     }
     if(chosen){
       draw(5,u===b.marked?0xff653b:0xffdb72,x,y,z-.05,w+.2,h+.155,.041)
@@ -1421,7 +1446,10 @@ export function actors(context){
       context.endFighter?.()
     }
   }
-  const showOre=!b.rehearsing&&!(b.coachSword&&b.time>0&&b.time<14)
+  // Reserve the space above helmets for volley targets until impact.
+  // The workers themselves remain tappable throughout the exchange.
+  const volley=b.stage===1&&(b.gateReady?.()||b.shots?.some(a=>a.gateVolley))
+  const showOre=!volley&&!b.rehearsing&&!(b.coachSword&&b.time>0&&b.time<14)
   const seam=showOre&&b.seam?.(),carrier=showOre&&richMiner(b)
   for(const marked of [seam,carrier]){
     if(!marked||!visible.includes(marked))continue

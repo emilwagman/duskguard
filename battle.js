@@ -332,8 +332,9 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  // Each Westford gate gets a single massed shot. The player chooses
  // when to spend theirs, and can let the regular tower keep firing.
+ b.gateTarget=u=>u.side<0&&u.hp>0&&Math.abs(u.x+16.5)<=5
  b.gateReady=()=>stage===1&&!watch&&!oath&&!b.daily&&!b.result&&
-  b.bases[0].hp>0&&!b.bases[0].spent&&b.units.some(u=>u.side<0&&u.hp>0&&Math.abs(u.x+16.5)<=5)
+  b.bases[0].hp>0&&!b.bases[0].spent&&b.units.some(b.gateTarget)
  b.gateVolley=()=>{
   if(!b.gateReady())return false
   const keep=b.bases[0]
@@ -341,7 +342,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   keep.arrows=9
   keep.reloadUntil=b.time+9
   for(const u of b.units){
-   if(u.hp<=0||u.side>0||Math.abs(u.x+16.5)>5)continue
+   if(!b.gateTarget(u))continue
    loose(b,keep,u,72,true)
    const shot=b.shots.at(-1)
    shot.duration=.65;shot.gateVolley=true

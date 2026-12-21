@@ -328,7 +328,7 @@ function guide(back,section=0){
    ['War Horn','After Cape Guard, spend Volley and lead a Knight. Tap Rally or drag a charge through three soldiers to restore Volley once per campaign battle. Gates and rams do not count.'],
    ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. At Tidehaven, tap Hit beacon to spend Volley on the fire before the raiders land.'],
    ['Fire arrows','After Ash Ridge, drag Volley onto a ram to burn it for 270 extra damage or onto the enemy gate for 120 damage and six seconds without regular tower shots or scheduled reinforcements. Horn volleys still land. At Black Forge only rams can burn, and none come on Story. Tap Volley to save your fire shot.'],
-   ['Fire from your gate','At Westford, each gate can fire one volley. Tap Fire gate volley when the enemy reaches your mine. Your tower then takes 9 seconds to reload.'],
+   ['Fire from your gate','At Westford, each gate can fire one volley. Gold arrows show who is in range. Tap Fire volley to hit everyone marked. Your tower then takes 9 seconds to reload.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. At Westford this stops the counterattack and silences the tower for 9 seconds. From Windmill Hill, exposed hits can trigger a counterattack. At the mill, a second hit in a row can bring an extra sword. Hold to stop the raid or drag Long shot onto the Woodsman.']
   ],[],
   [
@@ -1398,6 +1398,15 @@ const beacon=$('#beacon')
 beacon.onclick=()=>{
  if(playing&&b.stage===1&&b.gateVolley()){
   recording.command('gate')
+  mineAlertAt=b.time
+  const {focus,width,follow}=position()
+  if(follow&&(save.settings.returnFight??!calm)){
+   const targets=b.units.filter(b.gateTarget)
+   if(targets.some(u=>Math.abs(u.x-focus)>.42*width)){
+    passReturn={battle:b,at:b.time+1.55}
+    pan.cancel();scout(targets.reduce((x,u)=>x+u.x,0)/targets.length-1)
+   }
+  }
   sound('pulse');vibrate(12)
   banner('Volley spent · Tower reloads in 9s',1.8)
   hud()
@@ -1436,11 +1445,14 @@ function hud(){
  $('#hud').classList.toggle('first-bow',!!(openingShot()&&bridgeShot(b)||openingBow&&b.stage===2&&b.selected===openingBow))
  const defend=playing&&!b.selected&&!b.warning&&b.gateReady()
  const burn=playing&&b.mana>=18&&burnWindow(b)
+ if(!defend)beacon.removeAttribute('aria-label')
  beacon.classList.toggle('burn',!!burn)
  beacon.hidden=!defend&&!burn&&(!playing||!!b.selected||!beaconLit(b))
  if(defend){
   beacon.disabled=false
-  caption(beacon,'Fire gate volley')
+  const targets=b.units.filter(b.gateTarget).length
+  caption(beacon,'Fire volley · '+targets+(targets===1?' target':' targets'))
+  beacon.setAttribute('aria-label','Fire gate volley at '+targets+(targets===1?' marked enemy':' marked enemies')+'. Once per battle.')
  }else if(burn){
   beacon.disabled=false
   caption(beacon,'Burn ram')
@@ -1458,7 +1470,8 @@ function hud(){
  if(shelter!==training.classList.contains('shelter')){
   training.classList.toggle('shelter',shelter)
   if(shelter&&playing&&!b.warning&&!b.result){
-   banner('Miners retreating · Hold to resume work',2.4)
+   const moving=b.units.some(u=>!u.type&&u.side===1&&u.x>-21)
+   banner(defend?'Gate volley hits all marked enemies':moving?'Miners retreating · Hold to resume work':'Mining paused · Hold to resume',2.4)
    mineAlertAt=b.time
   }
  }
@@ -1468,7 +1481,7 @@ function hud(){
   lastMineOrder=rally
  }
  if(!(b.stage===10&&b.time<13&&b.terrain&&b.difficulty&&!b.oath&&!b.daily)&&!shelter&&playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)&&!b.units.some(u=>u.rushing&&u.impactAt)){
-  banner(!timber.hidden&&!timber.disabled?'Mine under threat · Roll a log':'Mine under threat · Fall back to save miners',2.2)
+  banner(defend?'Gate volley hits all marked enemies':!timber.hidden&&!timber.disabled?'Mine under threat · Roll a log':'Mine under threat · Fall back to save miners',2.2)
   mineAlertAt=b.time
  }
  clashX=updateStrip(b,view)
@@ -1616,7 +1629,7 @@ function frame(now){
    banner(crew?'Miner lost · '+crew+' left':b.miners()?'Mine empty · Replacement training':'Mine empty · Train a Miner',2)
    mineAlertAt=b.time
   }else if(!b.sheltering()&&b.time-mineAlertAt>10){
-   banner('Miners hit · Fall back to call them home',1.8)
+   banner(b.gateReady()&&!b.selected?'Gate volley hits all marked enemies':'Miners hit · Fall back to call them home',1.8)
    mineAlertAt=b.time
   }
  }

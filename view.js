@@ -179,8 +179,8 @@ export function pick(e,b,padding=0,nearby=null){
    d=Math.min(d,Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY))
   }
  }
- if(!u.type){
-  p.set(at.x,at.oreY??2.98,at.z).project(camera)
+ if(!u.type&&at.oreY!=null){
+  p.set(at.x,at.oreY,at.z).project(camera)
   d=Math.min(d,Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY))
  }
  const radius=Math.max(26,innerHeight/height*(u.ram?1.66:1.25))
