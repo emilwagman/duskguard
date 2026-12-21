@@ -685,10 +685,20 @@ function practiceMenu(){
  buttons('<section class="study"><div class="row"><h1>Practice</h1><button id="back">Back</button></div><div>'+rows+'</div></section>',actions)
 }
 const yard=$('#yard'),practice=$('#practice'),hint=$('#lesson-tip')
+const extraArrow=$('#lesson-second'),againBow=$('#lesson-again')
+function fireBonus(){
+ if(!lesson?.second?.())return
+ extraArrow.disabled=true
+ sound('bow');vibrate(10)
+}
+extraArrow.onclick=fireBonus
+againBow.onclick=()=>openLesson()
 function openLesson(second=false){
  const type=study?.type??practiceAfter(b)
  if(!type)return
  practiceAim.cancel()
+ extraArrow.hidden=againBow.hidden=true
+ practice.hidden=false
  yard.removeAttribute('data-earned')
  lesson=type===1?steelDrill(armsIndex()):second===true&&type===2?rescue(armsIndex()):drill(type,armsIndex())
  lesson.state.feather=!!save.feather
@@ -741,7 +751,7 @@ yard.onclick=e=>{
  const guard=lesson?.followUp?.()
  if(guard&&e.target===yard){
   const {unit}=pick(e,{units:[guard],practiceTarget:guard},10)
-  if(unit&&lesson.second()){sound('bow');vibrate(10)}
+  if(unit)fireBonus()
   return
  }
  if(!lesson||lesson.done||lesson.fired||lesson.state.aim||![2,3,4].includes(lesson.state.selected?.type)||e.target!==yard)return
@@ -757,7 +767,7 @@ practice.onclick=()=>{
 function lessonFrame(dt){
  if(document.hidden)return
  practiceAim.update()
- const wasDone=lesson.done,state=lesson.state
+ const wasDone=lesson.done,state=lesson.state,raised=state.celebrateAt!=null
  const bonus=lesson.followUp?.()
  const pace=bonus?.55:lesson.steel&&!lesson.done?.46:lesson.rescue&&!lesson.done?(state.aim?.target ? .25 : calm ? .32 : .55):1
  lesson.step(Math.min(dt,.04)*(!lesson.steel&&lesson.fired&&!lesson.done&&!calm ? .45 : pace))
@@ -776,14 +786,26 @@ function lessonFrame(dt){
   practice.textContent=next?'Save Nell':lesson.success?'Play again':'Try again'
   $('#lesson-help').textContent=lesson.steel?'From Windmill Hill onward · One counter per sword per parry.':next?'Save Rowan’s sister to light her lamp in camp.':lesson.rescue?lesson.success?'One Long shot stops a Woodsman.':'Shoot before the axe falls.':state.selected.type===4?'In battle, drag Crush to charge.':state.selected.type===3?'Drag Bash to throw. Tap it to fight up close.':'In battle, select your Archer and drag Long shot.'
   if(lesson.rescue&&lesson.success&&!save.lamp){save.lamp=true;persist()}
-  if(state.honourAt!=null){
+  if(lesson.success&&state.honourAt==null)sound('upgrade')
+ }
+ if(!raised&&state.celebrateAt!=null){
    yard.dataset.earned='yes'
    $('#new-troop small').textContent=study?'Practice complete':'Joined your company'
    sound('colours')
-  }else if(lesson.success)sound('upgrade')
  }
- if(lesson.done&&lesson.success&&state.selected.type===2&&!lesson.rescue)
-  caption($('#lesson-help'),lesson.followUp()?'Long shot kills give you two seconds.':'Save Rowan’s sister to light her lamp in camp.')
+ const action=lesson.bowAction?.()
+ if(action){
+  const ready=action.phase==='ready',timed=ready||action.phase==='flight'
+  const transfer=extraArrow.hidden===timed&&document.activeElement!==$('#lesson-back')
+  practice.hidden=timed
+  extraArrow.hidden=!timed
+  extraArrow.disabled=!ready
+  againBow.hidden=timed
+  caption(againBow,action.phase==='hit'?'Again':'Retry')
+  extraArrow.style.setProperty('--remaining',action.left||0)
+  caption($('#lesson-help'),timed?'Long shot kills give you two seconds.':'Save Rowan’s sister to light her lamp in camp.')
+  if(transfer)(ready?extraArrow:practice).focus({preventScroll:true})
+ }
  if(!state.aim)caption(hint,lesson.message)
  render(state,state.time,dt)
 }

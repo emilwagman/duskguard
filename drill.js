@@ -75,6 +75,12 @@ export function drill(type,arms=0){
  function followUp(){
   return done&&success&&type===2&&secondTarget(state)
  }
+ function bowAction(){
+  if(!done||!success||type!==2)return null
+  if(followUp())return {phase:'ready',left:Math.min(1,(hero.secondUntil-state.time)/2)}
+  if(state.shots.length)return {phase:'flight'}
+  return {phase:state.units[1].hp<state.units[1].max?'hit':'expired'}
+ }
  function second(){
   if(!followUp()||!state.strike())return false
   delete state.practiceTarget
@@ -98,8 +104,13 @@ export function drill(type,arms=0){
    // The guard recovers from his duck, looks back, then bolts for his gate.
    const guard=state.units[1],age=state.time-state.honourAt
    flight(state,dt)
-   if(!followUp())delete state.practiceTarget
-   if(age>.28&&guard.x<26){
+   if(!followUp()){
+    delete state.practiceTarget
+    if(!state.shots.length)state.celebrateAt??=state.time
+   }
+   if(guard.flash!=null&&state.time-guard.flash<.29){
+    guard.moving=false
+   }else if(age>.28&&guard.x<26){
     guard.moving=true
     guard.x=Math.min(26,guard.x+dt*Math.min(followUp()?2.45:4.4,14*(age-.28)))
     guard.walk+=dt*14
@@ -122,16 +133,20 @@ export function drill(type,arms=0){
   const hits=state.units.filter(u=>u.hp<u.max)
   hitCount=hits.length
   success=type===4?hitCount===4:hits.includes(target)
-  if(success)state.honourAt=state.time
+  if(success){
+   state.honourAt=state.time
+   if(type!==2)state.celebrateAt=state.time
+  }
   if(followUp())state.practiceTarget=followUp()
   for(const u of hits)if(u.hp<=0)state.events.push(['fall',u.x,u.z,u.side,u])
   state.units=state.units.filter(u=>u.hp>0)
  }
- return {state,fire,draw,step,followUp,second,get success(){return success},skill:aimedSkills[type],get fired(){return fired},get done(){return done},
+ return {state,fire,draw,step,followUp,second,bowAction,get success(){return success},skill:aimedSkills[type],get fired(){return fired},get done(){return done},
  get message(){
-  if(followUp())return 'Tap the guard for a free second shot.'
-  if(type===2&&success&&state.shots.length)return 'Second shot away!'
-  if(type===2&&success&&state.units[1].hp<state.units[1].max)return state.feather?'Two hits!':'Two hits! Repeat at Stonebridge for a gold feather.'
+  if(followUp())return 'Tap the guard or Second shot.'
+  if(bowAction()?.phase==='flight')return 'Second shot away!'
+  if(bowAction()?.phase==='hit')return state.feather?'Two hits!':'Two hits! Repeat at Stonebridge for a gold feather.'
+  if(bowAction()?.phase==='expired')return 'Archer down! Retry to hit the guard too.'
   return !done?type===2&&fired?'Arrow away!':exercises[type][0]:success?exercises[type][1]:type===2?'You hit the guard. Aim at the archer behind him.':hitCount+' of 4 · Aim farther back.'}}
 }
 

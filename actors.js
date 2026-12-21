@@ -647,7 +647,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const settle=smooth(end/.33)
   const beat=end-.15-.18*(.5+.5*Math.sin(phase*1.7))
   const won=b.result===u.side
-  const awarded=b.honourAt!=null&&!b.practiceTarget&&u===b.selected&&!b.shots?.length?b.time-b.honourAt:0
+  const awarded=b.celebrateAt!=null&&u===b.selected?b.time-b.celebrateAt:0
   const cheer=won?smooth(beat/.3):awarded&&!still?smooth((awarded-.18)/.32)*(1-smooth((awarded-1.42)/.49)):0
   const slump=won?0:smooth(beat/.52)
   const pump=cheer*(.81+.19*Math.cos((beat-.3)*10+phase*.18))
@@ -1304,7 +1304,7 @@ export function richMiner(b){
 // The recruit earns the player's colours on the practice field. The
 // painted cross, chevron or crown follows the selected campaign livery.
 function honours({b,draw,still}){
- const age=b.time-b.honourAt
+ const age=b.time-b.celebrateAt
  const arms=liveries[b.arms]||liveries[0]
  const lift=still?1:smooth((age-.12)/.58)
  if(!lift)return
@@ -1330,7 +1330,7 @@ export function actors(context){
   const {b,focus,width,t}=context
   arrange(b,t)
   const visible=[]
-  if(b.honourAt!=null)honours(context)
+  if(b.celebrateAt!=null)honours(context)
   for(const u of b.bases)if(Math.abs(u.x-focus)<width*.5+4.5)gatehouse(context,u)
   for(const u of b.units){
     const p=actorPosition(u)
