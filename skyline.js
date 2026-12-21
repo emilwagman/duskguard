@@ -1,7 +1,7 @@
 import * as T from './three.js'
 // Bake masonry, timber and roofs into the middle distance. Only the sails
 // move, so a mill costs the same draw call as the hillside underneath it.
-export function skyline(stage,x,y,z,tri,pos){
+export function skyline(stage,x,y,z,tri,pos,flags=[]){
  const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.41,.5,1,10),new T.ConeGeometry(.5,1,8)]
  const stone=0x938676,slate=0x4b5560,oak=0x594538,tile=0x9b543a,cream=0xeed6aa
  const transform=new T.Object3D()
@@ -48,16 +48,46 @@ export function skyline(stage,x,y,z,tri,pos){
   }
   pivot.source=pos.slice(pivot.start)
  }else if(stage===2||stage===13){
+  // Shallow segmental arches. The voussoirs follow the curve, with
+  // masonry filling the spandrels up to the parapet.
+  const rock=stage===2?0x756953:0x56434a
   for(let i=-2;i<=2;i++){
-   for(let j=0;j<10;j++){
-    const a=(j+.5)*Math.PI/10
-    part(0,stone,i*1.36+.64*Math.cos(a),-.92+.64*Math.sin(a),0,.237,.17,.42,a+Math.PI*.5)
+   const cx=i*1.36
+   for(let j=0;j<13;j++){
+    const a=(j+.5)*Math.PI/13,r=.65
+    const px=cx+r*Math.cos(a),py=-.92+r*Math.sin(a)
+    part(0,j===6?cream:j%2?stone:0xb4a285,px,py,0,.167,j===6?.21:.155,.48,a+Math.PI*.5)
+    part(0,rock,px,(py-.14)/2,0,.164,-py-.14,.39)
    }
-   part(0,stone,i*1.36,-.18,0,1.37,.26,.42)
-   part(0,cream,i*1.36,-.035,0,1.37,.08,.44)
-   for(const s of [-1,1])part(0,stone,i*1.36+s*.61,-.77,0,.15,1.18,.44)
+   part(0,stone,cx,-.154,0,1.36,.18,.44)
+   part(0,cream,cx,-.035,0,1.36,.063,.48)
   }
-  tower(-2.87,0,.53,.44);tower(2.87,0,.53,.44)
+  for(let j=-2.5;j<=2.5;j++){
+   const cx=1.36*j
+   part(0,rock,cx,-.91,0,.21,1.18,.44)
+   part(1,stone,cx,-1.03,.22,.33,.79,.38)
+   part(2,slate,cx,-.55,.22,.34,.19,.39)
+   part(0,cream,cx,-.69,.22,.29,.054,.33)
+   part(0,stone,cx,.051,.19,.096,.142,.094)
+  }
+  for(const s of [-1,1]){
+   const cx=3.12*s
+   const ford=stage===13
+   tower(cx,0,ford?.99:.77,ford?.69:.55,!ford)
+   const top=ford?1.69:1.6
+   part(0,oak,cx,top-.38,0,.033,.78,.033)
+   const pennant=new T.Color(ford?0xffbe49:0x315389)
+   const pin=(dx,dy)=>new T.Vector3(x+cx+dx,y+top+dy,z)
+   const start=pos.length
+   if(ford){
+    const a=pin(0,0),b=pin(0,-.38),c=pin(.51,-.17)
+    tri(a,b,c,pennant,.16)
+    tri(a,c,pin(.79,.035),pennant,.16)
+    tri(b,pin(.79,-.35),c,pennant,.16)
+   }else tri(pin(0,0),pin(0,-.2),pin(.43,-.09),pennant,.16)
+   if(ford)flags.push([start,pos.length])
+   part(0,stage===13?0xffba57:oak,cx,.29,.24,.14,.33,.06)
+  }
  }else if(stage<7){
   tower(0,0,stage===5?1.83:1.28,.68,stage!==4)
   if(stage!==4)hall(-.66,.47,.86)

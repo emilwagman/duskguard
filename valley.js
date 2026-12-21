@@ -1,3 +1,4 @@
+import {fordSiege,holdsFord} from './orders.js'
 import {skyline,turnMill} from './skyline.js'
 import * as T from './three.js'
 // Each crest is a height field in world space. Bake skylight and aerial
@@ -28,12 +29,13 @@ export function valley(scene){
  const morning=[0x587fb2,0xffdb9c,0xffeba5,0xffebcc].map(C)
  const palette=regions[4].map(C)
 
- const lamps=[]
+ const lamps=[],flags=[]
+ let held=null
  let previous,groups=[],sky,mill,ripples
  const surface=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false})
  function build(stage,level){
   for(const g of groups){scene.remove(g);g.geometry.dispose()}
-  groups=[];mill=null;lamps.length=0
+  groups=[];mill=null;lamps.length=0;flags.length=0;held=null
   const [blue,haze,rock,grass,pine,water,gold]=(stage===0?[0x455077,0xffb073,0x524660,0x807045,0x263832,0x826369,0xffce88]:regions[level-1]).map(C)
   const shade=C([0x56748c,0x6481a2,0x567088,0x605770,0x504e78][level-1])
   const snowLight=C(0xfaf8f1).lerp(gold,.11),snowBlue=C(0x9cb5d3).lerp(shade,.17)
@@ -95,7 +97,7 @@ export function valley(scene){
    const phase=stage*1.94+layer*7
    const site=-1.85,bridge=stage===2||stage===13
    function hill(x,v){
-    const a=x*.22+phase+v*.78
+    const a=x*(bridge&&!layer?.158:.22)+phase+v*.78
     if(!layer){
      const peak=1-abs(sin(a*.65+.21*cos(a*3)))
      const spine=.42*sin(3.1*a)+.23*cos(7*a)+.105*sin(x*3.7-v*5)
@@ -112,7 +114,16 @@ export function valley(scene){
       const spit=rise-.67+.12*sin(x*2+phase)
       return max(bluff,spit)
      }
-     const saddle=bridge?2.85+1.75*Math.exp(-((abs(u)-3.36)**2)/1.2):4.68-.055*u*u+.2*sin(u)**2
+     if(bridge){
+      // A concave cut through two long shelves, with the road following
+      // the crest. Keep the two abutments level at the edge of the span.
+      const bank=abs(u),t=sat((bank-2.36)/1.24)
+      const shelf=4.61-(u<0?.035:.065)*(bank-3.6)**2-7.4*(v-.5)**2+.12*sin((bank-3.6)*2.1)
+      const bed=2.7+.12*cos(u*2+phase)
+      const w=sat((9-bank)/2.9)
+      return rise+(bed+(shelf-bed)*t*t*(3-2*t)-rise)*w*w*(3-2*w)
+     }
+     const saddle=4.68-.055*u*u+.2*sin(u)**2
      const w=sat((8-abs(u))*.32)
      return rise+(saddle-8.5*(v-.5)**2-rise)*w
     }
@@ -257,14 +268,15 @@ export function valley(scene){
     for(let j=0;j<=56;j++){
      const v=.12+.76*j/56
      const x=site+(.74*sin(v*13+stage)+.46*cos(v*8))*(1.9-v)
-     const w=.265-.2*v
+     const w=(.265-.2*v)*(bridge?sat((.89-v)*6):1)
      const color=trail.clone().lerp(grass,sat((.44-v)*2.8))
      const c=terrainPoint(x-w,v,color),d=terrainPoint(x+w,v,color)
+     if(bridge){c.y+=.036;d.y+=.036}
      if(j){painted(a,c,d);painted(a,d,b)}
      a=c;b=d
     }
    }
-   if(layer===1&&!bridge){
+   if(layer===1){
     // Houses share walls, pitched roofs and deep eaves. Sink their footings
     // into the hill so the cluster follows its actual elevation.
     function cottage(x,v,w,h){
@@ -291,32 +303,68 @@ export function valley(scene){
      wall(corner(-.08,0,.32),corner(.08,0,.32),corner(.08,.72,.32),corner(-.08,.72,.32),wood)
      wall(corner(.21,1.25,.12),corner(.31,1.25,.12),corner(.31,2,.12),corner(.21,2,.12),wood)
     }
-    const inland=level!==3
-    for(const dir of [-1,1])for(let i=0;i<4;i++){
-     const x=site+dir*(1.15+.51*i+.11*sin(stage+i))
-     cottage(x,.42-.028*(i%3),.38+.12*cos(3*i+phase),.22+.09*sin(i+phase))
-    }
-    if(inland){
-     let a,b
-     for(let j=0;j<=48;j++){
-      const v=.12+j/144
-      const x=site+1.9*sin((v-.45)*21)*(1.3-2*v)
-      const c=point(x-.089,v,hill(x-.089,v)+.085)
-      const d=point(x+.089,v,hill(x+.089,v)+.085)
-      const chalk=haze.clone().lerp(grass,.42)
-      if(j&&hill(x,v)>waterline(v)){tri(a,c,d,chalk,.34);tri(a,d,b,chalk,.34)}
-      a=c;b=d
+    if(bridge){
+     // Broken reflections on the near side of the stone cutwaters.
+     const dark=water.clone().lerp(shade,.61).multiplyScalar(.69)
+     const foam=water.clone().lerp(haze,.56)
+     for(const i of [-1.5,-.5,.5,1.5]){
+      for(let j=0;j<11;j++){
+       const v=.48-.024*j,x=site+i*1.36+.043*sin(i*31+j*6.92)
+       const w=.16+.08*cos(j*2.7+i)
+       const h=waterline(v)+.028
+       const a=point(x-w,v,h),b=point(x+w,v,h+.006),c=point(x-w*.4,v,h-.022)
+       a.tint=b.tint=c.tint=(j===0||j===3?foam:dark).clone().lerp(water,j*.08)
+       painted(a,b,c)
+      }
+     }
+     const track=haze.clone().lerp(grass,.28)
+     for(const side of [-1,1]){
+      for(let j=0;j<(side<0?4:2);j++){
+       const x=site+side*(4.23+.63*j+.09*sin(stage+j))
+       cottage(x,.525+.033*cos(j*2.35),.42+.11*sin(j*3),.25+.06*cos(j))
+      }
+      let a,b
+      for(let j=0;j<=32;j++){
+       const q=j/32,v=.48-q*.34
+       const x=site+side*(3.32+2.9*q+.43*sin(q*(side<0?7:9)))
+       const w=.083+.102*q
+       const c=point(x-w,v,hill(x-w,v)+.055)
+       const d=point(x+w,v,hill(x+w,v)+.055)
+       if(j&&hill(x,v)>waterline(v)){
+        tri(a,c,d,track,.33);tri(a,d,b,track,.33)
+       }
+       a=c;b=d
+      }
+     }
+    }else{
+     const inland=level!==3
+     for(const dir of [-1,1])for(let i=0;i<4;i++){
+      const x=site+dir*(1.15+.51*i+.11*sin(stage+i))
+      cottage(x,.42-.028*(i%3),.38+.12*cos(3*i+phase),.22+.09*sin(i+phase))
+     }
+     if(inland){
+      let a,b
+      for(let j=0;j<=48;j++){
+       const v=.12+j/144
+       const x=site+1.9*sin((v-.45)*21)*(1.3-2*v)
+       const c=point(x-.089,v,hill(x-.089,v)+.085)
+       const d=point(x+.089,v,hill(x+.089,v)+.085)
+       const chalk=haze.clone().lerp(grass,.42)
+       if(j&&hill(x,v)>waterline(v)){tri(a,c,d,chalk,.34);tri(a,d,b,chalk,.34)}
+       a=c;b=d
+      }
      }
     }
    }
    // Uneven groves gather along the high banks. Keep the near slope open.
-   if(layer)for(let k=0;k<24;k++){
+   if(layer)for(let k=bridge&&layer===1?-4:0;k<24;k++){
     const cx=rand()*65-32.5,cv=.46+rand()*.46
     for(let l=0;l<11;l++){
-     const x=cx+(rand()-.5)*3.9,v=cv+rand()*.08,h=hill(x,v)
-     if(layer===1&&(h<waterline(v)+.15||abs(x-site)<2.15)||layer===2&&v<.77)continue
+     const x=k<0?site+(k%2?1:-1)*((k<-2?6.6:4.82)+rand()*1.08):cx+(rand()-.5)*3.9
+     const v=k<0?(k<-2?.49:.29)+rand()*.09:cv+rand()*.08,h=hill(x,v)
+     if(layer===1&&(h<waterline(v)+.15||k>=0&&abs(x-site)<(bridge?5.76:2.15))||layer===2&&v<.77)continue
      const p=point(x,v,h-.08),size=(.34+rand()*.69)*(layer===1?.61:.82)
-     const fir=level===2||level===4||k%3===0
+     const fir=k<0||level===2||level===4||k%3===0
      const tint=pine.clone().lerp(grass,rand()*.32)
      const f=layer===1?.32:.21
      const offset=(x,y,z)=>p.clone().add(new T.Vector3(x*size,y*size,z*size))
@@ -374,7 +422,7 @@ export function valley(scene){
     const base=water.clone().lerp(shade,.18),shine=gold.clone().lerp(C(0xffffff),.31)
     ripples={start,crests,base,shine,strength:level===3?.85:.57}
    }
-   if(layer===1)mill=skyline(stage,site,(bridge?4.56:4.61)-26*.25,-26,tri,pos)
+   if(layer===1)mill=skyline(stage,site,(bridge?4.56:4.61)-26*.25,-26,tri,pos,flags)
    if(layer===1&&stage===15){
     for(const [x,h,z] of [[-.92,1.48,.26],[.92,1.48,.26],[.12,1.88,.01],[-1.38,1.02,.05],[1.38,1.02,.05]]){
      for(const a of [-1,1])lamps.push(new T.Vector3(site+x+a*.119,4.61-26*.25+h-.31,-26+z))
@@ -420,7 +468,8 @@ export function valley(scene){
   sky.material.uniforms.aspect.value=width/height
   const centre=(b.level===2?.28:.72)-focus*.004
   sky.material.uniforms.centre.value=centre
-  if(!still||ripples.lastFocus!==focus||ripples.lastWidth!==width){
+  const control=fordSiege(b)&&holdsFord(b)
+  if(!still||ripples.lastFocus!==focus||ripples.lastWidth!==width||flags.length&&held!==control){
    const {crests,start,base,shine,strength}=ripples
    const color=groups[1].geometry.attributes.color
    const sunX=focus*.23+(centre-.5)*width
@@ -434,7 +483,16 @@ export function valley(scene){
      color.array[i++]=r;color.array[i++]=g;color.array[i++]=blue
     }
    }
-   color.clearUpdateRanges();color.addUpdateRange(start,i-start);color.needsUpdate=true
+   color.clearUpdateRanges();color.addUpdateRange(start,i-start)
+   if(flags.length&&held!==control){
+    held=control
+    const dye=C(held?0x3368bd:0xf5c15b)
+    for(const [first,end] of flags){
+     for(let j=first;j<end;j+=3)dye.toArray(color.array,j)
+     color.addUpdateRange(first,end-first)
+    }
+   }
+   color.needsUpdate=true
    ripples.lastFocus=focus;ripples.lastWidth=width
   }
   groups.forEach((g,i)=>{
