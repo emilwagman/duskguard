@@ -56,14 +56,19 @@ export function checkpoints(cleared,storage){
    // The live battle mutates restored units and projectiles.
    return entry&&JSON.parse(entry.raw)
   },
-  write(b){
+  write(b,recording){
    const c={...b.checkpoint(),savedAt:Math.max(latest+1,Date.now())}
    if(b.coachSword&&b.guidedSword&&b.guidedSword===b.selected)c.guidedSword=true
    const key=slot(b)==='campaign'?stageKey(c.stage,c.oath):keyFor(b)
+   if(recording)c.history=recording.history()
    const raw=JSON.stringify(c)
    remember(key,raw,c)
    try{
-    storage.setItem(key,raw)
+    try{storage.setItem(key,raw)}catch{
+     if(!c.history)return
+     delete c.history
+     storage.setItem(key,JSON.stringify(c))
+    }
     if(key===legacyTarget)storage.removeItem(legacy)
    }catch{}
   },

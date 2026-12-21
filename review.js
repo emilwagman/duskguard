@@ -8,7 +8,52 @@ import {daily} from './daily.js'
 // Each seek then needs at most 149 simulation steps. Bound long Night
 // Watch recordings to the most recent ten minutes of play.
 const copy=value=>JSON.parse(JSON.stringify(value))
-export function recorder(source){
+function applyInput(state,action,arg){
+ if(['select','move','mark'].includes(action))state.lead(action,arg)
+ else if(action==='order')state.command(arg)
+ else if(action==='regroup')state.regroupAt(arg)
+ else if(action==='hew')state.hewing(arg)
+ else if(action==='prospect')state.prospect(arg)
+ else if(action==='refund'||action==='next')state.revise(action,arg)
+ else if(action==='train')state.train(arg)
+ else if(action==='aim')commitAim(state,arg)
+ else if(action==='strike')state.strike()
+ else if(action==='log')state.rollLog()
+ else if(action==='fire')state.cast(arg,true)
+ else if(action==='cast')state.cast(arg)
+}
+
+// The live checkpoint always wins. Rebuild highlights and practice opportunities
+// only when replaying the compact input history reaches that exact position.
+export function recorder(source,history){
+ if(history&&!source.watch&&!source.daily){
+  try{
+   const {origin,ticks,inputs}=history
+   if(Number.isInteger(ticks)&&ticks>=0&&ticks<=18150&&Array.isArray(inputs)&&inputs.length<=3000&&
+      origin.stage===source.stage&&origin.difficulty===source.difficulty&&origin.oath===source.oath&&
+      !origin.daily&&!origin.watch&&Math.abs(origin.state.time+ticks/30-source.time)<1e-5){
+    const sim=battle(source.stage,source.perks,source.difficulty,false,source.oath,origin.seed)
+    sim.restore(copy(origin))
+    const log=record(sim)
+    let index=0
+    for(let k=0;k<=ticks&&!sim.result;k++){
+     while(index<inputs.length&&inputs[index][0]===k){
+      const [,action,arg]=inputs[index++]
+      applyInput(sim,action,arg)
+      log.command(action,arg)
+     }
+     if(k<ticks){sim.step(1/30);log.step()}
+    }
+    if(!sim.result&&index===inputs.length&&JSON.stringify(sim.checkpoint())===JSON.stringify(source.checkpoint())){
+     log.attach(source)
+     return log
+    }
+   }
+  }catch{} // A damaged or outdated recording must never block the save.
+ }
+ return record(source)
+}
+function record(source){
  let tick=0
  const clips=[],moments=[]
  // Capture the first alarm before the next player command, including an
@@ -206,18 +251,7 @@ export function recorder(source){
    for(;;){
     while(index<clip.inputs.length&&clip.inputs[index][0]===current){
      const [,action,arg]=clip.inputs[index++]
-     if(['select','move','mark'].includes(action))state.lead(action,arg)
-     else if(action==='order')state.command(arg)
-     else if(action==='regroup')state.regroupAt(arg)
-     else if(action==='hew')state.hewing(arg)
-     else if(action==='prospect')state.prospect(arg)
-     else if(action==='refund'||action==='next')state.revise(action,arg)
-     else if(action==='train')state.train(arg)
-     else if(action==='aim')commitAim(state,arg)
-     else if(action==='strike')state.strike()
-     else if(action==='log')state.rollLog()
-     else if(action==='fire')state.cast(arg,true)
-     else if(action==='cast')state.cast(arg)
+     applyInput(state,action,arg)
     }
     if(current===target)return state
     state.step(1/30)
@@ -226,7 +260,16 @@ export function recorder(source){
   }
   return {seek,first:clips[0].tick,last:tick,moments:moments.filter(m=>m.tick>=clips[0].tick)}
  }
- return {step,command,reader,setback,dockRetry,raidLesson,hammerLesson,shieldLesson,ramLesson}
+ function history(){
+  if(source.daily||source.watch)return
+  const first=clips[0],inputs=[]
+  for(const clip of clips)for(const [at,key,arg] of clip.inputs){
+   if(inputs.length===3000)return
+   inputs.push([at-first.tick,key,arg])
+  }
+  return {origin:first.snapshot,ticks:tick-first.tick,inputs}
+ }
+ return {attach:live=>{source=live},history,step,command,reader,setback,dockRetry,raidLesson,hammerLesson,shieldLesson,ramLesson}
 }
 
 // A short, isolated rehearsal. The original reader retains its own live

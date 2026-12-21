@@ -34,7 +34,7 @@ const pan=panCamera(position,scout,matchMedia('(prefers-reduced-motion: reduce)'
 const resumeFight=scoutReturn()
 function track(){pan.cancel();follow()}
 let current=Math.min(stages.length,save.cleared+1)
-const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
+const clock=s=>{const whole=Math.floor(s+1e-8);return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0')}
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
 let accumulator=0,impactPause=0
 const points=()=>Math.floor(save.cleared/3)-save.perks.reduce((a,v)=>a+v,0)
@@ -42,7 +42,7 @@ const slots=checkpoints(save.cleared)
 let lastWrite=0
 function saveBattle(){
  if(!visible||!b||!playing||b.result)return
- slots.write(b)
+ slots.write(b,recording)
  lastWrite=b.time
 }
 function forgetBattle(){
@@ -552,7 +552,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  else {enlist(b,save.adviser,save.cleared);slots.clear(b)}
  if(b.coachSword&&restore?.guidedSword&&b.selected?.type===1)b.guidedSword=b.selected
  b.arms=armsIndex()
- recording=recorder(b)
+ recording=recorder(b,restore?.history)
  dress(b.stage)
  alarmAt=mineAlertAt=-Infinity;lastMineOrder=null;keepAlert.hidden=true;prepare(b.level);rate=1;$('#speed').textContent='1×';playing=false;visible=true;ending=0
  recruits.forEach((el,i)=>el.hidden=i>=b.limit||b.banned(i))

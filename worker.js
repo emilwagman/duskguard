@@ -1,4 +1,4 @@
-const CACHE='duskguard-r138'
+const CACHE='duskguard-r139'
 const routes=['./','index.html','manifest.webmanifest','style.css','title.css','fullscreen.js','fullscreen.css','hud.css','game.js','audio.js','actors.js','view.js','ink.js','trails.js','convoy.js','camp.js','weather.js','terrain.js','atlas.js','hud.js','road.js','valley.js','skyline.js','heraldry.js','scout.js','contact.js','aim.js','terrainRules.js','letters.js','pan.js','touch.js','review.js','checkpoints.js','daily.js','drill.js','siege.js','orders.js','allies.js','battle.js','three.js','captains.jpg','cinzel.woff2','crest.svg','icon-192.png','icon-512.png']
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const store=await caches.open(CACHE)
