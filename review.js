@@ -50,6 +50,7 @@ export function recorder(source){
     if(last?.label==='First contact'&&tick-last.tick<60)moments.pop()
     moments.push({tick,x,label:aimedSkills[value]})
    }
+   if(kind==='volley')note('Volley · '+value+' hit',x)
    if(kind==='firstBow')moments.push({tick,x,label:'First enemy arrow'})
    if(kind==='countershot')remember(4,x,'Trebuchet hit','Your keep took a siege hit. Get two fighters across the centre before the shot.')
    if(kind==='hammer'&&!value)remember(4,x,'Hammer strike','The hammer landed. Tap Hold just before impact with infantry in front.')
@@ -100,7 +101,7 @@ export function recorder(source){
      else if(action==='train')state.train(arg)
      else if(action==='aim')commitAim(state,arg)
      else if(action==='strike')state.strike()
-     else if(action==='cast')state.cast()
+     else if(action==='cast')state.cast(arg)
     }
     if(current===target)return state
     state.step(1/30)

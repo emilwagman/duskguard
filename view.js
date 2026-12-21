@@ -1,3 +1,4 @@
+import {volleyRadius} from './battle.js'
 import {fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
 import {reach} from './contact.js'
@@ -94,7 +95,7 @@ const light=(c,x,y,z,w,h=w)=>stamp(lights,c,x,y,z,w,h)
 const shadow=(x,z,w,d)=>stamp(shadows,0x211c23,x,.018,z,w,d,true)
 let quality=1,frames=0,elapsed=0
 export const canvas=R.domElement
-let width,height,focus=-15,follow=true,fx=[],shake=0,pulse=0,win=0
+let width,height,focus=-15,follow=true,fx=[],shake=0,win=0
 let allowShake=true
 export function cameraShake(value){allowShake=value}
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -116,7 +117,7 @@ export function prepare(level){
  sun.color.set(key);sun.intensity=power;sun.position.set(level===2?-24:24,32,-14)
  scene.fog.color.set(fog)
  trails.reset();poses.clear();fallen=[];salvo=[];footfalls=new WeakMap()
- focus=width<17?-17:-15;follow=true;fx=[];pulse=shake=win=0
+ focus=width<17?-17:-15;follow=true;fx=[]; shake=win=0
 }
 export function track(){follow=true}
 export function scout(x){follow=false;focus=x}
@@ -197,7 +198,6 @@ export function burst(name,x=focus,z=0,side=1,victim){
  }
  if(name==='victory'||name==='defeat'){win=side;shake=.18}
  if(still)return
- if(name==='pulse')pulse=1
  if(name==='incoming'){
   // The main wave converges during the countdown. A few late shafts
   // strike the road beside each unguarded unit after the first impact.
@@ -322,12 +322,24 @@ function projectiles(b,dt){
    arrow(x+9*(1-p),10.4-5.22*p-3.98*p*p,-1.7+((i*17)%23)*.148,-9,-5.22-7.96*p)
   }
  }
- if(pulse){
-  for(const u of b.units)if(u.side<0){
-   const p=actorPosition(u)
-   rain(p.x,p.z,1,clamp((p.x+20)/40)*.19)
+ const centre=b.previewVolley??b.barrage?.x
+ if(centre!=null){
+  // Outer stakes show the landing zone. Gold marks the harder centre.
+  for(const sign of [-1,1]){
+   for(const radius of [volleyRadius,2.5]){
+    const x=centre+radius*sign,color=radius===volleyRadius?0xb7e1ff:0xffd06a
+    for(let i=-3;i<=3;i++)draw(5,color,x,.07,i*.76,.095,.044,.46)
+    draw(5,color,x-sign*.28,.08,2.72,.66,.05,.09)
+    draw(5,color,x-sign*.28,.08,-2.72,.66,.05,.09)
+   }
   }
-  pulse=0
+  for(let i=-11;i<=11;i++)draw(5,Math.abs(i)<=5?0xffd06a:0xb7e1ff,centre+i*.46,.08,0,.32,.045,.12)
+  if(b.barrage&&!still)for(let i=0;i<27;i++){
+   const p=1-(b.barrage.at-b.time)/(.5-.024*(i%6))
+   if(p<=0)continue
+   const x=centre+((i*11)%27-13)*.392
+   arrow(x-7*(1-p),9.2-4*p-4.45*p*p,-1.7+(i*7%27)*.127,7,-4-8.9*p)
+  }
  }
  for(const a of salvo){
   a.age+=dt
@@ -446,7 +458,7 @@ export function render(b,t,dt){
  const ranged=b.selected&&(b.selected.type===2||b.selected.type===3)
  if(!win&&ranged&&b.aim){
   focus=aimFocus(b.selected.x,focus,width,reach[b.selected.type],b.aim.clientX/canvas.clientWidth,dt)
- }else if(b.previewLine==null&&follow&&(win||!ranged||!b.shots.some(a=>a.aimed))){
+ }else if(b.previewLine==null&&b.previewVolley==null&&follow&&(win||!ranged||!b.shots.some(a=>a.aimed))){
   const goal=win?win*18:followPoint(b,width)
   focus+=(goal-focus)*(1-Math.exp(-dt*4.5))
  }

@@ -2,6 +2,20 @@ import {init as initTerrain,step as stepTerrain} from './terrainRules.js'
 import {advanceCharge,loose,flight,attack,cancel} from './contact.js'
 import {encounter,command,siegeStep} from './orders.js'
 export const roster=[['Miner',60,65,0,0,1],['Swordsman',75,110,24,1.35,.85],['Archer',120,65,22,7,1.35],['Spearman',165,285,34,1.8,1.6],['Knight',345,510,75,2.4,2]]
+export const volleyRadius=5.25
+// A quick tap covers the densest group. If groups tie, protect home.
+export function volleyCenter(units){
+ const xs=units.filter(u=>u.side<0&&u.hp>0).map(u=>u.x).sort((a,b)=>a-b)
+ let best=0,center=null
+ for(let left=0,right=0;right<xs.length;right++){
+  while(xs[right]-xs[left]>volleyRadius*2)left++
+  if(right-left+1>best){
+   center=(xs[left]+xs[right])/2
+   best=right-left+1
+  }
+ }
+ return center
+}
 export function troopName(u){
  return u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
 }
@@ -12,7 +26,7 @@ export const stages=[
  ['Windmill Hill','Keep both Swordsmen and Archers in the field. More reserves arrive at half gate health.',3,'1211',5.9,.72],
  ['Pine Ridge','Hold at the horn to stop a counterattack. Push two troops past the flag for 4s.',4,'2121',6.2,.73],
  ['Frostwatch','Hold for 95 seconds while the villagers escape, or take the enemy gate first.',4,'21131',4.6,.76],
- ['North Pass','Order a Volley when enemy troops mass together. Your garrison fires every 18 seconds on command.',4,'1132',5.6,.77],
+ ['North Pass','Tap Volley for a group or drag to aim. Lead moving troops. Your garrison fires every 18 seconds on command.',4,'1132',5.6,.77],
  ['Salt Road','Break their spear line with Swordsmen. Cross the flag to cut off reinforcements.',4,'3113',5.7,.78],
  ['Cape Guard','Knights hammer down gates. Support them with bowmen against enemy spears.',5,'2312',5.2,.82],
  ['Tidehaven','Capture the port within 155 seconds. Keep your siege force moving.',5,'31212',5.1,.82],
@@ -91,12 +105,13 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  let rally=false,serial=0,wave=0,rank=0
  b.flankSize=()=>wave%2===1?swordReserve(b):0
  b.checkpoint=()=>({version:2,watch,daily:b.daily,oath:b.oath,seed,stage,perks,difficulty,rally,serial,wave,rank,
-  state:{regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
+  state:{barrage:b.barrage,regroup:b.regroup,veins:b.veins,ally:b.ally?{...b.ally}:null,passReady:b.passReady,skillReady:b.skillReady,terrain:b.terrain&&{...b.terrain},guardUntil:b.guardUntil,guardReady:b.guardReady,parries:b.parries,
    shots:b.shots.filter(a=>a.to.hp>0).map(a=>({...a,to:a.to.type===-1?(a.to.side===1?-1:-2):b.units.indexOf(a.to)})),control:b.control,captured:b.captured,nextStone:b.nextStone,locked:b.locked,siegeHit:b.siegeHit,aimed:b.aimed,siegeX:b.siegeX,line:b.line,blocks:b.blocks,sent:b.sent,salvo:b.salvo,warning:b.warning,targetX:b.targetX,round:b.round,breaches:b.breaches,time:b.time,units:b.units,order:b.order,gold:b.gold,queue:b.queue,losses:b.losses,kills:b.kills,earned:b.earned,mana:b.mana,wave:b.wave,bases:b.bases},
   marked:b.units.indexOf(b.marked),selected:b.units.indexOf(b.selected)})
  b.restore=data=>{
   const saved=data.state
   if(data.version!==2||stage!==data.stage||saved.units.length>44||saved.bases.length!==2||!Number.isFinite(saved.time))throw Error('Invalid battle')
+  b.barrage=saved.barrage
   b.regroup=saved.regroup===true&&saved.order===1&&Number.isFinite(saved.line)
   seed=data.seed;rally=data.rally;serial=data.serial;wave=data.wave;rank=data.rank
   for(const field of ['round','breaches','time','units','order','gold','queue','losses','kills','earned','mana','wave','bases'])b[field]=saved[field]
@@ -174,7 +189,12 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
    }
   }
  }
- b.cast=()=>{if(!b.result&&stage>=6&&!b.banned(2)&&b.mana>=18){b.mana=0;b.units.forEach(u=>{if(u.side===-1)u.hp-=u.type===3?24:48});return true}return false}
+ b.cast=(x=volleyCenter(b.units))=>{
+  if(b.result||stage<6||b.banned(2)||b.mana<18||!Number.isFinite(x)||Math.abs(x)>26)return false
+  b.mana=0
+  b.barrage={x,at:b.time+.5}
+  return true
+ }
  b.strike=()=>{
  const u=b.selected
  if(b.result||!u||b.time<b.skillReady)return false
@@ -206,6 +226,18 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.events.length=0
  b.time+=dt;b.gold+=(b.time>165?6:5)*dt;b.mana=Math.min(18,b.mana+dt)
  flight(b,dt)
+ if(b.barrage&&b.time+1e-8>=b.barrage.at){
+  let hits=0
+  for(const u of b.units){
+   if(u.hp<=0||u.side!==-1||Math.abs(u.x-b.barrage.x)>volleyRadius)continue
+   u.hp-=(u.type===3?.5:1)*(Math.abs(u.x-b.barrage.x)<=2.5?56:48)
+   u.flash=b.time
+   u.force=.55
+   hits++
+  }
+  b.events.push(['volley',b.barrage.x,0,hits])
+  b.barrage=null
+ }
  encounter(b,dt,add)
  stepTerrain(b,dt)
  siegeStep(b,dt)

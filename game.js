@@ -230,6 +230,7 @@ function guide(back,section=0){
    ['Start a company','Train two Miners. Put Swordsmen in front of Archers. Tap your gold to review training and refund waiting recruits.'],
    ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
+   ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. The centre hits harder.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. In untimed assaults from Pine Ridge on Standard or Veteran, exposed hits also send swords from the gate.']
   ],[],
   [
@@ -250,7 +251,7 @@ function guide(back,section=0){
 const training=$('#training')
 training.onclick=()=>{
  if(!visible||!b||b.result||review||procession)return
- lineDrag.cancel();aiming.cancel();pan.cancel();saveBattle();music(0)
+ volleyDrag.cancel();lineDrag.cancel();aiming.cancel();pan.cancel();saveBattle();music(0)
  showTraining()
 }
 function showTraining(scroll=0){
@@ -279,7 +280,7 @@ function showTraining(scroll=0){
 }
 
 function pause(){
- lineDrag.cancel();aiming.cancel()
+ volleyDrag.cancel();lineDrag.cancel();aiming.cancel()
  pan.cancel()
  saveBattle()
  music(0)
@@ -447,7 +448,7 @@ function begin(){
  if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Tap your blue Archer to lead the first shot.':b.stage===3?'Tap Hold when the shield turns gold to strike back.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
 }
 function finish(){
- lineDrag.cancel();aiming.cancel()
+ volleyDrag.cancel();lineDrag.cancel();aiming.cancel()
  forgetBattle()
  music(0);track();ending=1.35;$('#hud').inert=true;banner('',0)
  const win=b.result===1
@@ -632,7 +633,13 @@ orders.forEach((v,i)=>v.onclick=()=>{begin();b.command(i);recording.command('ord
  else if(b.units.some(u=>u.side===1&&u.type&&u.x>-10))banner('Tap Hold to stop the retreat and form a line',2)
 }
 if(i===1)banner(b.time<b.guardUntil?'Braced for impact':'Drag Hold onto the road to regroup',1.75);if(i===2)banner(b.watch?'Breach the gate for gold and repairs':'Storm the red gate',2);hud()})
-$('#spell').onclick=()=>{if(b.cast()){recording.command('cast');sound('pulse');burst('pulse');hud()}}
+function fireVolley(x){
+ if(!b.cast(x))return
+ recording.command('cast',b.barrage.x)
+ sound('pulse');hud()
+}
+const volleyDrag=lineControl($('#spell'),()=>b,position,fireVolley,()=>pan.cancel(),true)
+$('#spell').onclick=()=>fireVolley()
 $('#speed').onclick=e=>{rate=3-rate;e.target.textContent=rate+'×';sound('select')}
 $('#pause').onclick=()=>{if(!b.result)pause()}
 const aiming=aimControl($('#strike'),()=>b,pick,index=>{
@@ -679,7 +686,7 @@ function chooseSoldier(nearby){
    (ally?bust(u.type,b.stage):icon(u.woodsman?5:u.type))+'<span><strong>'+name+'</strong>'+
    verb+' · '+Math.ceil(u.hp)+' HP</span></button>'
  }).join('')
- lineDrag.cancel();aiming.cancel();music(0);vibrate(10)
+ volleyDrag.cancel();lineDrag.cancel();aiming.cancel();music(0);vibrate(10)
  buttons('<section class="training-list"><header><div><small>Paused · '+clock(b.time)+'</small><h1>Nearby troops</h1></div><button id="resume">Cancel</button></header><div id="nearby">'+cards+'</div></section>',actions)
 }
 canvas.oncontextmenu=e=>e.preventDefault()
@@ -905,6 +912,11 @@ function frame(now){
  if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
  if(name==='terrain'){banner(value,2.4);sound(b.stage===6?'select':b.stage===14?'bell':'forge');continue}
+ if(name==='volley'){
+  if(!b.warning)banner(value?'Volley · '+value+' hit':'Volley missed',1.25)
+  sound(value?'hit':'bow')
+  continue
+ }
  if(name==='riposte'){if(!b.warning)banner('Riposte · Sword strikes back',1.25);continue}
  if(name==='parry'){if(!b.warning&&!b.events.some(e=>e[0]==='riposte'))banner('Parried · Attacker staggered',1.25);if(!calm)impactPause=.059;vibrate(21)}
  if(name==='wagon'){banner('Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}

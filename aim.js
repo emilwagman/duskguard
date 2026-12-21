@@ -69,13 +69,14 @@ export function aimControl(button,read,pick,fire,banner,panEdges=false){
 
 // A tap still uses the normal Hold button. Only an upward drag released
 // above the controls commits a new line. Returning to the button cancels.
-export function lineControl(button,read,position,commit,stopPan){
+export function lineControl(button,read,position,commit,stopPan,volley=false){
+ const field=volley?'previewVolley':'previewLine'
  let drag=null,ignore=false
  function cancel(){
   if(!drag)return
   const {b,id}=drag
   drag=null
-  delete b.previewLine
+  delete b[field]
   if(button.hasPointerCapture(id))button.releasePointerCapture(id)
  }
  button.onpointerdown=e=>{
@@ -96,15 +97,15 @@ export function lineControl(button,read,position,commit,stopPan){
   const {focus,width}=position()
   const x=focus+width*(e.clientX/innerWidth-.5)
   const valid=e.clientY>=0&&e.clientY<top-6&&e.clientX>=0&&e.clientX<=innerWidth
-  const line=valid?b.rallyPoint(x):null
-  b.previewLine=line!=null&&Math.abs(line-focus)<=width*.5?line:null
+  const line=valid?(volley?x:b.rallyPoint(x)):null
+  b[field]=line!=null&&Math.abs(line-focus)<=width*.5?line:null
  }
  button.onpointermove=update
  button.onpointerup=e=>{
   if(!drag||drag.id!==e.pointerId)return
   update(e)
   if(!drag)return
-  const x=drag.b.previewLine
+  const x=drag.b[field]
   cancel()
   if(x!=null)commit(x)
  }
