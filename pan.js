@@ -136,7 +136,10 @@ export function aimFocus(from,focus,width,reach,pointer,dt){
 // the moving front should resume tracking so the fight doesn't run away.
 export function fightCue(b,view,clash){
  if(b.selected)return distantFight(b,view)
- if(b.result||view.follow||clash==null||view.width>=52)return null
+ if(b.result||clash==null||view.width>=52)return null
+ // Suppress a transient cue while the camera is already catching up.
+ // A second fight behind the front still needs a way to jump to it.
+ if(view.follow&&tracksFight(b,view.width,clash))return null
  return Math.abs(clash-view.focus)>view.width*.5?clash:null
 }
 
