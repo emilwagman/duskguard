@@ -69,9 +69,11 @@ function ranks(b){
     const packed=front.length>=10&&u.type!==2&&Math.abs(u.x)<16&&!chosen&&!moving
     const reach=u.type===2?2.6:packed?(u.type===1?2.08:2.6):u.type===1?1.56:2.08
     let advance=moving?1.56:u.type===2?2.08:u.range-.77
+    let threatened=false
     for(const v of front){
       if(u.side===v.side)continue
       const gap=(v.x-u.x)*u.side
+      if(u.type===2&&u.side===1&&u.x>0&&v.type!==2&&Math.abs(gap)<v.range+2.6)threatened=true
       if(gap>=0)advance=Math.min(advance,gap-.52)
     }
     // Give massed bowmen two staggered files. The near row crouches so
@@ -87,8 +89,9 @@ function ranks(b){
     // stationary ranks toward the open road, leaving room for pickaxes.
     const homeBow=road&&volley&&u.side===1&&u.x<-13&&u.x>-17
     let best=Infinity
-    const firing=volley&&u.side===1&&u.x>0&&order!==0
+    const firing=volley&&!threatened&&u.side===1&&u.x>0&&order!==0
     for(const offset of firing?firingSteps:steps){
+      if(threatened&&Math.abs(offset)>1.56)continue
       if((!firing&&Math.abs(offset)>reach)||(chosen&&Math.abs(offset)>1.04))continue
       // Keep weapons clear of the masonry and face the opposing line.
       if(offset>0&&offset>advance)continue
@@ -139,7 +142,7 @@ function ranks(b){
     // Give direct control the nearest file, inside the edge of the road.
     if(u===selected||u===marked)p.slotZ=2.42
     // Keep a newly led bowman under the finger while he fires in place.
-    if(u===selected&&u.type===2&&u.side===1&&u.x>0&&!u.moving&&p.placed)
+    if(!threatened&&u===selected&&u.type===2&&u.side===1&&u.x>0&&!u.moving&&p.placed)
       p.slotX=u.x+p.dx
     p.low=volley&&p.slotZ>0
     p.radius=radius
