@@ -30,7 +30,10 @@ export const actorPosition=u=>formation.get(u)||u
 const lanes=[0,-1.78,1.88]
 const meleeLanes=[0,-2.2,2.2]
 const steps=[0,-.52,.52,-1.04,1.04,-1.56,1.56,-2.08,2.08,-2.6]
-function ranks({units,selected,marked,order}){
+function ranks(b){
+  const {units,selected,order}=b
+  // Give the exposed fighter the near file before the follow-up lands.
+  const marked=thrustTarget(b)||b.marked
   const front=units.filter(u=>u.type&&!u.ram)
   // Reserve the near file for the incoming hammer and the spear covering it.
   const knight=front.find(u=>u.rushing)
@@ -517,7 +520,11 @@ function fighter({draw,b,t,selected,still},u,p){
   const blocked=b.time-(u.blocked??-10)
   const parry=(1-smooth((blocked-.055)/.244))*(.82+.18*smooth(blocked/.055))
   const recoil=(1-smooth((wounded-.046)/.244))*(.44+.56*smooth(wounded/.046))
+  const incoming=u.contactAt===u.flash&&u.contactSide||u.side
   const damage=recoil*(.55+.72*clamp(u.force??.55))*(1-.61*parry)
+  // Catch weight on the far foot after the shoulder snaps back.
+  const shove=damage*s*incoming
+  const catchStep=still||heavy||guard?0:clamp(u.force??0)*(1-p.pace)*smooth(wounded/.115)*(1-smooth((wounded-.16)/.23))*(1-parry)
   // Raise and set the weapon, accelerate into the contact tick, then
   // follow through before returning to guard. A heavy head trails the hands.
   const winding=u.impactAt>b.time&&u.windAt<=b.time
@@ -539,7 +546,15 @@ function fighter({draw,b,t,selected,still},u,p){
   const sweep=winding||bound||aimed?0:hit*smooth(elapsed/follow)
   // Catch the sword high, then extend the wrist into the counter.
   const counter=blade&&driven<.32&&(u.directAt===u.thrustAt||u.counterUntil!=null&&u.directAt===u.blocked)
-  const thrust=counter?smooth((driven-.028)/.096)*(1-smooth((driven-.15)/.17)):0
+  // A manual thrust lands on the input tick. Keep the high catch for a parry.
+  const manual=counter&&u.directAt===u.thrustAt
+  const thrust=counter?(manual?1:smooth((driven-.028)/.096))*(1-smooth((driven-.15)/.17)):0
+  if(manual&&p.thrustAt!==u.thrustAt){
+    const target=b.units.find(v=>v.piercedAt===u.thrustAt&&v.side!==u.side)
+    p.thrustGap=target?Math.abs(actorPosition(target).x-x):p.reach
+    p.thrustAt=u.thrustAt
+  }
+  const extension=manual?clamp(((p.thrustGap??1.3)-1.76)/.55,-.77,1)*thrust:0
   const reverse=blade&&u.swing%3===2&&!special&&!aimed&&!counter
   const stab=blade&&(u.swing%3===0&&!special||aimed||bound||driven<.4)
   // After a successful counter the Marshal buckles and uses his hammer
@@ -566,13 +581,14 @@ function fighter({draw,b,t,selected,still},u,p){
   const dig=swing>=0?smooth((swing-.29)/.48):mining?(1+Math.sin(stroke))*.5:0
   const distance=clamp((p.reach??u.range??0)/f-(guard?1.8:heavy?2.1:1.3),-.22,.35)
   const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
-  const hipX=shift-.045*damage
+  const strideOut=Math.max(0,extension)
+  const hipX=shift-.084*shove+.18*strideOut
   const lunge=hit*(guard?.148:heavy?.193:ranger?.012:.133)*(special?1.22:1)
-  const torso=nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)-damage*.179-.046*parry+(miner?.079:0)
+  const torso=nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
   const lean=hipX+torso
   const crouch=ranger?p.crouch||0:0
   const bob=-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
-  const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=.051+lean-.066*damage,headY=1.982+bob-.042*damage-.068*stagger
+  const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=.051+lean-.084*shove,headY=1.982+bob-.042*damage-.068*stagger
   const heft=axe?1.24:heavy?1.27:guard?1.115:1
   const chosen=u===selected
   const log=!still&&u.side===1?logPosition(b):null
@@ -599,8 +615,9 @@ function fighter({draw,b,t,selected,still},u,p){
     const travel=cycle<.5?1-4*cycle:2*smooth(swing)-1
     // Plant the leading foot on contact and roll the rear boot onto its toe.
     const weight=(1-pace)*(a===1?.147*effort:.075*wind+.093*stagger)
-    const ankle=a*.22*crouch+length*travel*pace+(1-pace)*a*(.176+.104*p.ready+.06*brace)+a*weight
-    const lift=(heavy?.158:.219)*Math.sin(Math.PI*swing)*pace+
+    const catchFoot=a===-s*incoming?catchStep:0
+    const ankle=a*.17*catchFoot+(a===1?.26*strideOut:0)+a*.22*crouch+length*travel*pace+(1-pace)*a*(.176+.104*p.ready+.06*brace)+a*weight
+    const lift=.071*Math.sin(Math.PI*catchFoot)+(heavy?.158:.219)*Math.sin(Math.PI*swing)*pace+
       (1-pace)*(a===1?.062*Math.sin(effort*Math.PI):.042*effort)
     const ay=.105+lift
     const tilt=-.45*Math.sin(tau*swing)*pace-(a===-1?.255*effort:0)
@@ -777,10 +794,10 @@ function fighter({draw,b,t,selected,still},u,p){
   const extend=guard?.16:heavy?.062:stab?.216:.115
   const reach=extend+.21*distance
   const overhead=heavy&&(u.overhead||u.rushing)?wind:0
-  const gx=.18*lift+.427+.145*thrust+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
-  const gy=-.25*lift+1.169-.23*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
+  const gx=.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
+  const gy=-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
   const angle=miner?(mining?-.27+2.52*dig:.411):
-    counter?.69+.97*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
+    counter?.69+.87*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.536*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
   const dx=Math.sin(angle),dy=Math.cos(angle)

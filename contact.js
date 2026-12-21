@@ -4,9 +4,15 @@ import {assist} from './allies.js'
 // the weapon's normal attack interval. Moving out of reach can spoil a swing.
 const windup=[0,.17,.22,.23,.43]
 const preparation=u=>u.rushing?1.35:u.woodsman?.58:windup[u.type]
-function hurt(b,v,damage,kind){
- if(v.hp<=0)return
+// World-space side of contact, independent of which way a fleeing unit faces.
+export function impact(b,v,x){
  v.flash=b.time
+ v.contactSide=Math.sign(x-v.x)||v.side
+ v.contactAt=b.time
+}
+function hurt(b,v,damage,kind,x){
+ if(v.hp<=0)return
+ impact(b,v,x)
  v.force=Math.min(1,damage/68)
  if(kind==='block'||kind==='parry')v.blocked=b.time
  v.hp-=damage
@@ -35,7 +41,7 @@ export function flight(b,dt){
   a.t+=dt/(a.duration||.25)
   if(a.t<1)return true
   if(a.damage&&a.to.hp>0){
-   hurt(b,a.to,a.damage,a.to.type===3?'block':'shaft')
+   hurt(b,a.to,a.damage,a.to.type===3?'block':'shaft',a.x)
    if(a.javelin&&a.to.rushing)stopRush(b,a.to,'throw')
    if(a.signal&&a.to.signal){
     a.to.signal=false;a.to.dropped=b.time;a.to.quietUntil=b.time+9
@@ -78,7 +84,7 @@ export function attack(b,u,target){
   if(spear){
    stopRush(b,u,'brace')
    spear.blocked=b.time
-   hurt(b,u,spear.damage*1.6,'hit')
+   hurt(b,u,spear.damage*1.6,'hit',spear.x)
    b.events.push(['block',spear.x,spear.z,1,spear])
    return
   }
@@ -87,14 +93,14 @@ export function attack(b,u,target){
   for(const v of b.units){
    if(v.side<0||v.hp<=0||Math.abs(v.x-target.x)>2.35)continue
    if(v.type===1&&b.order===1&&b.guardUntil>b.time){
-    hurt(b,v,u.damage*1.8*.12,'parry')
+    hurt(b,v,u.damage*1.8*.12,'parry',u.x)
     b.parries++
     continue
    }
-   hurt(b,v,u.damage*(v===target?1.8:1.16),'heavy')
+   hurt(b,v,u.damage*(v===target?1.8:1.16),'heavy',u.x)
    cancel(v);v.x=Math.max(-20,v.x-1.6)
   }
-  if(target.type===-1)hurt(b,target,u.damage*1.8,'heavy')
+  if(target.type===-1)hurt(b,target,u.damage*1.8,'heavy',u.x)
   b.events.push(['ridge',u.x,u.z,'hit'])
   return
  }
@@ -105,7 +111,7 @@ export function attack(b,u,target){
    const brace=b.order===1,perfect=brace&&b.guardUntil>b.time&&target.type!==2
    if(perfect){
     b.parries++
-    hurt(b,target,u.damage*.08,'parry')
+    hurt(b,target,u.damage*.08,'parry',u.x)
     u.cd=3.1;u.blocked=b.time
     if(b.duel&&!b.daily){
      const gate=b.bases[1]
@@ -118,7 +124,7 @@ export function attack(b,u,target){
    }
    for(const v of b.units){
     if(v.hp<=0||v.side===u.side||Math.abs(v.x-target.x)>2.35)continue
-    hurt(b,v,u.damage*(v===target?1.53:.82)*(brace?.35:1),brace?'block':'heavy')
+    hurt(b,v,u.damage*(v===target?1.53:.82)*(brace?.35:1),brace?'block':'heavy',u.x)
     if(!brace){
      cancel(v);v.x=Math.max(-20,v.x-1.42);v.cd=Math.max(v.cd,.42)
     }
@@ -145,7 +151,7 @@ export function attack(b,u,target){
  }
  // A timely shield wall catches the whole swing, including a Knight's cleave.
  if(target.side===1&&b.order===1&&b.guardUntil>b.time&&[1,3,4].includes(target.type)){
-  hurt(b,target,damage*.12,'parry')
+  hurt(b,target,damage*.12,'parry',u.x)
   assist(b,'parry',target)
   u.cd+=.45
   // Stonebridge steel grants one close counter per sword per parry window.
@@ -153,26 +159,26 @@ export function attack(b,u,target){
    target.counterUntil=b.guardUntil
    target.directAt=target.hit=b.time
    target.aimX=u.x
-   hurt(b,u,target.damage,'hit')
+   hurt(b,u,target.damage,'hit',target.x)
    b.events.push(['riposte',u.x,u.z])
   }
   b.parries++
   return
  }
  if(u.woodsman&&!gate){
-  hurt(b,target,damage,'heavy')
+  hurt(b,target,damage,'heavy',u.x)
   let extra=0
   for(const v of b.units){
    if(v===target||v.side===u.side||!v.type||v.hp<=0||Math.abs(v.x-target.x)>1.65)continue
-   hurt(b,v,damage*.78,'hit')
+   hurt(b,v,damage*.78,'hit',u.x)
    if(++extra===3)break
   }
   b.events.push(['chop',target.x,target.z,extra])
   return
  }
- hurt(b,target,damage,u.type===4?'heavy':'hit')
+ hurt(b,target,damage,u.type===4?'heavy':'hit',u.x)
  if(u.type===4)for(const v of b.units){
-  if(v!==target&&v.side!==u.side&&Math.abs(v.x-target.x)<1.9)hurt(b,v,damage*.35,'hit')
+  if(v!==target&&v.side!==u.side&&Math.abs(v.x-target.x)<1.9)hurt(b,v,damage*.35,'hit',u.x)
  }
 }
 
@@ -250,7 +256,7 @@ export function advanceCharge(b,u,dt){
  const victims=[...b.units,b.bases[1]].filter(v=>v.side===-1&&v.hp>0&&Math.abs(v.x-u.x)<=u.range+.55+(v.type===-1?1.5:0))
  victims.sort((a,c)=>Math.abs(a.x-u.aimX)-Math.abs(c.x-u.aimX))
  for(const v of victims.slice(0,u.type===4?4:3)){
-  hurt(b,v,u.damage*(v.type===-1&&u.type===4?2.45:1.55),'heavy')
+  hurt(b,v,u.damage*(v.type===-1&&u.type===4?2.45:1.55),'heavy',u.x)
   openThrust(b,u,v)
   if(u.type===4&&v.type===-1&&u.chargeGate)assist(b,'charge',v)
  }

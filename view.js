@@ -186,6 +186,7 @@ function casualties(b,dt){
  for(const [u,p] of poses)if(p.frame!==frameId){
   poses.delete(u)
   if(!b.units.includes(u)&&fallen.length<6){
+   if(u.contactAt===u.flash&&u.contactSide)p.side=u.contactSide
    p.age=0;fallen.push(p)
   }
  }
@@ -221,7 +222,8 @@ function rain(x,z,dir,delay=0){
 export function burst(name,x=focus,z=0,side=1,victim){
  if(victim){
   const at=actorPosition(victim)
-  x=at.x+(victim.type===-1?1.38:.32)*(at.facing||side)
+  if(victim.contactAt===victim.flash&&victim.contactSide)side=victim.contactSide
+  x=at.x+(victim.type===-1?1.38:.32)*side
   z=victim.type===-1?-1:at.z
  }
  if(name==='victory'||name==='defeat'){win=side;shake=.18}
