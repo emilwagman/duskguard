@@ -450,6 +450,7 @@ $('#end-orders').onclick=()=>{
 }
 practiceOrders.forEach((v,i)=>v.onclick=()=>{
  if(review.raid?.ram)return
+ if(review.raid?.horn&&!review.drill.started)sound('gateHorn')
  if(review.raid?.hammer&&!review.drill.started)sound('hammerLift')
  review.drill.order(i)
  sound(['retreat','hold','attack'][i])
@@ -484,7 +485,8 @@ function drawPractice(r,dt){
  const guide=shields&&shieldShot(s)
  if(guide)r.shieldX=(guide.bow.x+guide.target.x)/2
  const axle=r.raid?.ram
- const target=axle?Math.max(-17,(forgeTarget(s)?.x??s.terrain.axleX??-10)-1.5):shields?r.shieldX:r.raid?.hammer?(s.units.find(u=>u.marshal)?.x??front)-1:r.raid?-16:(front+Math.min(front+7,foe))*.5
+ const horn=r.raid?.horn
+ const target=horn?s.targetX:axle?Math.max(-17,(forgeTarget(s)?.x??s.terrain.axleX??-10)-1.5):shields?r.shieldX:r.raid?.hammer?(s.units.find(u=>u.marshal)?.x??front)-1:r.raid?-16:(front+Math.min(front+7,foe))*.5
  scout(r.camera==null?target:r.camera+(target-r.camera)*(1-Math.exp(-dt*5)))
  r.camera=position().focus
  const status=d.done?(s.result<0?'Keep lost':s.result>0?'Victory':'Practice complete'):d.started?'Practice · '+d.left+'s':'Practice · Choose an order'
@@ -514,20 +516,24 @@ function drawPractice(r,dt){
  }else if(duel){
   caption($('#log-info'),d.outcome||(d.done?'Practice complete':d.started?'Hammer · '+Math.max(.1,remaining).toFixed(1)+'s':'Practice · Aldren'))
   caption($('#log-previous'),'')
+ }else if(horn){
+  caption($('#log-info'),d.outcome||(!d.started?'Practice · Windmill Hill':'Arrows · '+Math.ceil(s.warning)+'s'))
+  caption($('#log-previous'),'')
  }else if(r.raid){
   const n=d.workersLost,delta=r.raid.lost-n
   const headline=d.done?(n===0?'All miners survived':delta>0?delta+' more saved':n+' lost'):d.started?'Save the miners · '+d.left+'s':'Practice · Save the miners'
   caption($('#log-info'),headline)
   caption($('#log-previous'),d.done?'Miners lost · Battle '+r.raid.lost+' · Practice '+n:'')
  }
- const recap=axle?(d.outcome==='Gate hit'?'Reset and try again':d.outcome?s.time<92&&s.terrain.logs?'Save a log for the next ram':'The gate is safe from this ram':d.started?'Rolling log':'Roll a log under the wheels'):shields?(d.outcome?s.units.some(u=>u.pavise)?'Throw again after 7s or send swords':'Now arrows can get through':d.started?'Javelin away':s.selected?'Tap the shield or Javelin':'Tap the marked Spearman'):duel?(d.outcome?({Hit:'Reset and Hold before impact',Blocked:'Shields held · No guards called',Parried:s.bases[1].hp>0?'Tower silenced · Aldren staggered':'Aldren staggered',Avoided:'Hammer avoided'})[d.outcome]:!d.started?'Tap Attack to start, then Hold':s.order===1?'Stay on Hold':parry?'Hold now to parry':'Hold to block the hammer'):r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null
+ const timing=horn&&(d.outcome==='Volley hit'?'Hit · Hold through impact next time':d.outcome?'Raid stopped · Attack after impact':!d.started?'Tap Attack to begin, then Hold at the horn':s.order===1?'Stay on Hold until impact':'Tap Hold to stop the raid')
+ const recap=timing|| (axle?(d.outcome==='Gate hit'?'Reset and try again':d.outcome?s.time<92&&s.terrain.logs?'Save a log for the next ram':'The gate is safe from this ram':d.started?'Rolling log':'Roll a log under the wheels'):shields?(d.outcome?s.units.some(u=>u.pavise)?'Throw again after 7s or send swords':'Now arrows can get through':d.started?'Javelin away':s.selected?'Tap the shield or Javelin':'Tap the marked Spearman'):duel?(d.outcome?({Hit:'Reset and Hold before impact',Blocked:'Shields held · No guards called',Parried:s.bases[1].hp>0?'Tower silenced · Aldren staggered':'Aldren staggered',Avoided:'Hammer avoided'})[d.outcome]:!d.started?'Tap Attack to start, then Hold':s.order===1?'Stay on Hold':parry?'Hold now to parry':'Hold to block the hammer'):r.raid&&d.done?(s.terrain.cover!=null?'Covering fire called':'Tap Hold when the bell turns blue'):null)
  caption($('#log-line'),recap??(!d.done&&rally!=null?minePrompt(rally):!d.done&&s.time-s.terrain?.cover<1.6?'Covering fire · Miners returning':!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts))
  retryRaid.hidden=!r.raid||!d.done
  for(const [i,v] of practiceOrders.entries()){
   v.hidden=!!axle||!!shields||!retryRaid.hidden
   v.disabled=d.done||!!d.outcome
   v.classList.toggle('chosen',d.started&&s.order===i)
-  v.classList.toggle('ready',duel?(!d.started?i===2:i===1&&parry):rally!=null?i===rally:i===1&&!!guardCue(s))
+  v.classList.toggle('ready',horn?!d.outcome&&i===(d.started?1:2):duel?(!d.started?i===2:i===1&&parry):rally!=null?i===rally:i===1&&!!guardCue(s))
  }
  render(s,s.time,dt,0,guide||null)
 }
@@ -811,8 +817,8 @@ function results(){
  if(b.fresh&&win&&b.stage%3===0&&!final)msg+='<br><strong>'+allies[b.level-1].name+' joins your council</strong>'
  if(b.awards?.length)msg+=(b.fresh&&!final&&b.stage%3===0?' · ':'<br>')+'<strong>'+(b.awards.length>1?'Banners':'Banner')+' · '+b.awards.join(' & ')+'</strong>'
  const reward=practiceAfter(b)
- const raid=recording.raidLesson()||recording.hammerLesson()||recording.shieldLesson()||recording.ramLesson()
- const note=raid?'<button id="raid-lesson">Practice ' + (raid.ram?'ram':raid.hammer?'hammer':raid.shield?'javelin':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
+ const raid=recording.hornLesson()||recording.raidLesson()||recording.hammerLesson()||recording.shieldLesson()||recording.ramLesson()
+ const note=raid?'<button id="raid-lesson">Practice ' + (raid.horn?'Hold':raid.ram?'ram':raid.hammer?'hammer':raid.shield?'javelin':'raid') + '</button>':win?'<button id="letter">'+(b.fresh?'New letter':'Read letter')+' ›</button>':''
  buttons('<div class="report-title"><small>'+b.name+' · '+difficulty[b.difficulty]+'</small>'+(reward?'<button id="drill">Try '+(reward===1?'Riposte':roster[reward][0])+'</button>':'')+note+'</div><div class="outcome"><h1>'+heading+'</h1>'+(win?'<div class="stars">'+'★'.repeat(b.stars)+'☆'.repeat(3-b.stars)+'</div>':'')+'</div><div class="stats">'+[['Time',clock(b.time)],['Defeated',b.kills],['Lost',b.losses],['Keep',Math.max(0,Math.ceil(b.bases[0].hp/10))+'%']].map(([label,v])=>'<span><b>'+v+'</b>'+label+'</span>').join('')+'</div><p>'+msg+'</p><div class="row"><button id="again">'+(win?'Replay':signal?'Restart':'Retry')+'</button><button class="'+(signal?'':'primary')+'" id="leave">Campaign map</button>'+(signal?'<button class="primary" id="dock-retry">Retry from beacon</button>':win&&!final?'<button id="advance">Next battle</button>':final?'<button id="epilogue">Epilogue</button>':'')+'</div>',{'dock-retry':()=>{
   start(9,signal)
   if(b.selected){b.lead('select',-1);recording.command('select',-1)}
@@ -1503,7 +1509,7 @@ function frame(now){
  }
  if(playing&&beaconLit(b)&&!b.warning)banner((b.time+.5+18-b.mana+1e-8>=dockEnd&&!b.barrage?'Raiders land in ':b.selected?'Release to aim Volley · ':'Volley the beacon · ')+Math.ceil(dockEnd-b.time)+'s',.2)
  const broken=b.stage===14&&b.units.some(u=>u.abbeyKnight&&u.staggerUntil>b.time+.65)
- if(b.warning>0&&!b.result)banner((b.order===1?broken?'Armour broken · Stay on Hold':'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Hold to stop a larger raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
+ if(b.warning>0&&!b.result)banner((b.order===1?broken?'Armour broken · Stay on Hold':'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Fast volley · Hold to stop the raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  const rush=(b.stage===4||b.stage===5||b.stage===8||b.stage===14)&&b.units.find(u=>u.rushing&&u.impactAt)
  if(rush&&!b.result&&!b.aim){
   const guard=ridgeGuard(b,rush)

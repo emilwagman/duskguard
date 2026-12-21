@@ -59,6 +59,11 @@ function record(source){
  // Capture the first alarm before the next player command, including an
  // order issued on that same tick. The usual review still shows the loss.
  let raid=null,windup=null,missed=null
+ let horn=null,exposed=null
+ function hornLesson(){
+  if(!exposed||source.result!==-1||exposed.tick<clips[0].tick)return null
+  return {horn:true,tick:exposed.tick,practice:()=>fromSnapshot(copy(exposed.snapshot),source.arms,false,false,false,true)}
+ }
  let approach=null,breach=null
  // The dock signal fires only once. Starting from its post-event snapshot
  // cannot award another retry, even after saving and resuming that attempt.
@@ -120,6 +125,10 @@ function record(source){
   }
   if(!shield&&shieldShot(source,true))shield={tick,snapshot:copy(source.checkpoint())}
   for(const [kind,x,,value,victim] of source.events){
+   if(source.stage===3&&source.duel&&!source.daily){
+    if(kind==='horn')horn={tick,snapshot:copy(source.checkpoint())}
+    if(kind==='salvo'&&horn&&source.bases[1].scouted)exposed=horn
+   }
    if(!missed&&source.stage===15&&source.duel&&!source.daily){
     if(kind==='windup')windup={tick,snapshot:copy(source.checkpoint())}
     if(kind==='hammer'&&!value&&windup)missed=windup
@@ -273,7 +282,7 @@ function record(source){
   }
   return {origin:first.snapshot,ticks:tick-first.tick,inputs}
  }
- return {attach:live=>{source=live},history,step,command,reader,setback,dockRetry,raidLesson,hammerLesson,shieldLesson,ramLesson}
+ return {attach:live=>{source=live},history,step,command,reader,setback,dockRetry,hornLesson,raidLesson,hammerLesson,shieldLesson,ramLesson}
 }
 
 // A short, isolated rehearsal. The original reader retains its own live
@@ -282,7 +291,7 @@ export function rehearse(source){
  if(source.result||source.daily||source.oath||source.watch)return null
  return fromSnapshot(copy(source.checkpoint()),source.arms)
 }
-function fromSnapshot(c,arms,hammer=false,shield=false,ram=false){
+function fromSnapshot(c,arms,hammer=false,shield=false,ram=false,horn=false){
  const state=battle(c.stage,c.perks,c.difficulty,false,false,c.seed)
  state.restore(c)
  state.arms=arms
@@ -319,6 +328,10 @@ function fromSnapshot(c,arms,hammer=false,shield=false,ram=false){
    if(!started||done())return
    state.step(1/30)
    for(const [kind,,,side,victim] of state.events)if(kind==='fall'&&side===1&&victim?.type===0)workersLost++
+   if(horn&&!outcome&&state.events.some(e=>e[0]==='salvo')){
+    outcome=state.bases[1].scouted?'Volley hit':state.events.some(e=>e[0]==='block')?'Blocked':'Evaded'
+    settledAt=ticks+30
+   }
    if(ram&&!outcome){
     if(state.events.some(e=>e[0]==='axle'))outcome='Axle broken'
     else if(!forgeTarget(state))outcome='Ram stopped'

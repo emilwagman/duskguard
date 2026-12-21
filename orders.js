@@ -257,7 +257,8 @@ export function encounter(b,dt,add,power){
   const counter=axe&&b.units.some(u=>u.side===1&&u.type===2&&u.hp>0)&&b.time>=b.skillReady
    ?'Aim Long shot at the axe':b.mana>=18?'Volley the gate':'Train Archers'
   b.events.push(['salvo',b.targetX,0,blocked?'Shields held · Attack to advance':axe?'Woodsman charging · '+counter:swords?'Gate opens · '+swords+' swords charging':hits?'Volley hit · Hold to block the next':'Volley evaded',swords])
-  b.salvo=time+(sortie&&stage!==3?24:[0,31,34,23,35,23][level])
+  // A hit gives the mill archers a quicker second shot. Holding or moving clear resets the interval.
+  b.salvo=time+(mill&&b.bases[1].scouted?21:sortie&&stage!==3?24:[0,31,34,23,35,23][level])
  }else if(west){
   if(b.units.some(u=>u.side===1&&u.type&&u.hp>0&&u.x>=14)){
    b.targetX=16.5
