@@ -205,6 +205,15 @@ export function musterReport(b){
  return fighters+' fighter'+(fighters===1?'':'s')+' · '+miners+' miner'+(miners===1?'':'s')+' · '+b.queue.length+' queued'
 }
 
+export function westfordCue(b){
+ if(b.stage!==1||b.daily||b.watch||b.oath||b.result||b.selected||b.warning||b.order!==1||b.regroup)return
+ const swords=b.units.filter(u=>u.side===1&&u.type===1&&u.hp>0)
+ const training=b.queue.some(q=>q.i===1)
+ if(!swords.length)return !training&&b.can(1)?'hire':null
+ if(b.bases[1].reloadUntil>b.time)return 'advance'
+ if(b.time<14&&b.teachHire&&swords.length===1&&!training&&b.can(1))return 'hire'
+ if(b.line==null&&b.time<36&&!b.gateReady()&&b.units.some(u=>u.side<0&&u.hp>0&&u.type===2&&u.swing>0&&u.x<0))return 'advance'
+}
 // Salt Road's ordinary swords can each break a shield on contact.
 // Reserve a place for a queued recruit and discount a javelin in flight.
 export function saltLine(b){

@@ -247,6 +247,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const [,,hp,damage,range,delay]=roster[type],factor=side===1?1:power
  const max=side===1?outfitted(hp,perks[1]):hp*factor
  const u={side,type,x:x??-side*20,z:((serial++*7)%11-5)*.32,hp:max,max,damage:side===1?outfitted(damage,perks[2]):damage*factor,range,delay,cd:0,walk:0}
+ if(stage===1&&b.time>0&&Math.abs(u.x)>=19.5){
+  const gate=b.bases[side===1?0:1]
+  gate.openedAt=b.time
+  if(side<0)u.exitGateAt=b.time
+ }
  b.units.push(u);return u}
  b.bases=[1,-1].map(side=>{const max=side===1?1000:1550+stage*115;return {side,x:-21*side,z:0,hp:max,max,arrows:1.75,type:-1}})
  add(1,0,-16);add(1,1,-13);if(stage>1&&!b.banned(2))add(1,2,-15);else if(b.banned(2))add(1,1,-15);add(-1,1,16)
@@ -756,7 +761,7 @@ export function firstShift(b){
    if(!b.train(1))return false
    phase='done'
    b.units.push(...enemies)
-   b.wave=wave;b.time=0;b.mana=0
+   b.wave=wave;b.time=0;b.mana=0;delete b.bases[0].openedAt
    b.events.length=0
   }else return false
   return true

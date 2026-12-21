@@ -92,6 +92,16 @@ export function hitBeacon(b,x){
 export function encounter(b,dt,add,power){
  // Westford teaches the horn once, when the first push reaches the gate.
  const west=b.stage===1
+ // A failed block releases the garrison through the arch in single file.
+ // Keep the remaining count and next exit on the gate for saves and replays.
+ if(west&&b.bases[1].sortie){
+  const keep=b.bases[1]
+  if(keep.hp>0&&b.time+1e-8>=keep.exitAt){
+   if(b.units.filter(v=>v.side<0&&v.hp>0).length<17)add(-1,1,20)
+   keep.exitAt+=.5
+   if(!--keep.sortie)delete keep.exitAt
+  }
+ }
  if(west&&(b.daily||b.oath||!b.difficulty||b.bases[1].spent||b.bases[1].empty&&!b.warning))return
  if(b.watch||b.stage===15&&b.bases[1].hp<=0&&!b.warning)return
  const {stage,time,level}=b
@@ -261,9 +271,12 @@ export function encounter(b,dt,add,power){
    if(blocked){keep.arrows=9;keep.reloadUntil=time+9}
    else if(hits&&!keep.empty){
     swords=Math.min(3,Math.max(0,17-b.units.filter(u=>u.side<0).length))
-    for(let i=0;i<swords;i++)add(-1,1,20+i*.3)
+    if(swords){
+     keep.sortie=swords
+     keep.exitAt=time+.4
+    }
    }
-   b.events.push(['salvo',b.targetX,0,blocked?keep.empty?'Blocked · Attack the gate':'Blocked · Attack while the tower reloads':swords?'Counterattack · Train more swords':hits?'Volley hit':'Volley evaded',swords])
+   b.events.push(['salvo',b.targetX,0,blocked?keep.empty?'Blocked · Attack the gate':'Blocked · Attack while the tower reloads':swords?'Red gate opens · '+swords+' defenders':hits?'Volley hit':'Volley evaded',swords])
    return
   }
   const axe=swords>0&&axeSortie(b)

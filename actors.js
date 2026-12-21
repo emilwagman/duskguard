@@ -338,8 +338,15 @@ function arrange(b,t){
     const speed=p.placed?1-Math.exp(-dt*9):1
     // Keep miners on the camera side of the wheelbarrow and iron rail.
     const pit=!p.ranked&&u.type===0&&u.side===1&&u.x<-14?smooth((u.x+19.7)/3):0
-    const dx=p.ranked?p.slotX-u.x:clamp(rx,-1.45,1.45)-.68*pit
-    const dz=p.ranked?p.slotZ-u.z*1.12:clamp(rz,-.8,.8)
+    let dx=p.ranked?p.slotX-u.x:clamp(rx,-1.45,1.45)-.68*pit
+    let dz=p.ranked?p.slotZ-u.z*1.12:clamp(rz,-.8,.8)
+    // Red defenders leave the arch in single file. At home the worker lanes take priority.
+    // Aim and hit testing use the same rendered position as the mesh.
+    if(u.exitGateAt!=null&&time>=u.exitGateAt&&time-u.exitGateAt<.4){
+      const blend=1-smooth((time-u.exitGateAt)/.4)
+      dx+=(-u.side*.91-dx)*blend
+      dz+=(-1.22-u.z*1.12-dz)*blend
+    }
     const shuffle=p.placed&&p.ranked?clamp(Math.abs(dx-p.dx)+Math.abs(dz-p.dz)*.27,0,.62):0
     p.pace+=((u.moving?1:shuffle)-p.pace)*(1-Math.exp(-dt*17))
     // Bound the extra sideways motion when a gap opens up after a casualty.
@@ -435,6 +442,13 @@ function towerCap(piece,level,x,h,t){
   }
   return h+.334
 }
+export function gateLift(b,u){
+  if(b.stage!==1||u.hp<=0||b.result)return 0
+  const age=b.time-(u.openedAt??-10)
+  const open=age>=0?1-smooth((age-.42)/.43):0
+  const wait=u.side===1?b.queue?.[0]?.t:u.sortie?u.exitAt-b.time:u.empty?null:b.wave
+  return Math.max(open,wait!=null&&wait>=0?smooth(1-wait/.4):0)
+}
 function gatehouse({b,draw,t,still},u){
   const {x,side:s}=u,{coat,ink,silk,meter}=team(s),hp=clamp(u.hp/u.max)
   const arms=insignia(b,s),level=s<0?b.level:0
@@ -480,14 +494,20 @@ function gatehouse({b,draw,t,still},u){
     block(masonry[(i+2+3*j)%6],i*.79,.25+j*.5,-.26,.79,.5,1.43)
   for(let j=0;j<10;j++)block(masonry[j%6],0,.171+j*.34,.417,2.68,.321,.23)
   if(hp>0)block(0x201c1a,0,.98,.564,1.82,1.98,.12)
+  // Slide the bars up into the arch, clipping each bar at the curve.
+  const raised=gateLift(b,u),lift=raised*2.35
   for(let j=0;j<10;j++){
     const a=(j-4.5)*.177
     const h=1.72+Math.sqrt(1-a*a)
-    block(j%3===0?0x3e291c:0x2d201d,a,h*.5,.611,.173,h,.094)
-    block(black,a,h*.5+.11,.685,.058,h-.22,.071)
-    if(drop<.34)piece(2,iron,a,.2,.685,.095,.244,.09,Math.PI)
+    if(raised)piece(0,0x15151c,a,h*.5,.61,.18,h,.09)
+    if(h>lift)block(j%3===0?0x3e291c:0x2d201d,a,(h+lift)*.5,.631,.173,h-lift,.09)
+    if(h>lift+.22)block(black,a,(h+lift)*.5+.11,.7,.058,h-lift-.22,.071)
+    if(drop<.34&&lift+.32<h)piece(2,iron,a,lift+.2,.7,.095,.244,.09,Math.PI)
   }
-  for(let j=0;j<6;j++)block(iron,0,.34+j*.345,.756,1.82,.076,.065)
+  for(let j=0;j<6;j++){
+    const y=lift+.34+j*.345
+    if(y<2.69)block(iron,0,y,.756,Math.min(1.82,2*Math.sqrt(1-Math.max(0,y-1.72)**2)),.076,.065)
+  }
   for(let j=0;j<13;j++){
     const angle=Math.PI*(j+.5)/13
     block(j===6?0xd4c19b:masonry[(j+1)%4],Math.cos(angle)*1.003,1.734+Math.sin(angle)*1.003,.76,.237,j===6?.47:.3,.27,angle-Math.PI/2)

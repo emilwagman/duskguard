@@ -14,7 +14,7 @@ import {installTouchGuard} from './touch.js'
 import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fieldObjective,marchCue,crossingOpen} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
-import {dress,bust,musterReport,saltLine} from './hud.js'
+import {dress,bust,musterReport,saltLine,westfordCue} from './hud.js'
 import {battle,firstShift,volleyCenter,minerLoad,mineReport,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
 import {fitting,forgePoints,equipRank,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
@@ -1439,7 +1439,7 @@ timber.onclick=()=>{
 }
 function reloadLabel(b){
  const tower=b.bases[1]
- return tower.reloadUntil>b.time&&!tower.empty?'Reload · '+Math.ceil(tower.reloadUntil-b.time)+'s':''
+ return tower.reloadUntil>b.time&&!tower.empty?'Red tower reloads in '+Math.ceil(tower.reloadUntil-b.time)+'s':''
 }
 function hud(){
  $('#hud').classList.toggle('first-bow',!!(openingShot()&&bridgeShot(b)||openingBow&&b.stage===2&&b.selected===openingBow))
@@ -1507,19 +1507,21 @@ function hud(){
  caption($('#gold'),(shelter?'Ⅱ ':'◆ ')+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  const commander=b.stage===15&&b.units.find(u=>u.marshal)
  const counter=saltLine(b)
- const objective=fieldObjective(b)||counter&&{label:counter.label,urgent:counter.need>0}
+ const objective=fieldObjective(b)||(counter&&{label:counter.label,urgent:counter.need>0})||
+  (!b.warning&&reloadLabel(b)?{label:reloadLabel(b)}:null)
  const level=$('#level')
  const task=$('#task')
  task.hidden=!objective
  task.classList.toggle('urgent',!!objective?.urgent)
  caption(task,objective?.label||'')
- level.hidden=!(commander||b.watch||b.clock||!objective&&reloadLabel(b))
- caption(level,commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,Math.ceil(b.clock-b.time-1e-8))):reloadLabel(b)||(b.daily?'Daily':b.stage)+' · '+b.name)
+ level.hidden=!(commander||b.watch||b.clock)
+ caption(level,commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,Math.ceil(b.clock-b.time-1e-8))):'')
  const wall=b.units.some(u=>u.pavise)
  const musterKnight=b.stage===8&&b.duel&&!b.daily&&b.time<16&&b.can(4)&&
   !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)
  const spearNeeded=(b.stage===4&&b.duel&&!b.daily||b.stage===8||b.stage===14)&&(b.units.some(u=>u.rushing)&&!b.queue.some(q=>q.i===3)&&!b.units.some(u=>u.type===3&&u.side===1))
- const support=!playing&&b.stage===4&&b.duel&&!b.daily?3:playing&&!b.result&&(b.shieldWarning()||b.capeRisk()?1:spearNeeded?3:musterKnight?4:counter?(counter.highlight?1:0):wall&&(b.stage!==7||b.daily)?1:b.patrolCounter())
+ const opening=playing&&westfordCue(b)
+ const support=opening==='hire'?1:!playing&&b.stage===4&&b.duel&&!b.daily?3:playing&&!b.result&&(b.shieldWarning()||b.capeRisk()?1:spearNeeded?3:musterKnight?4:counter?(counter.highlight?1:0):wall&&(b.stage!==7||b.daily)?1:b.patrolCounter())
  recruits.forEach((v,i)=>{
  v.classList.toggle("support",support>0&&support===i)
  v.disabled=!b.can(i)
@@ -1539,7 +1541,7 @@ function hud(){
  const pushing=b.stage===7&&b.duel&&!b.daily&&crossingOpen(b)&&!b.selected
  const imminent=rally===1||volley||rally==null&&playing&&!pushing&&!ridgeShot(b)&&guardCue(b)
  const reload=b.bases[1].reloadUntil-b.time
- orders[2].classList.toggle('incoming',!imminent&&(reload>0&&b.order===1||playing&&marchCue(b)))
+ orders[2].classList.toggle('incoming',!imminent&&(opening==='advance'||reload>0&&b.order===1||playing&&marchCue(b)))
  hold.classList.toggle('incoming',!!imminent)
  hold.setAttribute('aria-label',rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':'Hold')
  hold.title=rally===1?'Hold to fire covering arrows':volley?'Hold to block arrows':imminent?'Hold now to parry':cooldown?'Parry ready in '+Math.ceil(cooldown)+'s':'Switch to Hold just before a blow to parry'
@@ -1640,7 +1642,7 @@ function frame(now){
   continue
  }
  if(name==='firstBow'){
-  banner(b.order===2?'Win Westford to recruit Archers':'Archer firing · Tap Attack to close the gap',2.8)
+  banner(b.order===2||b.selected?'Win Westford to recruit Archers':'Archer firing · Tap Attack to close the gap',2.8)
   continue
  }
  if(name==='ally')continue
@@ -1779,12 +1781,12 @@ function frame(now){
  }
  if(b.result)finish();else if(b.time-lastWrite>=3)saveBattle()
  }
- if(b.teachHire&&b.can(1)&&!b.warning&&!b.selected&&b.time<8){
-  b.teachHire=false
+ if(b.teachHire&&!b.hireTip&&westfordCue(b)==='hire'&&b.time<8){
+  b.hireTip=true
   banner('Train a second swordsman.',2.5)
  }
  const gateBusy=b.gateReady()||b.bases[0].reloadUntil>b.time+7
- const clash=playing&&(b.selected||!gateBusy)&&firstClash(b)
+ const clash=playing&&(b.selected||!gateBusy&&westfordCue(b)!=='hire')&&firstClash(b)
  if(b.guidedSword&&!b.aim){
   const u=b.guidedSword
   if(!clash||b.selected!==u||b.skillReady&&(u.cutAt==null||!thrustLeft(b)))releaseSword()
