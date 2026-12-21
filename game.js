@@ -6,7 +6,7 @@ import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
 import {hint as terrainHint} from './terrainRules.js'
-import {recorder} from './review.js'
+import {recorder,rehearse} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
 import {panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
@@ -16,7 +16,7 @@ import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
 import {battle,roster,stages,troopName} from './battle.js'
-import {cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
+import {viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
 import {unlock,sound,music,mute,mix} from './audio.js'
 const $=s=>document.querySelector(s),panel=$('#panel'),map=$('#atlas')
@@ -295,6 +295,7 @@ function openReview(back,highlight){
  const r=recording.reader()
  const at=highlight?Math.max(r.first,highlight.tick-120):r.first
  review={...r,back,at,highlight,rate:1,auto:true,lastTick:-1}
+ $('#try-orders').hidden=!!(b.daily||b.watch||b.oath)
  $('#moment').hidden=!r.moments.length
  slider.min=r.first;slider.max=r.last;slider.value=at
  $('#play-log').textContent='Ⅱ'
@@ -333,18 +334,82 @@ $('#log-rate').onclick=()=>{
  review.rate=review.rate===1?2:review.rate===2?.5:1
  $('#log-rate').textContent=review.rate+'×'
 }
+const tactics=$('#rehearsal'),practiceOrders=[...tactics.children].slice(0,3)
+function tryOrders(){
+ const r=review
+ if(!r.drill)r.previous=null
+ else if(r.drill.done)r.previous=trialSummary(r.drill)
+ const source=r.seek(Math.floor(r.at))
+ const drill=rehearse(source)
+ if(!drill)return
+ drill.state.arms=b.arms
+ r.drill=drill;r.camera=null;r.fraction=0;r.auto=false
+ $('#play-log').textContent='▶'
+ $('#try-orders').hidden=true
+ tactics.hidden=false
+ prepare(b.level)
+ sound('select')
+}
+$('#try-orders').onclick=$('#redo-orders').onclick=tryOrders
+$('#end-orders').onclick=()=>{
+ review.drill=null;review.lastTick=-1
+ tactics.hidden=true;$('#log-previous').textContent='';$('#try-orders').hidden=false
+ prepare(b.level);sound('select')
+}
+practiceOrders.forEach((v,i)=>v.onclick=()=>{
+ review.drill.order(i)
+ sound(['retreat','hold','attack'][i])
+})
+function trialSummary(d){
+ return d.miners+' miner'+(d.miners===1?'':'s')+' · '+d.lost+' total lost · Gate '+fortPercent(d.state.bases[0])+'%'
+}
+function drawPractice(r,dt){
+ const d=r.drill,s=d.state
+ if(d.started&&!d.done&&!document.hidden){
+  r.fraction+=dt*30
+  while(r.fraction>=1&&!d.done){
+   d.advance();r.fraction--
+   for(const [name,x,z,side,victim] of s.events){
+    if(['hit','parry','heavy','block','fall','shaft','bow'].includes(name)){
+     sound(name);burst(name,x,z,side,victim)
+    }
+   }
+  }
+  if(d.done)sound('bell')
+ }
+ const front=Math.max(-17,...s.units.filter(u=>u.type&&u.side===1).map(u=>u.x))
+ const foe=Math.min(18,...s.units.filter(u=>u.side<0).map(u=>u.x))
+ const target=(front+Math.min(front+7,foe))*.5
+ scout(r.camera==null?target:r.camera+(target-r.camera)*(1-Math.exp(-dt*5)))
+ r.camera=position().focus
+ const status=d.done?(s.result<0?'Keep lost':s.result>0?'Victory':'Practice complete'):d.started?'Practice · '+d.left+'s':'Practice · Choose an order'
+ caption($('#log-info'),status)
+ const counts=trialSummary(d)
+ caption($('#log-previous'),d.done&&r.previous?'Prior run · '+r.previous:'')
+ caption($('#log-line'),!d.started?'12 seconds · No new recruits or rewards':!d.done&&s.warning?'Incoming arrows · Hold':counts)
+ for(const [i,v] of practiceOrders.entries()){
+  v.disabled=d.done
+  v.classList.toggle('chosen',d.started&&s.order===i)
+  v.classList.toggle('ready',i===1&&!!guardCue(s))
+ }
+ render(s,s.time,dt)
+}
 function drawReview(dt){
  const r=review
+ if(r.drill){drawPractice(r,dt);return}
  if(r.auto)r.at=Math.min(r.last,r.at+dt*r.rate*30)
  if(r.at>=r.last&&r.auto){r.auto=false;$('#play-log').textContent='▶'}
  const tick=Math.floor(r.at)
- if(tick===r.lastTick&&tick!==r.last)return
+ const resized=r.viewport!==viewportRevision
+ r.viewport=viewportRevision
+ if(!resized&&tick===r.lastTick&&tick!==r.last)return
  if(tick===r.last){
   if(r.lastTick!==tick)r.tail=0
-  else if(r.tail>=1.15)return
+  else if(!resized&&r.tail>=1.15)return
   else r.tail+=dt
  }else r.tail=0
  const state=r.seek(tick)
+ $('#try-orders').disabled=!!state.result
  state.arms=b.arms
  if(r.lastTick<0)prepare(state.level)
  r.lastTick=tick;slider.value=tick

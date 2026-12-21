@@ -98,7 +98,9 @@ let width,height,focus=-15,follow=true,fx=[],shake=0,pulse=0,win=0
 let allowShake=true
 export function cameraShake(value){allowShake=value}
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+export let viewportRevision=0
 function resize(){
+ viewportRevision++
  let innerWidth=Math.max(1,document.documentElement.clientWidth),innerHeight=Math.max(1,document.body.clientHeight)
  let ratio=innerWidth/innerHeight
  height=clamp(13.45/ratio+5.25,12.25,22);width=height*ratio

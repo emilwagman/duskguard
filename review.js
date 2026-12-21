@@ -111,3 +111,35 @@ export function recorder(source){
  }
  return {step,command,reader,setback}
 }
+
+// A short, isolated rehearsal. The original reader retains its own live
+// objects and command stream, even if the player repeats this point.
+export function rehearse(source){
+ if(source.result||source.daily||source.oath||source.watch)return null
+ const c=copy(source.checkpoint())
+ const state=battle(c.stage,c.perks,c.difficulty,false,false,c.seed)
+ state.restore(c)
+ state.arms=source.arms
+ state.lead('select',-1)
+ const initial=state.losses
+ let ticks=0,started=false
+ const done=()=>!!state.result||ticks>=360
+ return {
+  state,
+  order(i){
+   if(done()||![0,1,2].includes(i))return
+   started=true
+   state.command(i)
+  },
+  advance(){
+   if(!started||done())return
+   state.step(1/30)
+   ticks++
+  },
+  get done(){return done()},
+  get started(){return started},
+  get left(){return Math.ceil((360-ticks)/30)},
+  get lost(){return state.losses-initial},
+  get miners(){return state.units.filter(u=>u.side===1&&!u.type&&u.hp>0).length}
+ }
+}

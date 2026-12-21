@@ -627,3 +627,21 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
  box-shadow:inset 0 0 0 2px #fff5c9,inset 0 0 0 4px #9f6021
 }
 #hud #orders button.incoming svg.sigil{color:#402610;filter:drop-shadow(0 1px #ffefb6)}
+#review #try-orders,#review #rehearsal .ready{background:linear-gradient(#ffebae,#dca453);color:#311d0b;font-weight:bold}
+#review #try-orders:disabled{opacity:.5}
+#review #rehearsal:not([hidden]){display:flex;gap:4px;padding:5px;border:1px solid #b89456;background:#0b1425f5;max-width:100%}
+#review #rehearsal:not([hidden])+div{display:none}
+#review #rehearsal button,#review #try-orders{min-height:44px}
+#review #rehearsal .chosen{background:#2859a2;box-shadow:inset 0 0 0 2px #eed58d}
+#review #rehearsal button:disabled{opacity:.52}
+#review #rehearsal #redo-orders{color:#ffd47d}
+@media(max-width:570px){
+ #review #rehearsal button{font:700 clamp(12px,3.55vw,15px) Georgia,serif;padding:3px 4px;white-space:nowrap;flex:1}
+ #review #rehearsal{width:100%}
+}
+#review #log-previous:empty{display:none}
+#review #log-previous{font-size:12px;color:#c5d6e5}
+#review div:first-child:has(#log-previous:not(:empty)){display:grid;gap:2px;text-align:center}
+#review div:first-child{max-width:100%;text-align:center}
+#review #rehearsal button:first-child{flex-grow:1.28}
+@media(max-width:365px){#review #rehearsal button{padding-inline:1px}#review #rehearsal{gap:2px;padding:3px}}
