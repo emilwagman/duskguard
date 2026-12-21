@@ -223,8 +223,13 @@ function arrange(b,t){
     const u=units[i]
     let p=formation.get(u)
     if(!p){
-      p={x:u.x,z:u.z,dx:0,dz:0,time:t,phase:i*2.39,lastX:u.x,facing:u.side,gait:i*.617,pace:0,ready:0,brace:0}
+      p={x:u.x,z:u.z,dx:0,dz:0,time:t,phase:i*2.39,lastX:u.x,facing:u.side,gait:i*.617,pace:0,ready:0,brace:0,rest:0,advanceAt:-10}
       formation.set(u,p)
+    }
+    // Acknowledge a new advance once, never on loading an existing order.
+    if(p.order!==order){
+      p.advanceAt=p.order!=null&&order===2?time+.154*(1+Math.sin(p.phase*2)):-10
+      p.order=order
     }
     p.ranked=false
     if(!u.type)p.oreY=2.98
@@ -251,12 +256,14 @@ function arrange(b,t){
     p.brace+=((hold?1:0)-p.brace)*(1-Math.exp(-dt*12))
     const travel=u.x-p.lastX
     p.time=t;p.lastX=u.x
-    let rx=0,rz=0,engaged=false
+    let rx=0,rz=0,engaged=false,nearest=19.5-u.side*u.x
     for(let n=0;n<units.length;n++){
       if(n===i)continue
       const v=units[n]
       if(u.side!==v.side){
-        if(Math.abs(u.x-v.x)<=u.range+.17)engaged=true
+        const distance=Math.abs(u.x-v.x)
+        nearest=Math.min(nearest,distance)
+        if(distance<=u.range+.17)engaged=true
         continue
       }
       if(p.ranked||Math.abs(u.x-v.x)>2.7)continue
@@ -270,6 +277,9 @@ function arrange(b,t){
       rz+=Math.sign(dz||(i-n))*strength*.67
     }
     const atGate=u.side*u.x>=19.5-u.range-.17
+    p.quiet=smooth((nearest-Math.max(3.5,u.range+.5))/1.5)
+    const safe=p.quiet>0&&!engaged&&!atGate&&!u.impactAt&&!u.moving&&order===1&&line==null
+    p.rest+=((safe?1:0)-p.rest)*(1-Math.exp(-dt*(safe?3:12)))
     p.ready+=((!u.moving&&(engaged||atGate)?1:0)-p.ready)*(1-Math.exp(-dt*18))
     const speed=p.placed?1-Math.exp(-dt*9):1
     // Keep miners on the camera side of the wheelbarrow and iron rail.
@@ -693,6 +703,16 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const {gait}=p,pace=p.pace*(1-settle),brace=p.brace*(1-settle)
   const step=Math.cos(tau*gait)*pace
   const breath=Math.sin(t*3.1+phase)
+  // Shift weight and check the edge between orders. Keep the gesture out
+  // of the windup, contact, and recovery so it cannot mimic an attack.
+  const free=!b.pageant&&!still&&!portrait&&!b.camp&&!b.result&&u.side===1&&!u.lookout&&!u.caller&&
+    !winding&&!bound&&!aimed&&!awarded&&elapsed>.58&&wounded>.45&&blocked>.38&&driven>.58
+  const rest=free&&(blade||ranger)?p.quiet*p.rest*(1-pace)*(1-p.ready):0
+  const check=(b.time+phase*1.41)%7.8
+  const inspect=blade?rest*smooth((check-2)/.59)*(1-smooth((check-3.15)/.55)):0
+  const ease=(rest-inspect)*(.86+.14*Math.sin(b.time*1.8+phase))
+  const advanceAge=b.time-p.advanceAt
+  const rally=free&&blade?p.quiet*smooth(advanceAge/.19)*(1-smooth((advanceAge-.29)/.34))*(1-p.ready):0
   // Once safe, the miner turns to the archer and tips his cap.
   // In camp the miner tips his cap, then the swordsman raises his blade
   // to the standard. Map portraits and field poses keep their own clocks.
@@ -716,7 +736,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const pass=still||u.duckAt==null?-2:b.time-u.duckAt
   const duck=smooth((pass+.095)/.144)*(1-smooth((pass-.13)/.34))
   const crouch=ranger?p.crouch||0:duck
-  const torso=.26*slump-.084*pump+.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
+  const torso=.079*inspect-.064*ease-.11*rally+.26*slump-.084*pump+.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
   const lean=hipX+torso
   const bob=.075*pump-.21*slump-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
   const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=.107*slump+.051+lean-.084*shove,headY=1.982-.116*slump+bob-.042*damage-.068*stagger
@@ -867,7 +887,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
     }
   }else{
     // Exaggerated profiles. The jaw, nose and brow face the opposing line.
-    const nod=.024*step+.016*breath+.055*wind-.032*hit
+    const nod=-.071*inspect+.042*rally+.024*step+.016*breath+.055*wind-.032*hit
     const cx=headX,cy=headY+nod
     const beard=axe||miner||style===1||style===3
     // Keep eyes legible at landscape height. Scale the head about
@@ -964,17 +984,17 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const extend=guard?.16:heavy?.062:stab?.216:.115
   const reach=extend+.21*distance
   const overhead=heavy&&(u.overhead||u.rushing)?wind:0
-  const gx=(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
-  const gy=.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
+  const gx=.187*rally+.183*inspect-.118*ease+(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
+  const gy=.646*rally+.32*inspect-.175*ease+.493*reply+(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
   const grip=miner?(mining?-.27+2.52*dig:.411):
     counter?.69+.87*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.536*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
-  const angle=grip-.45*reply+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
+  const angle=grip+.71*ease-.19*inspect-.226*rally-.45*reply+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
   const dx=Math.sin(angle),dy=Math.cos(angle)
   const drawstring=(1-settle)*(aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045))
   const raised=(1-settle)*(aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit)
-  const bowX=.661+lean+.045*raised-.064*sweep,bowY=shoulder+.57*pump-.19*slump+.119*crouch-.211+.229*raised
+  const bowX=-.155*ease+.661+lean+.045*raised-.064*sweep,bowY=shoulder-.19*ease+.57*pump-.19*slump+.119*crouch-.211+.229*raised
   const nock=bowX-.244-drawstring*.471
   function arm(a,hx,hy){
     const l=a*.269
