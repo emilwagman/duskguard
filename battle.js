@@ -56,7 +56,7 @@ function burn(u,dt){
  u.burnLeft=Math.max(0,u.burnLeft-dt)
 }
 export function troopName(u){
- return u?.abbeyKnight?'Abbey Knight':u?.lookout?'Lookout':u?.pavise?'Tower shield':u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
+ return u?.warden?'Mine guard':u?.abbeyKnight?'Abbey Knight':u?.lookout?'Lookout':u?.pavise?'Tower shield':u?.caller?'Will · Swordsman':u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
 }
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
 export const stages=[
@@ -83,7 +83,7 @@ function swordReserve(b){
  let spears=0,support=0,enemies=0
  for(const u of b.units){
   if(u.hp<=0)continue
-  if(u.side<0)enemies++
+  if(u.side<0){if(u.type)enemies++}
   else if(u.type===3)spears++
   else if(u.type)support++
  }
@@ -174,7 +174,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   let swords=false,bows=false,enemies=0
   for(const u of b.units){
    if(u.hp<=0)continue
-   if(u.side<0)enemies++
+   if(u.side<0){if(u.type)enemies++}
    else if(u.type===1)swords=true
    else if(u.type===2)bows=true
   }
@@ -271,6 +271,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.regroup=saved.regroup===true&&saved.order===1&&Number.isFinite(saved.line)
   seed=data.seed;rally=data.rally;serial=data.serial;wave=data.wave;rank=data.rank
   for(const field of ['round','breaches','time','units','order','gold','queue','losses','kills','earned','mana','wave','bases'])b[field]=saved[field]
+  // Westford saves before r174 stored only whether payment was made.
+  if(stage===1&&b.bases[1].paid===true)b.bases[1].paid=wave===0?2:1
   for(const key of ["veins","passReady","guardUntil","guardReady","parries","control","captured","nextStone","locked","siegeHit","aimed","siegeX","line","blocks","sent","salvo","warning","targetX"])if(key in saved)b[key]=saved[key]
   if(b.terrain&&saved.terrain)Object.assign(b.terrain,saved.terrain)
   if(!saved.nextStone)b.nextStone=Math.max(140,20*(1+Math.floor(b.time/20)))
@@ -309,20 +311,54 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.brief="Four swordsmen are marching on the mine. Train an Archer or Spearman before expanding."
  }
  if(stage===15&&!watch)add(-1,1,16)
- if(stage===1&&!watch&&!oath){
+ if(stage<=3&&!watch&&!oath){
   const red=b.bases[1]
-  red.purse=70
+  if(stage>1&&difficulty){
+   red.post=true
+   add(-1,2,17.87).warden=true
+  }
+  red.purse=stage===1?70:difficulty?620:220
   red.loads=0
   red.mineX=16
-  const worker=add(-1,0,red.mineX)
-  worker.hp=worker.max=roster[0][2]
-  worker.z=0;worker.cd=.46
+  const count=stage===1?1:3
+  for(let i=0;i<count;i++){
+   const worker=add(-1,0,16+1.35*i)
+   worker.hp=worker.max=roster[0][2]
+   worker.z=0;worker.cd=.46+i*1.6
+  }
  }
+ const patrolPrice=roster[1][1]+roster[2][1]
+ function clearReport(gate,refund){
+  if(refund&&gate.reserved)gate.purse+=gate.reserved
+  delete gate.reserved
+  delete gate.scoutReport
+  delete gate.patrolLeft
+ }
+ // Preview the deck without consuming its random draw. A paid order
+ // keeps its original unit even if the opposing line changes later.
+ function recruitment(){
+  const gate=b.bases[1]
+  if(gate.paid)return gate.paid
+  if(stage===1)return wave===0?2:1
+  const start=wave%deck.length===0?Math.floor(seed/2147483647*deck.length):rank
+  if(wave%2){
+   let swords=0,bows=0
+   for(const u of b.units)if(u.side===1&&u.hp>0){
+    if(u.type===1)swords++
+    if(u.type===2)bows++
+   }
+   if(swords>=3&&swords>2*bows)return 2
+   if(bows>=3&&bows>swords)return 3
+  }
+  return +deck[(wave+start)%deck.length]
+ }
+ const axeDue=()=>stage>1&&stage<=3&&difficulty>0&&(wave+1)%(stage===2?7:6)===2
+ const orderPrice=type=>roster[type][1]+(axeDue()?roster[1][1]:0)
  b.redRecruit=()=>{
   const gate=b.bases[1]
-  if(gate?.purse==null||gate.empty||b.daily||b.result)return
-  const type=wave===0?2:1,price=roster[type][1]
-  return {type,price,gold:Math.floor(gate.purse),training:gate.paid?b.wave:0,waiting:!gate.paid&&b.wave<=trainingTime(type)}
+  if(gate?.purse==null||gate.empty||gate.finished||b.daily||b.result)return
+  const type=recruitment(),price=orderPrice(type)
+  return {type,price,axe:axeDue(),gold:Math.floor(gate.purse),training:gate.paid?b.wave:0,waiting:!gate.paid&&b.wave<=trainingTime(type)}
  }
  b.count=()=>b.units.filter(u=>u.side===1).length+b.queue.length
  // A distant retreat still allows work. Once raiders approach, the keep
@@ -484,7 +520,8 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const west=stage===1&&!watch&&!b.oath&&!b.daily
  const red=b.bases[1]
  const income=(b.time+dt>165?6:5)*dt
- if(west&&Number.isFinite(b.wave)&&red.purse!=null&&!red.empty)red.purse+=income
+ const funded=red.purse!=null&&!b.daily&&!watch&&!b.oath
+ if(funded&&Number.isFinite(b.wave)&&!red.empty&&!red.finished)red.purse+=income
  b.time+=dt;b.gold+=income;b.mana=Math.min(18,b.mana+dt)
  flight(b,dt)
  if(b.bases[1].pitchSpent){
@@ -539,8 +576,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  const alert=b.bases[1].scoutReport
  if(alert&&(b.queue[0]?.i===alert||b.queue[0]?.i===3||
     b.units.some(u=>u.hp>0&&u.side===1&&(u.type===alert||u.type===3)))){
-  delete b.bases[1].scoutReport
-  delete b.bases[1].patrolLeft
+  clearReport(red,true)
   b.events.push(['withdraw',20,0])
  }else if(alert&&earlyPatrol()){
   // Only the optional patrol waits. Ordinary troops keep marching.
@@ -552,8 +588,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
     add(-1,2);add(-1,1)
     b.events.push(['reserve',20,0,'21',alert])
    }
-   delete gate.patrolLeft
-   delete gate.scoutReport
+   clearReport(gate,!exposed)
   }
  }
  function sendMarshal(){
@@ -578,19 +613,26 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  // Wait for a paid training slot. Once the gate has committed the gold,
  // killing a carrier can only delay a later recruit. The full clock runs
  // on both sides, including a save taken on the tick a worker arrives.
- const recruit=wave===0?2:1
- const cost=west&&red.purse!=null?roster[recruit][1]:0
+ const recruit=funded?recruitment():0
+ const cost=funded?orderPrice(recruit):0
  if(watch||wave<patrolLimit){
   b.wave-=dt
   if(cost&&!red.paid&&b.wave<=trainingTime(recruit)){
    if(red.purse>=cost){
     red.purse-=cost
-    red.paid=true
+    // A longer counter may replace the predicted recruit just before payment.
+    if(b.wave>0)b.wave=Math.max(b.wave,trainingTime(recruit)-dt)
+    red.paid=recruit
    }else b.wave=trainingTime(recruit)
   }
  }
  if((watch||wave<patrolLimit)&&b.wave<=0&&(stage!==15||watch||b.bases[1].hp>0)){
- if(cost)delete red.paid
+ if(cost){
+  const count=b.units.filter(u=>u.side<0&&u.type).length
+  if(count>=17)red.purse+=cost
+  else if(count===16&&axeDue())red.purse+=roster[1][1]
+  delete red.paid
+ }
  if(watch){
  b.round++
  b.wave=Math.max(9,18-b.round*.35)
@@ -617,7 +659,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   else add(-1,3)
   b.events.push(['patrol',20,0,support])
  }
- if(!west&&wave===patrolLimit)b.events.push(['lastWave',20,0])
+ if(!west&&wave===patrolLimit){if(funded)red.finished=true;b.events.push(['lastWave',20,0])}
  if(west&&wave===16){
   if(difficulty&&b.units.filter(v=>v.side<0&&v.type).length<16&&(!cost||red.purse>=cost)){
    if(cost)red.purse-=cost
@@ -633,14 +675,16 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   b.events.push(['capeScout',20,0])
  }
  const report=wave<patrolLimit?scoutLine():0
- if(report){
+ if(report&&(!funded||red.purse>=patrolPrice)){
+  if(funded){red.purse-=patrolPrice;red.reserved=patrolPrice}
   b.bases[1].scoutReport=report
   if(earlyPatrol())b.bases[1].patrolLeft=Math.min(7,b.wave)
   b.events.push(['scouts',20,0,report])
  }
  // The garrison can see the troops on the field. Reserve one levy per cycle for a counter.
  let charge=false
- if(stage>=2&&wave%2===0){
+ if(funded)k=recruit
+ else if(stage>=2&&wave%2===0){
  const field=[0,0,0,0,0]
  for(const v of b.units)if(v.side>0)field[v.type]++
  // At the bridge and hill a mixed patrol sorties against an unsupported
@@ -671,7 +715,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(b.units.filter(u=>u.side<0&&u.type).length<17){
  // The woodsman's broad axe punishes a packed line. He has no shield.
  // Keep the original decks for challenges, including the no-bows oath.
- if((stage===2||stage===3)&&difficulty>0&&!b.daily&&!b.oath&&wave%(stage===2?7:6)===2&&b.units.filter(v=>v.side<0).length<16){
+ if((stage===2||stage===3)&&difficulty>0&&!b.daily&&!b.oath&&wave%(stage===2?7:6)===2&&b.units.filter(v=>v.side<0&&v.type).length<16){
   const u=equipWoodsman(add(-1,1),power)
   if(wave===2){u.firstAxe=true;b.events.push(['woodsman',u.x,u.z])}
  }
@@ -707,7 +751,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  loose(b,keep,nearest,hit*([1,1,1,.35,.55][nearest.type]),true)
  }
  const shelter=b.sheltering()
- let miners=0
+ let miners=0,redMiners=0
  for(let u of b.units){
  if(u.hp<=0)continue
  u.cd-=dt;if(u.special>0)u.special-=dt;u.moving=false
@@ -717,12 +761,13 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   if(u.side<0){
    // Mirror the player's 2.4 second loading and unloading cycle. Credit
    // only cargo delivered alive at the gate. Retreat when no more troops can train.
-   const goal=red.empty||!u.load&&red.loads>=b.homeLoads+b.roadLoads?22.2:u.load?20:red.mineX
+   redMiners++
+   const goal=red.empty||red.finished||!u.load&&red.loads>=b.homeLoads+b.roadLoads?22.2:u.load?20:red.mineX
    if(Math.abs(goal-u.x)>.1)move(goal)
    else if(goal===22.2)u.retired=true
    else if(u.cd<=0){
     if(u.load){
-     const amount=minerLoad(1,0)
+     const amount=minerLoad(redMiners,0)
      red.purse+=amount
      b.events.push(['redGold',u.x,u.z,amount])
     }else if(++red.loads===b.homeLoads)red.mineX=13.6
@@ -817,6 +862,10 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   continue
  }
  if(manual)u.goal=null
+ if(u.warden){
+  if(d<3.6)u.descendAt??=b.time
+  if(d>u.range){cancel(u);continue}
+ }
  if(!manual&&s===1&&b.order===0&&u.x>-19)move(-19.1)
  else if(!manual&&s===1&&b.regroup&&u.x>b.line+1)move(b.line)
  else if(d<=u.range)attack(b,u,target)
@@ -826,7 +875,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  else move(b.order===0?-19.2:(b.line??-12)-(u.type===2?3:0)+u.z*.68)}
  }
  b.units=b.units.filter(u=>{if(u.retired)return false;if(u.hp>0)return true;if(u.side<0&&!u.type&&red.purse!=null){
-  b.events.push(['raided',u.x,u.z,u.load])
+  b.events.push(['raided',u.x,u.z,u.load,b.units.filter(v=>v.side<0&&!v.type&&v.hp>0).length])
  }if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side,u]);if(b.selected===u)b.selected=null;return false})
  // Resolve the final blow before checking for victory. A single tick
  // of melee can cross both the rally threshold and zero gate health.

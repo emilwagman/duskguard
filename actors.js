@@ -26,7 +26,7 @@ export const actorPosition=u=>formation.get(u)||u
 
 export function fighterDistance(u,p,camera,e,innerWidth,innerHeight,scale){
  const at=actorPosition(u)
- p.set(at.x,!u.type?2.16:u.type===4?1.3:1.05,at.z).project(camera)
+ p.set(at.x,(!u.type?2.16:u.type===4?1.3:1.05)+(at.lift||0),at.z).project(camera)
  let d=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
  // A front-rank face can coincide with a rear-rank chest. Prefer a
  // direct tap on the visible face, retaining the generous body target.
@@ -181,8 +181,16 @@ function ranks(b){
       p.slotX=clamp(desired,Math.max(-20.85,u.x-1.04),Math.min(20.85,u.x+1.04))
     }
     // Give the first file room to clear the red worker before the march.
-    if(b.bases?.[1]?.mineX&&u.side<0&&b.time<.6&&!chosen){
+    if(b.stage===1&&b.bases?.[1]?.mineX&&u.side<0&&b.time<.6&&!chosen){
       p.slotX+=(u.x<17?-.98:.46)*(1-smooth(b.time/.6))
+    }
+    if(u.warden){
+      const step=u.descendAt==null?0:smooth((b.time-u.descendAt)/.39)
+      p.lift=1.48*(1-step)
+      if(step<1){
+        p.slotX=u.x
+        p.slotZ=-1.24+3.45*step
+      }
     }
     p.low=volley&&p.slotZ>0
     p.radius=radius
@@ -194,13 +202,13 @@ function ranks(b){
 const pitSteps=[0,-.4,.4,-.8,.8,1.2,-1.2]
 const pitFiles=[1.95,.38,-1.68]
 const escapeFiles=[-2.18,-.3,2.2]
-function workFiles(b){
-  const crew=b.units.filter(u=>u.type===0&&u.side===1&&u.x<-11.8&&!u.nell)
+function workFiles(b,side=1){
+  const crew=b.units.filter(u=>u.type===0&&u.side===side&&u.x*side<-11.8&&!u.nell)
   // Keep the first worker on the camera side of the wheelbarrow.
   // At the gate he must be in front of the arch, not inside the tower.
-  if(crew.length===1&&b.stage===1&&!b.camp&&!b.pageant){
+  if(crew.length===1&&(side<0||b.stage===1)&&!b.camp&&!b.pageant){
     const u=crew[0],p=formation.get(u)
-    p.slotX=u.x-.68*smooth((u.x+19.7)/3)
+    p.slotX=u.x-side*.68*smooth((side*u.x+19.7)/3)
     p.slotZ=1.04
     p.ranked=true
     return
@@ -208,13 +216,13 @@ function workFiles(b){
   if(crew.length<2)return
   const raid=b.stage===1&&crew.length===4&&b.units.some(v=>v.side<0&&v.hp>0&&v.x<-12)
   const safe=b.stage===1&&crew.length===4&&b.sheltering?.()
-  const lead=b.seam?.()||crew.find(u=>u.rich)
+  const lead=side===1?b.seam?.()||crew.find(u=>u.rich):b.marked||crew.find(u=>!u.moving&&!u.load)
   if(!safe)crew.sort((a,v)=>Number(v===lead)-Number(a===lead)||Number(!!a.moving)-Number(!!v.moving))
-  const nearby=b.units.filter(u=>u.type&&u.x<-12&&formation.get(u).ranked)
+  const nearby=b.units.filter(u=>u.type&&side*u.x<-12&&formation.get(u).ranked)
   for(const u of crew){
     const p=formation.get(u)
-    const pit=smooth((u.x+19.7)/3)
-    const shelter=b.order===0&&u.x<-17
+    const pit=smooth((side*u.x+19.7)/3)
+    const shelter=side===1&&b.order===0&&u.x<-17
     // Keep the sheltered crew in two staggered files clear of the arch.
     if(safe&&u.x<-18.5){
       const index=crew.indexOf(u)
@@ -228,7 +236,7 @@ function workFiles(b){
     const row=shelter?1.95:u.load&&u!==lead?-1.68:1.95
     let best=Infinity
     for(const offset of pitSteps){
-      const dx=offset-.58*pit
+      const dx=side*(offset-.58*pit)
       if(Math.abs(dx)>1.45)continue
       for(const z of fleeing?escapeFiles:pitFiles){
         const x=u.x+dx
@@ -279,10 +287,7 @@ function arrange(b,t){
   }
   ranks(b)
   workFiles(b)
-  for(const u of units)if(!u.type&&u.side<0&&b.bases?.[1]?.mineX){
-    const p=formation.get(u)
-    p.ranked=true;p.slotX=u.x+.68*smooth((19.7-u.x)/3);p.slotZ=1.04
-  }
+  if(b.bases?.[1]?.mineX)workFiles(b,-1)
   for(let i=0;i<units.length;i++){
     const u=units[i],p=formation.get(u)
     const dt=clamp(t-p.time,0,.1)
@@ -379,6 +384,7 @@ function arrange(b,t){
     p.x=u.x+p.dx
     if(u.ram){p.x=u.x;p.z=u.z;continue}
     p.z=clamp(u.z*1.12*(1-.66*pit)+pit*1.12+p.dz,p.ranked?-2.2:-1.85,p.ranked?2.42:2.1)
+    if(p.lift){p.x=p.slotX;p.z=p.slotZ;p.dx=p.x-u.x;p.dz=p.z-u.z*1.12}
   }
 }
 
@@ -480,6 +486,17 @@ function gatehouse({b,draw,t,still},u){
     if(h>1.3&&travel>.18){
       for(const sign of sides)piece(0,c,a+travel*phase*.92+sign*travel*.62,yy+sign*h*.25*(1-travel),l+travel*.28,w,h*.5,d,r+travel*sign*1.48)
     }else piece(0,c,a+travel*phase*.76,yy,l+travel*.28,w,h,d,r+travel*phase*1.23)
+  }
+  if(u.post){
+    // A timber firing step beside the arch. The guard drops to the
+    // road for close combat and remains reachable throughout.
+    for(const dir of sides){
+      block(hide,-3.13+dir*.68,.66,1.35,.17,1.38,.54)
+      block(oak,-3.13+dir*.38,1.01,1.64,.132,.91,.14,dir*.80)
+    }
+    block(oak,-3.13,1.36,1.42,1.87,.21,1.04)
+    block(bronze,-3.13,1.43,1.97,1.89,.066,.059)
+    for(const dir of sides)piece(1,iron,-3.13+dir*.68,1.34,1.97,.095)
   }
   function standard(a,y,dir){
     piece(6,hide,a,y+.51,-.14,.056,1.44,.056)
@@ -854,7 +871,7 @@ function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const chosen=!b.result&&u===selected
   const log=!still&&u.side===1?logPosition(b):null
   const hop=blade&&won&&u.hp>u.max*.25?clamp((beat-.14)/.46):0
-  const jump=1.24*hop*(1-hop)+(log==null?0:.82*Math.max(0,1-((x-log)/1.88)**2))
+  const jump=(p.lift||0)+1.24*hop*(1-hop)+(log==null?0:.82*Math.max(0,1-((x-log)/1.88)**2))
   // The head moves independently when drawing, crouching or recoiling.
   p.headX=x+ca*s*headX*f
   p.headY=headY*f+jump

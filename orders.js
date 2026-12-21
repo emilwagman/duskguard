@@ -254,7 +254,7 @@ export function encounter(b,dt,add,power){
   if(mill)b.bases[1].scouted=!!hits&&!blocked
   let swords=0
   if(sortie&&hits&&!blocked){
-   const space=17-b.units.filter(u=>u.side<0).length
+   const space=17-b.units.filter(u=>u.side<0&&u.type).length
    swords=Math.max(0,Math.min(space,party,hits+1))
    for(let i=0;i<swords;i++){
     const u=add(-1,1,20+i*.32)

@@ -60,6 +60,10 @@ export function panCamera(read,write,reduced=false){
 
 // Keep the return cue and the tracking camera pointed at the same group.
 export function followPoint(b,width){
+ if(b.selected&&b.marked?.hp>0&&!b.result){
+  const gap=b.marked.x-b.selected.x
+  return b.selected.x+Math.sign(gap)*Math.min(Math.abs(gap)/2,width*.39)
+ }
  const home=companyFocus(b,width)
  if(b.stage===10&&!b.selected&&width<20&&mineOrder(b)!=null)return -15.6
  // Give the first enemy archer room to draw on narrow screens. Keep

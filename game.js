@@ -318,7 +318,7 @@ function guide(back,section=0){
  const pages=[
   [
    ['Start a company','Miners move up the road when the first seam runs out. After the second, they go home. Tap gold to compare returns or refund waiting troops. Keep swords in front of bows.'],
-   ['Red mine at Westford','The red gate pays 120 gold for its first Archer and 75 per Swordsman. Its miner brings back 34 per trip. Lead a Swordsman and tap the red miner to cut off deliveries. Both gates also earn gold over time.'],
+   ['Raiding a mine','In the first three battles, both gates pay for recruits. Tap a fighter, then a red miner to intercept a load. Scout the red gate to see training times. At the bridge and mill, an Archer guards the workers on Standard and Veteran. Extra patrols cost 195 gold. Both gates earn gold over time.'],
    ['Command the line','Tap Hold to stop. Drag Hold back onto the road to regroup at the flag. Fall back to the gate. During a raid this pauses mining and calls workers home. Hold or Attack sends them back to work. Flick to scout. Auto-return brings you back to combat after a quiet pause. Toggle it in Controls. Tap crossed swords on the map to see a fight, or the edge arrow to follow again. Blue and red bars show keep health after the first hit.'],
    ['Cape Guard','A line of three or more Archers without melee support can draw a charge. Queue any melee fighter before the countdown ends. If the Knight rides out, brace a Spearman on Hold.'],
    ['Tidehaven and Ash Ridge','On Standard and Veteran, four Archers without melee cover can draw a tower shield. Get a melee fighter into the first training slot within nine seconds. If the shield arrives, send two Swordsmen or throw a javelin.'],
@@ -1307,7 +1307,7 @@ function commitTap({unit,x,bell}){
   if(b.selected){
    lead('mark',b.units.indexOf(unit));banner('Pursuing '+name,1.3)
   }else{
-   const hint=!unit.type?'Stop deliveries to delay recruits':unit.pavise?'Break with a sword or javelin':unit.ram?'Use Knights to smash the ram':unit.woodsman?'Aim Long shot to fell him':['','Counter with bows','Close with swords','Counter with swords','Counter with spears'][unit.type]
+   const hint=unit.warden?'Guards the red miners':!unit.type?'Stop deliveries to delay recruits':unit.pavise?'Break with a sword or javelin':unit.ram?'Use Knights to smash the ram':unit.woodsman?'Aim Long shot to fell him':['','Counter with bows','Close with swords','Counter with swords','Counter with spears'][unit.type]
    banner(name+' · '+Math.ceil(unit.hp)+' HP · '+hint,2)
   }
  }else if(unit){
@@ -1513,9 +1513,10 @@ function hud(){
  const commander=b.stage===15&&b.units.find(u=>u.marshal)
  const counter=saltLine(b)
  const supply=!b.warning&&view.focus+view.width*.5>16&&b.redRecruit()
- const pay=supply&&(supply.training?'Red '+roster[supply.type][0].toLowerCase()+' in '+Math.ceil(supply.training)+'s':
+ const party=supply&&(roster[supply.type][0]+(supply.axe?' + axe':''))
+ const pay=supply&&(supply.training?'Red '+party.toLowerCase()+' in '+Math.ceil(supply.training)+'s':
   supply.waiting?'Red gate needs ◆ '+(supply.price-supply.gold):
-  'Red gate ◆ '+supply.gold+' · '+roster[supply.type][0]+' '+supply.price)
+  'Red ◆ '+supply.gold+' · '+party+' '+supply.price)
  const objective=fieldObjective(b)||(counter&&{label:counter.label,urgent:counter.need>0})||
   (!b.warning&&reloadLabel(b)?{label:reloadLabel(b)}:pay?{label:pay}:null)
  const level=$('#level')
@@ -1631,7 +1632,7 @@ function frame(now){
  if(name==='ore'){sound('pick');vibrate(17);burst('ore',x,z);continue}
  if(name==='redGold')continue
  if(name==='raided'){
-  if(!b.warning&&!b.result)banner(value?'Red shipment lost · Mine stopped':'Red mine stopped',2)
+  if(!b.warning&&!b.result&&!b.aim)banner(victim?'Red miners left · '+victim:value?'Red shipment lost · Mine stopped':'Red mine stopped',1.6)
   continue
  }
  if(name==='outcrop'||name==='spent'||name==='lastWave'){

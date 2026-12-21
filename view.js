@@ -265,8 +265,10 @@ export function finishScene(b,x){
  if(gate){shake=.18;burst(win===1?'victory':'defeat',gate.x,0,win)}
 }
 export function burst(name,x=focus,z=0,side=1,victim){
+ let lift=0
  if(victim){
   const at=actorPosition(victim)
+  lift=at.lift||0
   if(victim.contactAt===victim.flash&&victim.contactSide)side=victim.contactSide
   x=at.x+(victim.type===-1?1.38:.32)*side
   z=victim.type===-1?-1:at.z
@@ -295,7 +297,7 @@ export function burst(name,x=focus,z=0,side=1,victim){
  for(let j=0;j<n&&fx.length<235;j++){
   const ember=name==='ore'||name==='gold'||(!big&&name!=='fall'&&j%3!==0)
   const scale=big?10:name==='parry'?6:4
-  fx.push({x,y:big?3.4:name==='ore'?.38:name==='fall'?.39:1.21,z:z+.67,
+  fx.push({x,y:big?3.4:name==='ore'?.38:name==='fall'?.39:1.21+lift,z:z+.67,
    vx:(Math.random()-.5)*scale*1.6+(victim?side*(name==='block'||name==='parry'?1.9:-1.1):0),vy:Math.random()*scale+(name==='ore'?2:0),
    age:0,life:big?1.48:.14+Math.random()*.25,ember,
    c:ember?(j%2?0xffbe5d:0xfff0c2):[0x725742,0x776b5a,0xb7a58d][j%3]})
@@ -355,7 +357,7 @@ function aimGuide({selected,aim,result}){
  const start=from.x+(ranged?(Math.sign(to.x-from.x)||selected.side)*.59:0)
  const launch=from.throwHeight??from.bowHeight??1.47
  const dx=to.x-start,dz=z-from.z
- const apex=shotRise(dx,selected.type===2),land=signal?3.45:target?.type===-1?1.69:1.19
+ const apex=shotRise(dx,selected.type===2),land=signal?3.45:target?.type===-1?1.69:1.19+(to.lift||0)
  const count=clamp(Math.ceil(Math.hypot(dx,dz*.25)/.49),3,26)
  for(let i=1;i<count;i++){
   const p=i/count,x=start+dx*p
@@ -415,7 +417,7 @@ function projectiles(b,dt){
    }
    continue
   }
-  const launch=a.high?4.08:start.y,land=a.signal?3.45:a.to.type===-1?1.69:1.19
+  const launch=a.high?4.08:start.y,land=a.signal?3.45:a.to.type===-1?1.69:1.19+(goal.lift||0)
   const longbow=(a.aimed||a.quick||a.second)&&!a.javelin
   const apex=a.cover?1.32:a.high?.11*Math.abs(dx)+.05:shotRise(dx,longbow)
   if((longbow||a.javelin&&a.to.vanguard)&&!still){
@@ -545,7 +547,7 @@ function strikes(b){
   const p=actorPosition(u)
   if(Math.abs(p.x-focus)>width*.5+3)continue
   const f=u.boss?1.23:u.type===4?1.117:u.type===3?1.045:1
-  if(b.time-u.flash<.09)light(0xffdf8f,p.x,1.26*f,p.z+.8,1.03*f)
+  if(b.time-u.flash<.09)light(0xffdf8f,p.x,1.26*f+(p.lift||0),p.z+.8,1.03*f)
   trails.sample(b,u,p)
   const age=b.time-u.hit
   if(Number.isFinite(p.tipX)&&age>=0&&age<.095){
@@ -641,7 +643,7 @@ export function render(b,t,dt,after=0,shot=null){
  }else if(b.previewLine==null&&b.previewVolley==null&&follow&&(win||!b.shots.some(a=>a.aimed&&(ranged||a.javelin&&a.to?.vanguard)))){
   let goal=win?finalX:followPoint(b,width)
   // Keep the rearmost bow in the inner 60% even on a narrow phone.
-  if(!win&&b.selected?.type===2&&b.selected.x>0)
+  if(!win&&!b.marked&&b.selected?.type===2&&b.selected.x>0)
    goal=Math.min(goal,actorPosition(b.selected).x+width*.30)
   const followUp=!win&&b.selected?.axeBonus>b.time&&secondTarget(b)
   if(followUp){
