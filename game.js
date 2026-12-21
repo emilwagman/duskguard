@@ -685,6 +685,7 @@ function drawReview(dt){
 function resume(){panel.close();if(playing||shift)music(b.level)}
 function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||false,day=restore?.daily,fromMine=false){
  openingBow=null;lastWrite=0
+ $('#hud .deposit')?.remove()
  pan.cancel()
  accumulator=impactPause=0
  const challenge=day?daily(new Date(day)):null
@@ -766,6 +767,19 @@ function shiftAction(){
  sound('select');shiftHud()
 }
 $('#shift-action').onclick=shiftAction
+// Combine near-simultaneous deliveries before painting the same HUD slot.
+function deposit(value){
+ if(calm)return
+ const prev=$('#hud .deposit'),now=performance.now()
+ const label=document.createElement('span')
+ label.className='deposit'
+ label.amount=value+(prev&&now-prev.start<460?prev.amount:0)
+ label.start=now
+ label.textContent='+'+label.amount
+ prev?.remove()
+ $('#hud').append(label)
+ setTimeout(()=>label.remove(),900)
+}
 function shiftFrame(dt){
  shiftClock+=dt
  while(shiftClock>=1/30){
@@ -777,11 +791,7 @@ function shiftFrame(dt){
    if(name==='train')sound('select')
    if(name==='gold'){
     sound('pouch')
-    if(!calm){
-     const label=document.createElement('span')
-     label.className='deposit';label.textContent='+'+value
-     $('#hud').append(label);setTimeout(()=>label.remove(),900)
-    }
+    deposit(value)
    }
   }
   shiftHud()
@@ -1639,11 +1649,7 @@ function frame(now){
   if(!b.warning&&!b.aim&&!b.result)banner(name==='outcrop'?'Home seam empty · Miners moving up the road':name==='spent'?'Mines empty · Gate income continues':'Last enemy patrol',2.6)
   continue
  }
- if(name==='gold'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
- const label=document.createElement('span')
- label.className='deposit';label.textContent='+'+value
- $('#hud').append(label);setTimeout(()=>label.remove(),900)
- }
+ if(name==='gold')deposit(value)
  if(victim?.type===0&&victim.side===1&&!b.result&&!b.warning){
   if(name==='fall'){
    const crew=b.units.filter(u=>u.type===0&&u.side===1).length

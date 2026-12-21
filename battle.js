@@ -942,6 +942,9 @@ export function firstShift(b){
   if(phase!=='carry'&&phase!=='crew')return
   const cash=b.gold,earned=b.earned
   b.step(1/30)
+  // The apprentice takes a normal 2.4s work cycle, including his walk
+  // from the gate. This leaves time to plant his feet before he swings.
+  if(phase==='crew'&&b.events.some(e=>e[0]==='train'))b.units[1].cd=2.4-1/30
   // Keep the first three deposits exact. Normal tax income begins at muster.
   b.gold=cash+b.earned-earned
   if(phase==='carry'&&b.can(0))phase='miner'

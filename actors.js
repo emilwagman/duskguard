@@ -208,12 +208,31 @@ function workFiles(b,side=1){
   // At the gate he must be in front of the arch, not inside the tower.
   if(crew.length===1&&(side<0||b.stage===1)&&!b.camp&&!b.pageant){
     const u=crew[0],p=formation.get(u)
-    p.slotX=u.x-side*.68*smooth((side*u.x+19.7)/3)
+    const atRock=side===1?clamp(-u.z*.32,0,.52)*smooth(b.time/2):0
+    p.slotX=u.x-side*(.68-atRock)*smooth((side*u.x+19.7)/3)
     p.slotZ=1.04
     p.ranked=true
     return
   }
   if(crew.length<2)return
+  // Two workers shuttle past one another between the gate and the seam.
+  // Reserve the near track for the first miner. The second steps up to
+  // the rock once clear of the crossing, then returns by the back track.
+  if(side===1&&crew.length===2&&b.stage===1&&!b.camp&&!b.pageant&&b.order!==0&&
+     !b.units.some(v=>v.type&&v.hp>0&&v.x<b.mineX-.75)){
+    const [first,second]=crew
+    const gap=Math.abs(second.x-first.x)
+    const crossing=1-smooth((gap-.8)/1.85)
+    for(const u of crew){
+      const p=formation.get(u)
+      const pit=smooth((u.x-b.mineX+3.45)/3)
+      p.slotX=u.x-(.56+.32*u.z)*pit
+      p.track=true
+      p.slotZ=u===first?1.04+1.12*crossing:1.04-2.95*crossing*Math.max(smooth((u.x+20.1)/1.12),1-smooth((first.x+20)/.9))
+      p.ranked=true
+    }
+    return
+  }
   const raid=b.stage===1&&crew.length===4&&b.units.some(v=>v.side<0&&v.hp>0&&v.x<-12)
   const safe=b.stage===1&&crew.length===4&&b.sheltering?.()
   const lead=side===1?b.seam?.()||crew.find(u=>u.rich):b.marked||crew.find(u=>!u.moving&&!u.load)
@@ -253,6 +272,17 @@ function workFiles(b,side=1){
           const gap=Math.abs(q.slotX-x)
           if(fleeing&&v.side<0&&gap<1.38)cost+=Math.max(0,1.38-gap)*5
           if(v===lead&&gap<.81)cost+=1.2
+          // Check a quarter second ahead. Head-on workers need to choose
+          // their passing lane before their silhouettes touch.
+          if(b.stage===1&&side===1&&gap<3){
+            const direction=u.moving?(u.load||shelter?-1:1):0
+            const approach=direction-(v.moving?q.facing:0)
+            if((q.slotX-x)*approach>0){
+              const pass=Math.max(0,gap-.7*Math.abs(approach))
+              const clear=Math.hypot(pass,.25*(z-q.slotZ))
+              cost+=8*Math.max(0,1.04-clear)**2
+            }
+          }
           if(gap>1.5)continue
           const height=.25*(z-q.slotZ)+(v.type?.12:0)-(q.low?.32:0)
           const overlap=Math.max(0,1.06-Math.hypot(gap,height))
@@ -283,7 +313,7 @@ function arrange(b,t){
       p.order=order
     }
     p.ranked=false
-    if(!u.type)p.oreY=null
+    if(!u.type){p.oreY=null;p.track=false}
   }
   ranks(b)
   workFiles(b)
@@ -378,14 +408,20 @@ function arrange(b,t){
     // A formation change may shorten a step but never reverse the march.
     if(u.moving&&travel*adjust<0&&Math.abs(adjust)>Math.abs(travel)*.85)adjust=-travel*.85
     p.dx+=adjust
-    p.dz+=clamp((dz-p.dz)*speed,-slide*2.7,slide*2.7)
+    const across=clamp((dz-p.dz)*speed,-slide*2.7,slide*2.7)
+    p.dz+=across
+    if(!u.type&&dt>0){
+      const angle=p.track?Math.atan2(across,dt*3.4):0
+      p.bend=((p.bend||0)-angle)*Math.exp(-dt*13)+angle
+    }
     // Include rank separation in the stride to keep the support foot planted.
     // A charge is a long bound, not a walk played at six times speed.
     // Backward steps when shooting on retreat run the gait in reverse.
     const stride=u.charge!=null?2.36:u.passUntil>time?2.04:u.type===4?1.26:1.55
     if(p.placed&&(u.moving||shuffle)){
       const d=(u.x+p.dx-p.x)*p.facing
-      p.gait=(p.gait+d/stride+1)%1
+      const advance=p.track?Math.hypot(d,across*.52):d
+      p.gait=(p.gait+advance/stride+1)%1
       if(p.gait<0)p.gait++
     }
     p.stride=stride
@@ -756,7 +792,7 @@ function batteringRam({draw,b,still},u,p){
 function fighter({draw,b,t,selected,still,after=0,shot,light,portrait},u,p){
   const {x,z,phase}=p,k=u.type
   const working=k===0&&p.turn!=null&&!portrait&&!b.camp&&!b.pageant
-  const yaw=working?-Math.PI*p.turn:0
+  const yaw=working?-Math.PI*p.turn-(p.bend||0)*(1-2*p.turn):0
   const ca=Math.cos(yaw),sa=Math.sin(yaw),s=working?1:p.facing
   const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
