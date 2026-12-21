@@ -906,6 +906,11 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  b.units=b.units.filter(u=>{if(u.retired)return false;if(u.hp>0)return true;if(u.side<0&&!u.type&&red.purse!=null){
   b.events.push(['raided',u.x,u.z,u.load,b.units.filter(v=>v.side<0&&!v.type&&v.hp>0).length])
  }if(u.side>0)b.losses++;else b.kills++;b.events.push(["fall",u.x,u.z,u.side,u]);if(b.selected===u)b.selected=null;return false})
+ // Retire the recovery hint after this particular counterattack.
+ if(west&&red.guardsOut&&!red.sortie&&!b.units.some(u=>u.gateGuard)){
+  delete red.guardsOut
+  if(b.order===0)red.rallyUntil=b.time+6
+ }
  // Resolve the final blow before checking for victory. A single tick
  // of melee can cross both the rally threshold and zero gate health.
  if(stage===15&&!watch){

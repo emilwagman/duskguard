@@ -222,6 +222,23 @@ export function patrolPrompt(b){
  }
  return (need===2?'Woodsmen':'Shields')+' · '+action+' · '+seconds+'s'
 }
+// One instruction at a time for the counterattack. A spent volley
+// leaves the player free to use direct control or rally at home.
+export function guardReturn(b){
+ if(b.stage!==1||b.daily||b.watch||b.oath||b.result||b.selected||b.warning)return
+ const keep=b.bases[1]
+ if(!keep.guardsOut){
+  if(keep.rallyUntil>b.time&&b.order===0&&b.units.some(u=>u.side===1&&u.type&&u.hp>0))
+   return {order:2,label:'Guards defeated · Attack again'}
+  return
+ }
+ const guards=b.units.filter(u=>u.gateGuard&&u.hp>0)
+ if(!guards.length||b.gateReady())return
+ if(b.order===0){
+  if(!b.bases[0].spent)return {label:'Wait for the gold arrows'}
+ }else if(guards.some(u=>u.x<=1)&&!b.bases[0].spent)
+  return {order:0,label:'Fall back to draw guards closer'}
+}
 export function westfordCue(b){
  if(b.stage!==1||b.daily||b.watch||b.oath||b.result||b.selected||b.warning||b.order!==1||b.regroup)return
  const swords=b.units.filter(u=>u.side===1&&u.type===1&&u.hp>0)

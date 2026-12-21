@@ -270,9 +270,9 @@ export function encounter(b,dt,add,power){
    keep.spent=true
    if(blocked){keep.arrows=9;keep.reloadUntil=time+9}
    else if(hits&&!keep.empty){
-    swords=Math.min(3,Math.max(0,17-b.units.filter(u=>u.side<0).length))
+    swords=Math.min(4,Math.max(0,17-b.units.filter(u=>u.side<0).length))
     if(swords){
-     keep.sortie=swords
+     keep.sortie=swords;keep.guardsOut=true
      keep.exitAt=time+.4
     }
    }

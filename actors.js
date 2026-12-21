@@ -666,6 +666,21 @@ function gatehouse({b,draw,t,still},u){
   block(0x49443e,0,3.3,.52,3.12,.117,.59)
   block(masonry[2],0,3.414,.52,3.14,.104,.66)
   for(let j=-2;j<3;j++)if(hp>.34||j!==0)block(masonry[j+2],j*.57,3.67,.51,.32,.412,.48)
+  // Four watchmen peer through the four gaps. They duck behind
+  // the parapet in sequence as the horn calls them down to the gate.
+  if(s<0&&hp&&b.stage===1&&b.difficulty&&!b.daily&&!b.watch&&!b.oath&&!u.spent&&!u.empty){
+    for(let j=0;j<4;j++){
+      const duck=b.warning?smooth((2.8+j*.35-b.warning)/.42):0
+      if(duck>=1)continue
+      const dx=(j-1.5)*.57,dy=3.88+.024*Math.sin(wind*3+j*2)-duck*.89
+      piece(6,coat,dx,dy-.338,-.06,.53,.42,.49)
+      piece(1,0xffbc82,dx,dy,-.06,.424,.45,.44)
+      piece(0,0x331f1c,dx-.081,dy+.012,.15,.06,.073,.04)
+      piece(6,silver,dx,dy+.18,-.06,.49,.263,.51,0,.39)
+      piece(6,coat,dx,dy+.113,-.06,.504,.077,.518,0,.39)
+      piece(6,iron,dx,dy+.067,-.06,.564,.049,.551,0,.39)
+    }
+  }
   // One lit slit per worker behind the portcullis.
   if(inside)for(let j=0;j<4;j++){
     const dx=(j-1.5)*.49
@@ -748,7 +763,7 @@ function gatehouse({b,draw,t,still},u){
     if(u.quietUntil>b.time&&hp>.5)bar(draw,x,4.16,z+1.35,(u.quietUntil-b.time)/9,gilt,2.4,.106)
     if(u.reloadUntil>b.time&&!u.empty)bar(draw,x,4.14,z+1.35,(u.reloadUntil-b.time)/9,gilt,2.4,.106)
     if(u.silentUntil>b.time)bar(draw,x,4.14,z+1.35,(u.silentUntil-b.time)/6,gilt,2.4,.106)
-    const beamY=4.57
+    const beamY=s<0&&b.stage===1&&b.warning?5.06:4.57
     if(b.marked===u)for(const a of sides){
       piece(5,0x331811,a*.19,beamY+.54,1.14,.58,.21,.08,a*.58)
       piece(5,0xff7846,a*.19,beamY+.54,1.22,.49,.119,.06,a*.58)
