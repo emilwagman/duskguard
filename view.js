@@ -98,7 +98,7 @@ const light=(c,x,y,z,w,h=w)=>stamp(lights,c,x,y,z,w,h)
 const shadow=(x,z,w,d)=>stamp(shadows,0x211c23,x,.018,z,w,d,true)
 let quality=1,frames=0,elapsed=0
 export const canvas=R.domElement
-let width,height,focus=-15,follow=true,fx=[],shake=0,win=0
+let width,height,focus=-15,follow=true,fx=[],shake=0,win=0,finalX=0
 let allowShake=true
 export function cameraShake(value){allowShake=value}
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -222,6 +222,11 @@ function dust(x,z,y,size){
 function rain(x,z,dir,delay=0){
  for(let q=0;q<3&&salvo.length<90;q++)salvo.push({x:x+(q-1)*.47,z:z+q*.17,dir,age:-delay-.053*q})
 }
+export function finishScene(b,x){
+ win=b.result;finalX=x
+ const gate=b.bases.find(g=>g.hp<=0)
+ if(gate){shake=.18;burst(win===1?'victory':'defeat',gate.x,0,win)}
+}
 export function burst(name,x=focus,z=0,side=1,victim){
  if(victim){
   const at=actorPosition(victim)
@@ -229,7 +234,6 @@ export function burst(name,x=focus,z=0,side=1,victim){
   x=at.x+(victim.type===-1?1.38:.32)*side
   z=victim.type===-1?-1:at.z
  }
- if(name==='victory'||name==='defeat'){win=side;shake=.18}
  if(still)return
  if(name==='incoming'){
   // The main wave converges during the countdown. A few late shafts
@@ -520,7 +524,7 @@ function siege(b,t){
  }
 }
 const blueHour=new T.Color(0x9eafff),firstSun=new T.Color(0xffcc88)
-export function render(b,t,dt){
+export function render(b,t,dt,after=0){
  setRoad(b.level)
  if(b.level===5){
   const dawn=sunrise(b)
@@ -532,7 +536,7 @@ export function render(b,t,dt){
  if(!win&&ranged&&b.aim){
   focus=aimFocus(b.selected.x,focus,width,reach[b.selected.type],b.aim.clientX/canvas.clientWidth,dt)
  }else if(b.previewLine==null&&b.previewVolley==null&&follow&&(win||!ranged||!b.shots.some(a=>a.aimed))){
-  const goal=win?win*18:followPoint(b,width)
+  const goal=win?finalX:followPoint(b,width)
   focus+=(goal-focus)*(1-Math.exp(-dt*4.5))
  }
  const limit=Math.max(0,26-width/2)
@@ -556,7 +560,7 @@ export function render(b,t,dt){
   }
   frames=elapsed=0
  }
- const ctx={draw,b,t,focus,width,height,selected:b.selected,beginFighter,endFighter,light,still,quality}
+ const ctx={draw,b,t,focus,width,height,after,selected:b.result?null:b.selected,beginFighter,endFighter,light,still,quality}
  landscape(ctx)
  terrain({...ctx,t:still?0:t})
  weather(ctx)

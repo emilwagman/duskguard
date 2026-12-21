@@ -252,3 +252,14 @@ export function scoutReturn(){
   return true
  }
 }
+
+// A timed defense can finish anywhere on the road. Frame the surviving
+// company when neither gate fell, including the last seconds of a replay.
+export function finishFocus(b){
+ if(b.bases[0].hp<=0)return -18
+ if(b.bases[1].hp<=0)return 18
+ const survivors=b.units.filter(u=>u.hp>0&&u.side===1&&!u.nell)
+ const troops=survivors.filter(u=>u.type>0)
+ const line=(troops.length?troops:survivors).map(u=>u.x).sort((a,b)=>a-b)
+ return line[Math.floor(line.length/2)]??-18
+}

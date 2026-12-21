@@ -497,7 +497,7 @@ function batteringRam({draw,b,still},u,p){
  p.crown=2.98-z*.25
 }
 
-function fighter({draw,b,t,selected,still},u,p){
+function fighter({draw,b,t,selected,still,after=0},u,p){
   const {x,z,phase}=p,k=u.type,s=p.facing
   const arms=insignia(b,u.side)
   const {coat,silk}=arms||team(u.side),{ink}=team(u.side)
@@ -516,8 +516,17 @@ function fighter({draw,b,t,selected,still},u,p){
   const style=Math.round(phase/2.39)%4
   const hair=axe?0x9b3b14:[0x3c2119,0x94421e,0x281e1a,0x784121][style]
   const f=(u.marshal?1.35:u.boss?1.23:axe?1.145:heavy?1.117:guard?1.058:miner?.962:1)*(1+.018*Math.sin(phase*4))
-  const elapsed=b.time-(u.hit??-10),wounded=b.time-(u.flash??-10)
-  const blocked=b.time-(u.blocked??-10)
+  // The simulation stops at the result. Finish the stroke on a separate
+  // clock, then let the cheer spread across the line in uneven beats.
+  const end=b.result?(still?1:after):0
+  const settle=smooth(end/.33)
+  const beat=end-.15-.18*(.5+.5*Math.sin(phase*1.7))
+  const won=b.result===u.side
+  const cheer=won?smooth(beat/.3):0
+  const slump=won?0:smooth(beat/.52)
+  const pump=cheer*(.81+.19*Math.cos((beat-.3)*10+phase*.18))
+  const elapsed=b.time+end-(u.hit??-10),wounded=b.time+end-(u.flash??-10)
+  const blocked=b.time+end-(u.blocked??-10)
   const parry=(1-smooth((blocked-.055)/.244))*(.82+.18*smooth(blocked/.055))
   const recoil=(1-smooth((wounded-.046)/.244))*(.44+.56*smooth(wounded/.046))
   const incoming=u.contactAt===u.flash&&u.contactSide||u.side
@@ -531,18 +540,18 @@ function fighter({draw,b,t,selected,still},u,p){
   const charge=winding?clamp((b.time-u.windAt)/(u.impactAt-u.windAt)):0
   const aimed=b.selected===u&&b.aim
   const bound=u.charge!=null
-  const driven=b.time-(u.directAt??-10)
+  const driven=b.time+end-(u.directAt??-10)
   const thrown=guard&&driven>=0&&driven<.52
   const release=u.overhead?.84:axe?.67:heavy?.48:guard?.54:.42
   const drive=clamp((charge-release)/(1-release))
   const cut=drive*drive*(2-drive)
   const anticipation=smooth(charge/(u.overhead?.42:release))
   const finish=bound?1-smooth(Math.abs(u.charge-u.x)/1.44):0
-  const wind=bound?1-finish:aimed?1:anticipation*(1-cut)
+  const wind=(1-settle)*(bound?1-finish:aimed?1:anticipation*(1-cut))
   const special=u.special>6.48
   const follow=heavy?.155:guard?.1:.095
   const recover=heavy?.69:guard?.45:.38
-  const hit=bound?finish:aimed?0:winding?cut:1-smooth((elapsed-follow)/(recover-follow))
+  const hit=(1-settle)*(bound?finish:aimed?0:winding?cut:1-smooth((elapsed-follow)/(recover-follow)))
   const sweep=winding||bound||aimed?0:hit*smooth(elapsed/follow)
   // Catch the sword high, then extend the wrist into the counter.
   const counter=blade&&driven<.32&&(u.directAt===u.thrustAt||u.counterUntil!=null&&u.directAt===u.blocked)
@@ -566,7 +575,7 @@ function fighter({draw,b,t,selected,still},u,p){
   const effort=melee?hit*(1-.45*p.brace):0
   const skin=phase%3<1?0xd39161:0xffbc83,hand=armored?iron:skin
   const plate=u.boss?brass:heavy?0x919ba7:steel,trim=u.boss||armor>=2?gilt:edge,cloth=blade||ranger?silk:coat
-  const {pace,gait,brace}=p
+  const {gait}=p,pace=p.pace*(1-settle),brace=p.brace*(1-settle)
   const step=Math.cos(tau*gait)*pace
   const breath=Math.sin(t*3.1+phase)
   // Once safe, the miner turns to the archer and tips his cap.
@@ -578,7 +587,7 @@ function fighter({draw,b,t,selected,still},u,p){
   // even when a short walk leaves less than a full swing at the seam.
   const stroke=u.cd>0?Math.PI/2+(.29-u.cd)*6.8:b.time*6.8+phase
   const swing=u.digAt!=null&&!u.load?(b.time-u.digAt)/.4:-1
-  const dig=swing>=0?smooth((swing-.29)/.48):mining?(1+Math.sin(stroke))*.5:0
+  const dig=(1-settle)*(swing>=0?smooth((swing-.29)/.48):mining?(1+Math.sin(stroke))*.5:0)
   const distance=clamp((p.reach??u.range??0)/f-(guard?1.8:heavy?2.1:1.3),-.22,.35)
   const shift=melee?hit*(.133+.16*distance)-wind*.089-.085*parry-.13*stagger:0
   const strideOut=Math.max(0,extension)
@@ -588,14 +597,15 @@ function fighter({draw,b,t,selected,still},u,p){
   const pass=still||u.duckAt==null?-2:b.time-u.duckAt
   const duck=smooth((pass+.095)/.144)*(1-smooth((pass-.13)/.34))
   const crouch=ranger?p.crouch||0:duck
-  const torso=.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
+  const torso=.26*slump-.084*pump+.21*duck+nodDown*.18+(u.passUntil>b.time&&u.moving?.15:0)+.22*stagger+(bound?.109:0)+pace*(heavy?.134:.097)+dig*.34+lunge-wind*(guard?.055:ranger?.036:.131)+.156*strideOut-shove*.221-.046*parry+(miner?.079:0)
   const lean=hipX+torso
-  const bob=-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
-  const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=.051+lean-.084*shove,headY=1.982+bob-.042*damage-.068*stagger
+  const bob=.075*pump-.21*slump-.32*crouch-.13*nodDown-.339*stagger-.075*brace+.017*breath-.059*Math.cos(2*tau*gait)*pace-.183*dig-.094*hit-.071*damage-(heavy?.117:.046)*wind-.064*parry
+  const shoulder=1.575+bob,hips=.978+bob*.63-.12*crouch,headX=.107*slump+.051+lean-.084*shove,headY=1.982-.116*slump+bob-.042*damage-.068*stagger
   const heft=axe?1.24:heavy?1.27:guard?1.115:1
-  const chosen=u===selected
+  const chosen=!b.result&&u===selected
   const log=!still&&u.side===1?logPosition(b):null
-  const jump=log==null?0:.82*Math.max(0,1-((x-log)/1.88)**2)
+  const hop=blade&&won&&u.hp>u.max*.25?clamp((beat-.14)/.46):0
+  const jump=1.24*hop*(1-hop)+(log==null?0:.82*Math.max(0,1-((x-log)/1.88)**2))
   function part(i,c,a,y,l,w,h=w,d=w,r=0,turn=0){
     draw(i,c,x+s*a*f,y*f+(i===5?0:jump),z+l*f,w*f,h*f,d*f,r*s,turn*s)
   }
@@ -797,16 +807,17 @@ function fighter({draw,b,t,selected,still},u,p){
   const extend=guard?.16:heavy?.062:stab?.216:.115
   const reach=extend+.21*distance
   const overhead=heavy&&(u.overhead||u.rushing)?wind:0
-  const gx=.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
-  const gy=-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
-  const angle=miner?(mining?-.27+2.52*dig:.411):
+  const gx=(blade?.098:.024)*pump+.18*lift+.427+.054*thrust+.31*Math.min(0,extension)+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
+  const gy=(heavy||axe||miner?.73:.90)*pump-.153*slump-.25*lift+1.169+.008*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
+  const grip=miner?(mining?-.27+2.52*dig:.411):
     counter?.69+.87*thrust:blade?1.57*lift+.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
     guard?.557+.536*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
+  const angle=grip+((guard?1.68:2.31)-grip)*slump+((guard?.1:.24)-grip)*pump
   const dx=Math.sin(angle),dy=Math.cos(angle)
-  const drawstring=aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045)
-  const raised=aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit
-  const bowX=.553+lean+.153*raised-.064*sweep,bowY=shoulder+.119*crouch-.211+.229*raised
+  const drawstring=(1-settle)*(aimed?smooth(aimed.pull??1):winding?smooth(charge/.89):1-smooth(elapsed/.045))
+  const raised=(1-settle)*(aimed?smooth((aimed.pull??1)*1.6):winding?smooth(charge/.57):hit)
+  const bowX=.553+lean+.153*raised-.064*sweep,bowY=shoulder+.57*pump-.19*slump+.119*crouch-.211+.229*raised
   const nock=bowX-.244-drawstring*.471
   function arm(a,hx,hy){
     const l=a*.269
@@ -836,7 +847,7 @@ function fighter({draw,b,t,selected,still},u,p){
     }
   }
   const shieldX=lean+.334+.282*bash-.091*damage+.171*brace+(.22-.115*brace)*parry-.091*sweep
-  const shieldY=shoulder-.233+.118*damage+.353*brace+(.345-.28*brace)*parry
+  const shieldY=shoulder+.29*pump-.16*slump-.233+.118*damage+.353*brace+(.345-.28*brace)*parry
   if(guard){
     arm(-1,gx,gy)
     arm(1,shieldX,shieldY)
@@ -1121,5 +1132,5 @@ export function actors(context){
       context.draw(5,0xfff8b8,x-.06,y+.117,p.z+.15,.17,.17,.045,Math.PI/4)
     }
   }
-  if(!context.portrait)indicators(context,visible)
+  if(!context.portrait&&!b.result)indicators(context,visible)
 }

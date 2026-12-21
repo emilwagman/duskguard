@@ -9,7 +9,7 @@ import {hint as terrainHint,logTargets} from './terrainRules.js'
 import {recorder,rehearse} from './review.js'
 import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
-import {scoutReturn,followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
+import {finishFocus,scoutReturn,followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
 import {winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
@@ -17,7 +17,7 @@ import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
 import {battle,roster,stages,troopName} from './battle.js'
 import {raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
-import {renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
+import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
 import {unlock,sound,music,mute,mix} from './audio.js'
 const $=s=>document.querySelector(s),panel=$('#panel'),map=$('#atlas')
@@ -460,10 +460,10 @@ function drawReview(dt){
  const foe=Math.min(18,...state.units.filter(u=>u.side<0).map(u=>u.x))
  if(r.highlight&&tick>r.highlight.tick+49)r.highlight=null
  const event=r.highlight||r.moments.find(m=>tick>=m.tick&&tick<=m.tick+40)
- scout(r.highlight?.x??state.selected?.x??(front+Math.min(front+7,foe))*.5)
+ scout(state.result?finishFocus(state):r.highlight?.x??state.selected?.x??(front+Math.min(front+7,foe))*.5)
  $('#log-info').textContent=clock(state.time)+' / '+clock(b.time)+'  ·  '+['Fall back','Hold','Attack'][state.order]+'  ·  ◆ '+Math.floor(state.gold)
  $('#log-line').textContent=event?(tick<event.tick?'Coming up · ':'')+event.label:troops.length+' fighters  ·  '+state.losses+' lost  ·  '+state.kills+' defeated'
- render(state,state.time+r.tail,dt*r.rate)
+ render(state,state.time+r.tail,dt*r.rate,r.tail)
 }
 function resume(){panel.close();if(playing)music(b.level)}
 function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||false,day=restore?.daily){
@@ -498,7 +498,7 @@ function finish(){
  music(0);track();ending=1.35;$('#hud').inert=true;banner('',0)
  const win=b.result===1
  if(b.bases.some(u=>u.hp<=0))sound('breach')
- vibrate(win?[14,55,18]:36);sound(win?'victory':'defeat');burst(win?'victory':'defeat',win?21:-21,0,win?1:-1)
+ vibrate(win?[14,55,18]:36);sound(win?'victory':'defeat');finishScene(b,finishFocus(b))
  if(b.daily){
   if(win){
    save.raids??={}
@@ -1222,7 +1222,7 @@ function frame(now){
  const speedLabel=b.aim?'Aim':pace===rate?rate+'×':'2×↓'
  if(speed.textContent!==speedLabel)speed.textContent=speedLabel
  sceneTime+=dt*pace
- render(b,sceneTime,dt)
+ render(b,sceneTime,dt,b.result?1.35-ending:0)
  if(now>=next){hud();next=now+95}
 }
 let camp,campSize=-1,campTime=0,campLast=0
