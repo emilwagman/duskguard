@@ -196,26 +196,8 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel:has(.raid-art) p{font-size:13px;margin:4px auto}
  #panel:has(.raid-art) .row{margin-top:4px}
 }
-@media(orientation:landscape) and (max-height:490px) {
- #panel:has(.forge-layout){width:min(97vw,900px);padding:13px 15px}
- .forge-layout{display:grid;grid-template-columns:1fr 1.15fr;column-gap:18px;align-items:center}
- .forge-layout .perks{grid-row:1/3;grid-column:1}
- .forge-layout .forge-actions{grid-column:2}
- #panel .forge-layout .wide{padding:4px 8px;gap:6px;margin:6px 0;min-height:54px;font-size:12px}
- #panel .forge-layout .wide strong{font-size:15px}
- #panel .forge-layout .portrait{height:42px;width:47px}
- #panel .forge-layout button{padding:4px 9px;min-height:38px;font-size:14px}
- #panel .forge-layout h1{margin:2px auto}
- #panel .forge-layout h1::after{display:none}
- #panel .forge-layout p{font-size:13px;margin:3px auto}
- #panel .forge-layout .row{margin-top:5px}
- #panel .forge-layout #download{padding:6px 0 0;font-size:12px}
-}
+
 @media(orientation:landscape) and (max-height:300px){
- #panel .forge-layout>div:first-child p,#panel .forge-layout>div:first-child small{display:none}
- #panel .forge-layout h1{font-size:20px;display:inline;margin-right:10px}
- #panel .forge-layout button{font-size:13px;padding:4px 6px}
- #panel .forge-layout .wide{margin:3px auto}
  #panel:has(.stats) h1::after{display:none}
  #panel:has(.stats) p{font-size:13px;margin:4px auto}
  #panel:has(.stats) .stats{margin:3px auto;padding:4px 0}
@@ -287,7 +269,6 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #review button{padding:5px;min-width:36px;font:700 13px Georgia,serif}
  #review input{margin:0}
 }
-#panel .forge-layout .arms-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:3px 12px;color:#ffdd9a}
 #panel .arms-link svg{width:20px;height:24px}
 #panel:has(.armory){width:min(96vw,710px);padding:16px}
 #panel .armory>div{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px auto}
@@ -311,7 +292,6 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel .armory>div button{gap:2px;font-size:14px;padding:4px 2px}
  #panel .armory svg{height:clamp(25px,11vh,48px)}
  #panel .armory #done{padding:5px 20px;min-height:34px}
- #panel .forge-layout h1{display:inline-block;margin-right:8px;vertical-align:middle}
 }
 @media(max-height:310px) and (orientation:landscape){
  #panel .armory p{display:none}
@@ -375,46 +355,6 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel .fieldbook .book-head button{width:72px;padding-inline:0}
  #panel .fieldbook .wide{padding-block:3px}
  #panel .fieldbook .portrait{height:42px;width:42px}
-}
-#panel:has(.war-table){width:min(94vw,640px);padding:clamp(12px,2.4vw,25px)}
-.war-table header{display:flex;align-items:center;justify-content:space-between}
-#panel .war-table h1{font-size:clamp(23px,5vw,36px);margin:0}
-#panel .war-table h1:after{display:none}
-.advisers{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:14px 0}
-#panel .advisers button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;--medal:clamp(44px,13vw,74px);font-size:16px}
-#panel .advisers button[aria-pressed=true]{background:#315b83;color:#ffe09f;box-shadow:none}
-#panel .advisers small{font:600 11px system-ui;letter-spacing:0;text-transform:none}
-.advisers .unknown .portrait-medal{filter:grayscale(1);opacity:.55}
-.war-table h2{color:#f4ce88;font:700 23px Georgia,serif;margin:3px}
-#panel .war-table p{font-size:15px;line-height:1.35;margin:8px 0}
-.war-table footer{border-top:1px solid #d5b27569;padding-top:10px;margin-top:12px;color:#c7cdd6;font:13px/1.35 system-ui}
-@media (orientation:landscape) and (max-height:490px){
- #panel:has(.war-table){width:min(97vw,860px);padding:9px 14px}
- .war-table{display:grid;grid-template-columns:36% 1fr;gap:6px 16px}
- .war-table header,.war-table footer{grid-column:1/-1}
- .advisers{grid-template-columns:1fr 1fr;margin:0}
- #panel .advisers button{--medal:clamp(28px,11dvh,52px);font-size:14px;padding:4px;gap:2px}
- #panel .war-table article{align-self:center}
- #panel .war-table p{font-size:14px;margin:5px auto;line-height:1.2}
- #panel .war-table h2{font-size:20px}
- .war-table footer{font-size:12px;margin:0;padding:4px 0 0}
- #panel .war-table .row{margin-top:5px}
- #panel .war-table button{padding:5px 9px;min-height:36px;font-size:14px}
-}
-@media(orientation:landscape) and (max-height:490px){
- #panel .forge-layout>div:first-child small{display:none}
- #panel .forge-layout>div:first-child>b{display:block;font-size:14px}
- #panel .forge-layout .arms-link{font-size:14px;padding:4px 8px;vertical-align:middle}
-}
-@media(orientation:landscape) and (max-height:305px){
- #panel .war-table h1{font-size:21px}
- .war-table{gap:4px 12px}
- #panel .war-table p{font-size:13px;line-height:1.15;margin:4px 0}
- .war-table footer{font-size:11px;line-height:1.2}
- #panel .war-table small{font-size:11px;line-height:1.1}
- #panel .war-table button{min-height:33px;padding:3px 6px}
- #panel .forge-layout .arms-link{padding:3px 6px;font-size:13px}
- #panel .forge-layout .arms-link svg{display:none}
 }
 #first-light{position:fixed;inset:0;color:#ffe9b6;text-shadow:0 2px 6px #000;z-index:5;background:linear-gradient(#0b101ccc,transparent 28% 66%,#060814ed);pointer-events:auto}
 #first-light>div{display:flex;justify-content:space-between;align-items:center;margin:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
@@ -485,29 +425,9 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
  #panel #lineup button{padding-inline:6px;font-size:14px}
  #panel #lineup button:last-child{min-width:64px}
 }
-@media(max-width:420px) and (orientation:portrait){
- #panel:has(.forge-layout){padding:12px;width:96vw}
- #panel .forge-layout .wide{padding:5px 7px;gap:6px;font-size:12px;line-height:1.22}
- #panel .forge-layout .wide strong{font-size:15px}
- #panel .forge-layout .portrait{width:44px;height:40px}
- #panel .forge-layout p{font-size:13px;margin:6px auto}
- #panel .forge-layout .row{gap:4px;margin-top:5px}
- #panel .forge-layout button{padding:5px 8px;min-height:42px;font-size:14px}
- #panel .forge-layout h1{font-size:22px;margin:2px auto}
- #panel .forge-layout h1:after{display:none}
-}
-@media(max-width:420px) and (orientation:portrait){
- #panel .forge-layout .row{flex-wrap:nowrap}
- #panel .forge-layout .row button{padding-inline:4px;flex:auto;min-width:0;font-size:13px}
-}
-@media(max-width:420px) and (orientation:portrait) and (max-height:620px){
- #panel .forge-layout>div:first-child small{display:none}
- #panel .forge-layout>div:first-child p{font-size:12px}
- #panel .forge-layout .forge-actions p{font-size:12px}
- #panel .forge-layout .arms-link{font-size:13px;padding:3px 6px}
- #panel .forge-layout h1{display:inline-block;vertical-align:middle;margin-right:4px;font-size:19px}
- #panel .forge-layout .arms-link svg{display:none}
-}
+
+
+
 #hud #keep-alert{
  position:absolute;top:calc(var(--top) + 10px);left:0;width:54px;height:46px;
  padding:3px 0;background:#933822;color:#ffe7ad;
@@ -644,37 +564,48 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
 }
 #review #rehearsal button[hidden]{display:none}
 
-/* The two fittings use the same camera and equipment as the company. */
-#panel:has(.fitting){width:min(96vw,865px);padding:clamp(10px,2vw,20px)}
-.fitting{display:grid;grid-template-columns:1.04fr 1fr;gap:16px;align-items:center}
-.gear-pair,.gear-details header,.gear-details nav,.gear-details footer,.gear-details .sample{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.gear-pair figure{margin:0;flex:1;min-width:0;background:#0d1626;border:1px solid #85704e;overflow:hidden;border-radius:6px}
-.gear-pair figure+figure{border-color:#f6cb70}
-.gear-pair canvas{width:100%;height:min(33vw,47dvh,230px);display:block}
-.gear-pair figcaption{padding:9px 0;font:700 clamp(13px,1.9vw,17px) Georgia,serif;color:#ffebbe}
-#panel .gear-pair small{display:block;color:#b8c5d8;font:600 11px system-ui;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px}
-#panel .gear-pair figure+figure small{color:#ffd47d}
-#panel .gear-details h1{font-size:24px;margin:0}
-#panel .gear-details h1:after{display:none}
-#panel .gear-details button{font-size:15px;min-height:44px;padding:5px 10px}
-#panel .gear-details nav{margin:10px 0}
-#panel .gear-details nav button{flex:1;align-self:stretch;padding:6px 4px;font-size:14px;line-height:1.16}
-#panel .gear-details nav [aria-pressed=true]{color:#ffe09f;background:#315b83;border-color:#ffd17b}
-.gear-details .sample{border-block:1px solid #cfad6f56;padding:9px 0;color:#e3ddcf;font-size:14px}
-.gear-details .sample strong{display:block;text-align:right;font-size:18px;color:#ffdc91}
-#panel .gear-details p{font-size:14px;margin:8px 0}
-#panel .gear-details footer button{flex:1}
-@media(max-aspect-ratio:6/5),(max-width:615px) and (min-height:485px){
- #panel:has(.fitting){width:min(96vw,445px)}
- .fitting{grid-template-columns:1fr;gap:10px}
- .gear-pair canvas{height:min(43vw,29dvh,205px)}
+#panel:has(.workshop){
+ width:min(92vw,368px);padding:20px 16px 16px;background:#141f2e;border-radius:20px
 }
-@media(max-height:380px){
- #panel:has(.fitting){padding:9px}
- .fitting{gap:10px;grid-template-columns:1fr 1.2fr}
- #panel .gear-details button,#panel .gear-details nav button{font-size:13px;padding:4px;min-height:39px}
- #panel .gear-details nav,#panel .gear-details p{margin:5px 0}
- .gear-details .sample{padding:4px 0}
+#panel .workshop{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;color:#f8f3e8;font:500 16px/1.35 system-ui;text-shadow:none}
+#panel .workshop h2{margin:0 0 6px;outline:none;font:650 24px/1.2 system-ui;letter-spacing:-.03em}
+#panel .workshop p{margin:0 0 9px;text-wrap:balance;color:#cedaea;font:450 15px/1.4 system-ui}
+#panel .workshop button{
+ background:#223146;color:#f8f3e8;min-height:48px;border-radius:10px;font:580 16px/1.2 system-ui;
+ padding:8px;letter-spacing:0;text-shadow:none;box-shadow:none
+}
+#panel .workshop .primary{background:#efc575;color:#251e15}
+#panel .workshop button[aria-pressed=true]{background:#315b83}
+#panel .workshop button:active{filter:brightness(1.18)}
+#panel .workshop small{display:block;color:#cad7e7;font:450 14px/1.3 system-ui;text-transform:none;letter-spacing:0;margin-top:3px}
+#panel .workshop .gear-track{display:grid;grid-template-columns:22% 1fr auto;text-align:left;align-items:center;gap:8px;padding:8px 12px 8px 4px;overflow:hidden}
+.gear-track canvas{width:100%;height:auto;aspect-ratio:1.16}
+.gear-track .rank{font-size:14px;color:#efc575}
+#panel .workshop #download{padding:10px;color:#cad7e7}
+.gear-pair{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.gear-pair figure{margin:0;min-width:0;background:#223146;overflow:hidden;border-radius:10px}
+.gear-pair canvas{width:100%;height:min(42vw,28dvh,180px);display:block}
+.gear-pair figcaption{padding:9px 2px;color:#cad7e7;font:450 13px/1.4 system-ui}
+.gear-pair strong{display:block;color:#fff4db;font:600 15px/1.3 system-ui;margin:2px 0}
+.gear-pair figure+figure strong{color:#efc575}
+.gear-choice{display:grid;gap:8px}
+.gear-choice .sample{align-self:center}
+#panel .gear-choice #role{padding:6px 20px;min-height:44px}
+@media(max-height:610px),(max-width:350px){
+ #panel:has(.workshop){padding:14px 12px}
+ #panel .workshop,.gear-choice{gap:6px}
+ #panel .workshop button{min-height:44px;font-size:15px}
+ #panel .workshop small,.gear-track .rank{font-size:12px}
+ #panel .workshop p{font-size:14px;margin-bottom:4px}
+ .gear-pair strong{font-size:13px}
+ .gear-pair figcaption{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:490px){
+ #panel:has(.gear-pair){width:min(96vw,760px)}
+ #panel .workshop:has(.gear-pair){grid-template-columns:1.2fr 1fr;column-gap:12px;align-items:center}
+ .gear-pair{grid-row:1/3}
+ .gear-pair canvas{height:min(25vw,48dvh)}
+ #panel .workshop .gear-track{grid-template-columns:48px 1fr auto;padding:3px 10px}
 }
 #yard[data-earned] #new-troop{background:#284438}
 #yard[data-earned] #new-troop small{color:#ffdc81}

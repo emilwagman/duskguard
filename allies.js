@@ -3,7 +3,7 @@
 export const allies=[
  {name:'Edric',place:'Windmill Hill',skill:'Quick draw',uses:3,
   story:'The mill feeds the widows of the west. Edric sends his best fletchers to your camp.',
-  tip:'Land a Long shot to recover 3 seconds of skill time.'},
+  tip:'Hit with Long shot to use your next skill 3 seconds sooner.'},
  {name:'Maud',place:'North Pass',skill:'Field dressings',uses:3,
   story:'The last sleigh made it over the pass. Maud’s surgeons stayed behind to march with you.',
   tip:'A timed melee parry restores up to 40 health to the fighter who blocked.'},

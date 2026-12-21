@@ -147,3 +147,13 @@ export function fitting(cleared,arms,perks,track,type){
  })
  return {type,limit,full,pair}
 }
+
+// An upgrade is quoted against one rank. Check it again before spending.
+export function forgePoints({cleared,perks}){
+ return Math.floor(cleared/3)-perks.reduce((total,n)=>total+n,0)
+}
+export function equipRank(save,track,rank){
+ if(!Number.isInteger(track)||track<0||track>2||rank!==save.perks[track]||rank>=3||forgePoints(save)<1)return false
+ save.perks=save.perks.map((v,i)=>v+Number(i===track))
+ return true
+}

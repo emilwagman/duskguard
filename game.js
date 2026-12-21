@@ -16,7 +16,7 @@ import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport,saltLine} from './hud.js'
 import {battle,firstShift,volleyCenter,minerLoad,mineReport,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
-import {fitting,equipment,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
+import {fitting,forgePoints,equipRank,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
 import {atlas,milestones} from './atlas.js'
 import {unlock,sound,music,mute,mix} from './audio.js'
@@ -37,7 +37,7 @@ let current=Math.min(stages.length,save.cleared+1)
 const clock=s=>{const whole=Math.floor(s+1e-8);return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0')}
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
 let accumulator=0,impactPause=0
-const points=()=>Math.floor(save.cleared/3)-save.perks.reduce((a,v)=>a+v,0)
+const points=()=>forgePoints(save)
 const slots=checkpoints(save.cleared)
 let shift=null,shiftClock=0,lastWrite=0
 function saveBattle(){
@@ -128,70 +128,130 @@ function campaign(){
  if(!map.open)map.showModal()
 }
 map.oncancel=e=>{e.preventDefault();if(visible&&b&&!b.result){map.close();document.body.classList.add("fighting");if(playing)music(b.level)}}
-panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".battle-report")){results();return}if(panel.querySelector(".controls-menu"))music(0);if(map.open||splash.open)panel.close();else if(!visible)title();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
+panel.oncancel=e=>{e.preventDefault();if(panel.querySelector(".workshop")){panel.querySelector("#cancel,#back,#done").click();return}if(panel.querySelector(".battle-report")){results();return}if(panel.querySelector(".controls-menu"))music(0);if(map.open||splash.open)panel.close();else if(!visible)title();else if(b?.result){if(b.daily||b.watch)title();else campaign()}else resume()}
 let fittingView
-function fitGear(track,back=forge,type=track===2?2:1){
+const gearNames=['Mining','Armor','Weapons']
+const gearUnits=['gold per load','health','damage']
+const pointLabel=n=>n+' forge point'+(n===1?'':'s')
+function pointHint(){
+ if(points())return pointLabel(points())+' available'
+ const next=Math.floor(save.cleared/3)*3+2
+ return stages[next]?'Win '+stages[next][0]+' for a forge point.':'All forge points spent.'
+}
+function gearPage(title,content,items){
+ buttons('<section class="workshop"><h2 tabindex="-1">'+title+'</h2>'+content+'</section>',items)
+ panel.querySelector('h2').focus({preventScroll:true})
+}
+function fitGear(track,back,type=track===2?2:1){
  const {pair,full,limit,type:role}=fitting(save.cleared,armsIndex(),save.perks,track,type)
- const [left,right]=pair,can=!full&&points()>0
- const actions={back,role:()=>fitGear(track,back,role+1<limit?role+1:1)}
- const tabs=equipment.map(([label],i)=>{
-  actions['track'+i]=()=>fitGear(i,back)
-  return '<button id="track'+i+'" aria-pressed="'+(i===track)+'">'+label+'</button>'
+ const [left,right]=pair
+ for(const item of pair)item.scene.feather=!!save.feather
+ const figures=pair.map(({name,value},i)=>{
+  const label=full?(i?'Equipped':'Original'):(i?'Upgrade':'Equipped')
+  return '<figure><canvas aria-hidden="true"></canvas><figcaption>'+label+'<strong>'+name+'</strong>'+(track===1?Math.ceil(value):value)+' '+gearUnits[track]+'</figcaption></figure>'
  }).join('')
- const figures=pair.map(({name},i)=>'<figure><canvas aria-hidden="true"></canvas><figcaption><small>'+(full?(i?'Equipped':'Original'):(i?'Next rank':'Equipped'))+'</small>'+name+'</figcaption></figure>').join('')
- const sample=role&&limit>2?'<button id="role" aria-label="Show next troop">'+roster[role][0]+' ›</button>':'<b>'+roster[role][0]+'</b>'
- const stat=['First miner · Gold per load','Health','Damage per hit'][track]
- const detail=['Every miner earns 1.5 more gold per load.','Your whole company gains 4% of base health.','All fighters gain 4% of base damage.'][track]
- const cost=can?'<button class="primary" id="equip">Equip · ◆ 1</button>':''
- const info=full?'Fully upgraded':points()?'◆ '+points()+' available':save.cleared===15?'Reassign points in the Forge':'Next point · '+stages[Math.floor(save.cleared/3)*3+2][0]
- actions.equip=()=>{
-  if(!can||points()<1||save.perks[track]!==left.rank)return
-  save.perks=[...right.scene.perks]
-  persist();sound('upgrade');vibrate(20);back()
- }
- buttons('<section class="fitting"><div class="gear-pair">'+figures+'</div><div class="gear-details"><header><h1>Forge</h1><small>'+info+'</small></header><nav>'+tabs+'</nav><div class="sample">'+sample+'<span>'+stat+'<strong>'+left.value+' → '+right.value+'</strong></span></div><p>'+(full?'All three ranks equipped.':detail)+'</p><footer><button id="back">'+(back===forge?'Back':'Later')+'</button>'+cost+'</footer></div></section>',actions)
+ const sample=role&&limit>2?'<button id="role" aria-label="Preview next troop after '+roster[role][0]+'">'+roster[role][0]+' ›</button>':role?'Swordsman':'First miner'
+ const detail=['Each miner brings back 1.5 more gold per trip.','Everyone gains 4% of their base health.','All fighters gain 4% of their base damage.'][track]
+ const action=!full&&points()>0?'<button class="primary" id="equip">Upgrade for 1 forge point</button>':''
+ const hint=full?'All three ranks equipped.':action?detail:detail+' '+pointHint()
+ gearPage(gearNames[track],'<div class="gear-pair">'+figures+'</div><div class="gear-choice"><div class="sample">'+sample+'</div><p>'+hint+'</p>'+action+'<button id="back">Back</button></div>',{
+  back,role:()=>fitGear(track,back,role+1<limit?role+1:1),
+  equip:()=>{
+   if(full||!equipRank(save,track,left.rank))return
+   persist();sound('upgrade');vibrate(20);back(right.name)
+  }
+ })
  fittingView={targets:[...panel.querySelectorAll('.gear-pair canvas')],pair}
 }
-function forge(){
- dress(Math.min(save.cleared+1,15))
- const labels=equipment.map(row=>row[0])
- const effects=[' gold per load',' health',' damage']
- const names=equipment.map(row=>row.slice(1))
- const desc=save.perks.map((rank,i)=>{
-  const value=n=>'+'+(n*(i?4:1.5))+(i?'%':'')
-  if(rank===3||!points())return (rank?names[i][rank-1]:'Base gear')+'<br>'+value(rank)+effects[i]
-  return 'Next · '+names[i][rank]+'<br>'+value(rank)+' → '+value(rank+1)+effects[i]
- })
- let html='<section class="forge-layout"><div><small>Campaign · '+save.cleared+' / 15</small><h1>Forge</h1><button id="colors" class="arms-link">'+emblem(armsIndex())+' Banners</button> <button id="advisers" class="arms-link">Council'+(available(save.adviser,save.cleared)?' · '+allies[save.adviser].name:'')+'</button><p>Tap gear to compare. Earn one point per province.</p><b>◆ '+points()+' available</b></div><div class="perks">'
- let acts={colors:wardrobe,advisers:()=>council()}
- labels.forEach((v,i)=>{
- html+='<button class="wide" id="perk'+i+'">'+icon([0,3,1][i])+'<span><strong>'+v+'</strong>'+desc[i]+'</span><b>'+save.perks[i]+' / 3</b></button>'
- acts['perk'+i]=()=>fitGear(i)
- })
- html+='</div><div class="forge-actions"><div class="row"><button id="refund">Reassign</button><button id="mode">'+difficulty[save.difficulty]+'</button><button id="audio">Controls</button></div><p>'+['Weaker enemies for a relaxed campaign.','Standard enemy health and damage.','Enemies gain 9.5% health and damage.'][save.difficulty]+' Changes apply on your next deployment.</p><div class="row"><button id="guide">Field guide</button>'+(save.cleared?'<button id="letters">Letters</button>':'')+'<button class="primary" id="done">Done</button></div>'
- if(!window.duskguardOffline)html+='<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
- buttons(html+'</div></section>',{...acts,refund:()=>{save.perks=[0,0,0];persist();forge()},mode:()=>{save.difficulty=(save.difficulty+1)%3;persist();forge()},audio:()=>controlsMenu(forge),done:()=>{panel.close();if(map.open)campaign()},guide:()=>guide(forge),letters:()=>letters(save.cleared,forge)})
+function closeForge(){
+ if(splash.open)return optionsMenu()
+ panel.close()
+ if(map.open)campaign()
 }
-function council(back=forge,initial=save.adviser){
- const active=available(save.adviser,save.cleared)?save.adviser:-1
- const focused=allies[initial]?initial:Math.max(0,Math.min(3,Math.floor(save.cleared/3)-1))
- const member=allies[focused],open=available(focused,save.cleared)
- const actions={back,alone:()=>{save.adviser=-1;persist();back()},appoint:()=>{
-  if(!open)return
-  save.adviser=focused;persist();sound('upgrade');back()
- }}
- const faces=allies.map((a,i)=>{
-  actions['adviser'+i]=()=>council(back,i)
-  return '<button id="adviser'+i+'" aria-pressed="'+(focused===i)+'" class="'+(available(i,save.cleared)?'':'unknown')+'">'+portrait(i)+'<b>'+a.name+'</b><small>'+(i===active?'Serving':available(i,save.cleared)?'Allied':'Battle '+(i+1)*3)+'</small></button>'
+function forge(done=closeForge,equipped=''){
+ const handoff=done!==closeForge
+ const again=name=>forge(done,name)
+ const actions={done,more:()=>companyMenu(()=>forge(done))}
+ const pair=[]
+ const cards=save.perks.map((rank,i)=>{
+  const type=i
+  const preview=fitting(save.cleared,armsIndex(),save.perks,i,type)
+  const item=preview.pair[preview.full?1:0]
+  item.scene.card=true
+  item.scene.feather=!!save.feather
+  pair.push(item)
+  actions['perk'+i]=()=>fitGear(i,again)
+  const boost='+'+((rank||1)*(i?4:1.5))+(i?'%':'')+' '+gearUnits[i]
+  return '<button class="gear-track" id="perk'+i+'"><canvas aria-hidden="true"></canvas><span>'+gearNames[i]+'<small>'+(rank?boost:'Next '+boost)+'</small></span><span class="rank">'+rank+'/3 ›</span></button>'
  }).join('')
- const line=open?member.story:'Win '+member.place+' to bring '+member.name+' to the council.'
- const action=open&&active!==focused?'<button id="appoint" class="primary">Appoint '+member.name+'</button>':''
- buttons('<section class="war-table"><header><h1>War council</h1><button id="back">'+(back===forge?'Back':'March on')+'</button></header><div class="advisers">'+faces+'</div><article><small>'+captains[focused][0]+'</small><h2>'+member.skill+'</h2><p>'+line+'</p><p><strong>'+member.uses+' per battle</strong> · '+member.tip+'</p><div class="row">'+(active!==-1?'<button id="alone">March alone</button>':'')+action+'</div></article><footer>One adviser in later provinces. No help in oaths, daily battles or Night Watch.</footer></section>',actions)
+ const note=equipped?equipped+' equipped.<br>'+pointHint():pointHint()
+ gearPage('Forge','<p role="status">'+note+'</p>'+cards+(handoff?'':'<button id="more">'+(splash.open?'Company':'Company &amp; options')+'</button>')+'<button id="done"'+(equipped?' class="primary"':'')+'>'+(handoff?(equipped?'Continue':'Decide later'):'Done')+'</button>',actions)
+ fittingView={targets:[...panel.querySelectorAll('.gear-track canvas')],pair}
 }
-function wardrobe(){
- const current=armsIndex(),actions={done:forge}
+function companyMenu(back){
+ const here=()=>companyMenu(back)
+ const spent=save.perks.reduce((a,v)=>a+v,0)
+ const rows=[
+  ['advisers','War council',()=>council(here,save.adviser,false)],
+  ['colors','Banners',()=>wardrobe(here)],
+  save.cleared&&['letters','Letters',()=>letters(save.cleared,here)],
+  spent&&['refund','Reassign points',()=>gearPage('Return upgrades?','<p>Remove all equipment upgrades and recover '+pointLabel(spent)+' to spend again. Campaign progress stays intact.</p><button id="cancel">Cancel</button><button id="confirm">Return points</button>',{
+   cancel:here,confirm:()=>{save.perks=[0,0,0];persist();back()}
+  })],
+  !splash.open&&['settings-company','Options',()=>optionsMenu(here)],
+  ['back','Back',back]
+ ].filter(Boolean)
+ gearPage('Company',rows.map(([id,text])=>'<button id="'+id+'">'+text+'</button>').join(''),Object.fromEntries(rows.map(([id,,fn])=>[id,fn])))
+}
+function optionsMenu(back=()=>panel.close()){
+ const here=()=>optionsMenu(back)
+ const link=window.duskguardOffline?'':'<a id="download" href="offline.html" download="Duskguard.html">Download offline edition</a>'
+ gearPage('Options','<button id="mode">Difficulty · '+difficulty[save.difficulty]+'</button><button id="audio">Controls &amp; sound</button>'+(splash.open?'<button id="equipment">Forge</button>':'<button id="guide">Field guide</button>')+'<button id="done">Done</button>'+link,{
+  done:back,audio:()=>controlsMenu(here),equipment:()=>forge(),guide:()=>guide(here),
+  mode:()=>{
+   const actions={back:here}
+   const levels=difficulty.map((name,i)=>{
+    actions['mode'+i]=()=>{save.difficulty=i;persist();here()}
+    return '<button id="mode'+i+'" aria-pressed="'+(save.difficulty===i)+'">'+name+'<small>'+['Enemies are 20% weaker','Standard health and damage','Enemies are 9.5% stronger'][i]+'</small></button>'
+   }).join('')
+   gearPage('Difficulty','<p>Applies to new battles.</p>'+levels+'<button id="back">Back</button>',actions)
+  }
+ })
+}
+function council(back,initial,advance=true){
+ const active=available(save.adviser,save.cleared)?save.adviser:-1
+ function appoint(id){
+  if(id!==-1&&!available(id,save.cleared))return
+  save.adviser=id;persist()
+  if(id!==-1)sound('upgrade')
+  back()
+ }
+ function offer(id,first=false){
+  const member=allies[id]
+  const detail='<p>'+member.tip+'</p><p>'+member.uses+' uses per campaign battle.</p>'
+  const actions={appoint:()=>appoint(id),back:first?back:list}
+  const choice=active===id?'':'<button id="appoint" class="primary">Appoint '+member.name+'</button>'
+  const cancel=first?(active<0?'March alone':'Keep '+allies[active].name):'Back'
+  gearPage(first?member.name+' offers help':member.name+' · '+member.skill,
+   (first?'':'<p>'+member.story+'</p>')+detail+choice+'<button id="back">'+cancel+'</button>',actions)
+ }
+ function list(){
+  const actions={back,alone:()=>appoint(-1)}
+  const rows=allies.map((a,i)=>{
+   if(!available(i,save.cleared))return ''
+   actions['adviser'+i]=()=>offer(i)
+   return '<button id="adviser'+i+'" aria-pressed="'+(active===i)+'">'+a.name+(active===i?' · Serving':'')+'<small>'+a.skill+'</small></button>'
+  }).join('')
+  const hint=rows?'Choose one adviser for later provinces. Advisers sit out oaths, daily battles and Night Watch.':'Win Windmill Hill to meet your first adviser.'
+  gearPage('War council','<p>'+hint+'</p>'+rows+(active===-1?'':'<button id="alone">March alone</button>')+'<button id="back">Back</button>',actions)
+ }
+ if(advance&&available(initial,save.cleared))offer(initial,true)
+ else list()
+}
+function wardrobe(back){
+ const current=armsIndex(),actions={done:back}
  const cards=collection(save.best).map(({name,detail,available},i)=>{
-  actions['arms'+i]=()=>{if(!available)return;save.arms=i;persist();sound('upgrade');wardrobe()}
+  actions['arms'+i]=()=>{if(!available)return;save.arms=i;persist();sound('upgrade');wardrobe(back)}
   return '<button id="arms'+i+'" aria-pressed="'+(i===current)+'" '+(available?'':'disabled')+'>'+emblem(i)+'<strong>'+name+'</strong><span>'+(i===current?'Equipped':detail)+'</span></button>'
  })
  buttons('<section class="armory"><h1>Banners</h1><p>Earn all nine stars in a province to wear its colors. Banners change uniforms, shields and flags.</p><div>'+cards.join('')+'</div><button id="done" class="primary">Done</button></section>',actions)
@@ -207,7 +267,7 @@ function letters(stage,back){
  buttons('<section class="letters">'+head+body+film+nav+'</section>',{back,film:epilogue,older:()=>letters(stage-1,back),later:()=>letters(stage+1,back)})
 }
 function confirmReset(){
- const cancel=()=>controlsMenu(forge)
+ const cancel=()=>controlsMenu(()=>optionsMenu())
  buttons('<small>Campaign · '+save.cleared+' / 15</small><h1>Reset progress?</h1><p>Erase all victories, upgrades, banners, records and unfinished battles in this browser? You’ll start at Westford on Standard. Sound and controls stay the same.</p><p>This cannot be undone.</p><div class="row"><button id="cancelReset" class="primary">Cancel</button><button id="erase">Erase progress</button></div>',{
   cancelReset:cancel,
   erase:()=>{
@@ -1027,7 +1087,7 @@ function results(){
   const march=()=>enterCampaign(b.stage+1)
   if(!b.fresh||b.stage%3)return march()
   const meet=()=>council(march,b.level-1)
-  if(points())fitGear(save.perks.findIndex(v=>v<3),meet)
+  if(points())forge(meet)
   else meet()
  }
  const forward=final?['epilogue','Epilogue',epilogue]:['advance',b.fresh&&b.stage%3===0&&points()?'Choose an upgrade':'Next battle',advance]
@@ -1842,7 +1902,7 @@ splash.oncancel=e=>e.preventDefault()
 $('#routes').onclick=()=>{current=slots.get('campaign')?.stage||current;campaign()}
 $('#journey').onclick=()=>{sound('upgrade');const checkpoint=slots.get('campaign');if(checkpoint)start(checkpoint.stage,checkpoint);else if(!save.cleared&&!save.mined)start(1);else campaign()}
 $('#how').onclick=()=>guide(()=>panel.close())
-$('#settings').onclick=forge
+$('#settings').onclick=()=>optionsMenu()
 $('#daily').onclick=()=>{
  const d=daily(),best=save.raids?.[d.id],stored=slots.get('daily')
  if(stored?.daily===d.id)return start(stored.stage,stored)
