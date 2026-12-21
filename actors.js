@@ -42,15 +42,31 @@ export function fighterDistance(u,p,camera,e,innerWidth,innerHeight,scale){
 // side camera. Reserve the nearest rank for the fighter under control and
 // their quarry. Do not feed cosmetic positions back into weapon reach.
 const lanes=[0,-1.78,1.88]
+const meleeSteps=[0,-.44,.44,-.88,.88,-1.32,1.32,-1.76,1.76,-2.2,-2.6]
 const meleeLanes=[0,-2.2,2.2]
 const steps=[0,-.52,.52,-1.04,1.04,-1.56,1.56,-2.08,2.08,-2.6]
 // On the attack, fill two wider files back from the leading bow.
 // Keep the front edge close to the simulation so the bows stay behind melee.
 const firingSteps=[0,-.65,.65,-1.3,1.3,-1.95,1.95,-2.6,-3.25,-3.9,-4.55]
+// A fighter under direct control can engage without an explicit mark.
+// Match the simulation's nearest living foe, including gate precedence.
+// This is a visual reservation only. It never issues a pursuit order.
+function closeRival(b){
+  const u=b.selected
+  if(!u||u.type===2||u.goal!=null||b.result||b.aim||u.charge!=null)return
+  const gate=b.bases?.[1]
+  let best=gate?.hp>0?Math.abs(gate.x-u.x):Infinity,rival
+  for(const v of b.units){
+    if(v.side===u.side||v.hp<=0)continue
+    const d=Math.abs(v.x-u.x)
+    if(d<best){best=d;rival=v}
+  }
+  if(best<=u.range&&rival?.type&&!rival.ram)return rival
+}
 function ranks(b){
   const {units,selected,order}=b
   // Give the exposed fighter the near file before the follow-up lands.
-  const marked=thrustTarget(b)||b.marked
+  const marked=thrustTarget(b)||b.marked||closeRival(b)
   const front=units.filter(u=>u.type&&!u.ram)
   // Reserve the near file for the incoming hammer and the spear covering it.
   const knight=front.find(u=>u.rushing)
@@ -64,9 +80,12 @@ function ranks(b){
   for(let i=0;i<front.length;i++){
     const u=front[i],p=formation.get(u),chosen=u===selected||u===marked||duel(u)
     const moving=u.moving&&!chosen&&!u.boss
+    const paired=u===marked&&selected&&selected.type!==2&&Math.abs(selected.x-u.x)<=selected.range+.1
+    const lead=paired&&formation.get(selected)
     const radius=u.marshal?.98:u.boss?.71:u.type===4?.61:.51
     const row=chosen||u.marshal?1.88:u.boss?0:u.z*1.12
     const packed=front.length>=10&&u.type!==2&&Math.abs(u.x)<16&&!chosen&&!moving
+    const crowded=packed&&front.length>=20
     const reach=u.type===2?2.6:packed?(u.type===1?2.08:2.6):u.type===1?1.56:2.08
     let advance=moving?1.56:u.type===2?2.08:u.range-.77
     let threatened=false
@@ -90,7 +109,7 @@ function ranks(b){
     const homeBow=road&&volley&&u.side===1&&u.x<-13&&u.x>-17
     let best=Infinity
     const firing=volley&&!threatened&&u.side===1&&u.x>0&&order!==0
-    for(const offset of firing?firingSteps:steps){
+    for(const offset of firing?firingSteps:crowded?meleeSteps:steps){
       if(threatened&&Math.abs(offset)>1.56)continue
       if((!firing&&Math.abs(offset)>reach)||(chosen&&Math.abs(offset)>1.04))continue
       // Keep weapons clear of the masonry and face the opposing line.
@@ -130,7 +149,8 @@ function ranks(b){
           if(dx>=span)continue
           if(volley&&v.side===u.side&&v.type!==2&&z>=q.slotZ&&dx<1)cost+=3
           const dz=(z-q.slotZ)*.25
-          if(packed&&dx<.52&&dx*dx+dz*dz<.73*.73)cost+=1.5
+          if(packed&&!crowded&&dx<.52&&dx*dx+dz*dz<.73*.73)cost+=1.5
+          if(crowded&&dx*dx+dz*dz<.78*.78)cost+=1.5+3*(.78-Math.hypot(dx,dz))
           const overlap=Math.max(0,span-Math.sqrt(dx*dx+dz*dz))
           // Leave an open silhouette around a controlled fighter or boss.
           cost+=(overlap*overlap+(dx<span*.25?.05:0)+(dx<.59&&Math.abs(dz)<.38?.32:0))*(priority(v)<3?12:5)
@@ -144,6 +164,12 @@ function ranks(b){
     // Keep a newly led bowman under the finger while he fires in place.
     if(!threatened&&u===selected&&u.type===2&&u.side===1&&u.x>0&&!u.moving&&p.placed)
       p.slotX=u.x+p.dx
+    if(lead){
+      const dir=Math.sign(u.x-selected.x)||selected.side
+      const space=selected.type===1?1.57:1.88
+      const desired=lead.slotX+dir*clamp((u.x-lead.slotX)*dir,space,selected.range+.35)
+      p.slotX=clamp(desired,Math.max(-20.85,u.x-1.04),Math.min(20.85,u.x+1.04))
+    }
     p.low=volley&&p.slotZ>0
     p.radius=radius
     p.ranked=true
