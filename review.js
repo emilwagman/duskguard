@@ -163,7 +163,7 @@ export function recorder(source){
    if(kind==='stone')note(value?'Gate struck':'Road struck',x)
    if(kind==='wall'){
     note('Tower shields',x)
-    remember(3,x,'Tower shields',source.stage>=12?'Put a Swordsman or Knight first in training when the scouts arrive. If the shield advances, tap the marked Spearman and then Javelin.':source.stage===7?'Cross with two for four seconds. If the shields arrive, train two Swordsmen or tap a Spearman and then the shield.':'Start training a melee fighter when the scouts arrive. If the tower shield marches out, send two Swordsmen or throw a javelin.')
+    remember(3,x,'Tower shields',source.stage>=12?'Put a Swordsman or Knight first in training when the scouts arrive. If the shield advances, tap the marked Spearman and then Javelin.':source.stage===7?'Cross with two for four seconds. Train one Swordsman per shield as soon as the flag falls. Replace losses or tap a Spearman and then the shield.':'Start training a melee fighter when the scouts arrive. If the tower shield marches out, send two Swordsmen or throw a javelin.')
    }
    if(kind==='shatter'){
     note('Shield broken',x)

@@ -203,3 +203,29 @@ export function musterReport(b){
  }
  return fighters+' fighter'+(fighters===1?'':'s')+' · '+miners+' miner'+(miners===1?'':'s')+' · '+b.queue.length+' queued'
 }
+
+// Salt Road's ordinary swords can each break a shield on contact.
+// Reserve a place for a queued recruit and discount a javelin in flight.
+export function saltLine(b){
+ if(b.stage!==7||!b.duel||b.daily||b.result||!b.sent||b.captured)return null
+ let shields=0,swords=0
+ for(const u of b.units){
+  if(u.hp<=0)continue
+  if(u.side===1&&u.type===1)swords++
+  if(u.pavise&&!b.shots.some(a=>a.javelin&&a.to===u))shields++
+ }
+ if(!shields)return null
+ const first=b.queue.findIndex(q=>q.i===1)
+ for(const q of b.queue)if(q.i===1)swords++
+ const need=Math.max(0,shields-swords)
+ const label='Swords '+Math.min(shields,swords)+'/'+shields
+ const full=b.count()>=b.cap
+ const spear=b.units.some(u=>u.type===3&&u.hp>0&&u.side===1)
+ const prompt=need&&!full?
+   need===1?'Train a Swordsman':'Train '+need+' Swordsmen':
+   first>1?'Tap gold to move a sword up':
+   need?(spear?'Army full · Use a javelin':b.queue.length>1?'Tap gold to refund a recruit':'Train swords when space opens'):
+   first>=0?'Swords in training':
+   b.order===2?'Swords advancing':'Attack to send your swords'
+ return {need,label,prompt,highlight:need>0&&!full}
+}

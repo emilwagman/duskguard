@@ -704,3 +704,12 @@ html:is([data-game-viewport=short],[data-game-viewport=low]) #hud #forts span{fl
 @media(max-width:600px){
  #hud:has(#banner:not(:empty)) .deposit{visibility:hidden}
 }
+
+/* With no portrait, put queue counts beside the price, clear of the name. */
+html[data-game-viewport=low] #hud nav button:has(sup:not(:empty)){
+ display:grid;grid-template-columns:auto auto;place-content:center;column-gap:3px
+}
+html[data-game-viewport=low] #hud nav button .unit-name{grid-column:1/-1;justify-self:center}
+html[data-game-viewport=low] #hud nav sup:not(:empty){
+ position:static;min-width:14px;height:14px;font-size:10px;padding:0 2px
+}

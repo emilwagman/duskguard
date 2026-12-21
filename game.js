@@ -14,7 +14,7 @@ import {installTouchGuard} from './touch.js'
 import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fieldObjective,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
-import {dress,bust,musterReport} from './hud.js'
+import {dress,bust,musterReport,saltLine} from './hud.js'
 import {battle,roster,stages,troopName,fireReady,fireTarget,burnWindow} from './battle.js'
 import {fitting,equipment,raidPortrait,fieldPortrait,portraitPose,campsite} from './camp.js'
 import {finishScene,renderDispatch,renderCamp,viewportRevision,cameraShake,canvas,prepare,render,pick,position,track as follow,scout,burst} from './view.js'
@@ -278,7 +278,7 @@ function guide(back,section=0){
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, drag Long shot onto the red gate banner to stop extra arrows for 9 seconds. They also stop at half gate health.'],
    ['Enemy scouts','On North Pass and Salt Road, three or more unsupported swords can draw two Woodsmen. Unsupported bows can bring an extra shield. Start training the highlighted recruit or a Spearman before the countdown ends to turn them back. Only the first training slot counts.'],
-   ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. A sword hit breaks one. Tap a marked Spearman, then a tower shield in reach. Throw again after seven seconds.'],
+   ['Salt Road','On Standard and Veteran, tower shields arrive if you miss the flag. They stop arrows and blunt spears. Train one Swordsman for each shield. The count above the map includes recruits in training. A sword hit breaks one. Tap a marked Spearman, then a tower shield in reach. Throw again after seven seconds.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
    ['Ash Ridge','Train an Archer before expanding. If the mine is outnumbered, Fall back. With a miner behind the gate and raiders at the mine, tap Hold for one covering volley in the first 22 seconds on Standard or Veteran.'],
    ['Black Forge','On Standard and Veteran, tap Break ram to shatter a ram’s axle. For a longer roll, save Volley. Tap Burn ram near the mine, then Fire log while it burns. You can also drag Volley onto the ram. Releasing a burning log restores Volley. The first is ready at 30 seconds. The second takes 30 seconds to load. Release your soldier to see the button.'],
@@ -781,7 +781,10 @@ function results(){
 const skills=['','Cleave','Long shot','Bash','Crush']
 const recruits=roster.map(([name,cost],i)=>{
  let el=document.createElement('button');el.innerHTML=icon(i)+name+'<b>◆ '+cost+'</b><sup></sup><em></em>'
- el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');if(b.stage===1&&b.queue.length>=3&&!b.queueTip){b.queueTip=true;banner('Tap your gold to manage training',2.4)}hud()}}
+ el.onclick=()=>{if(b.train(i)){recording.command('train',i);begin();sound('select');if(i===1&&b.stage===7&&!b.warning&&!b.selected){
+  const line=saltLine(b)
+  if(line)banner(line.prompt,1.35)
+ }if(b.stage===1&&b.queue.length>=3&&!b.queueTip){b.queueTip=true;banner('Tap your gold to manage training',2.4)}hud()}}
  $('#hud nav').append(el);return el})
 let orders=[...$('#orders').children].slice(0,3)
 const lineDrag=lineControl(orders[1],()=>b,position,x=>{
@@ -1106,7 +1109,8 @@ function hud(){
  training.classList.toggle('busy',!!upcoming)
  caption($('#gold'),(shelter?'Ⅱ ':'◆ ')+Math.floor(b.gold));caption($('#count'),b.count()+'/'+b.cap)
  const commander=b.stage===15&&b.units.find(u=>u.marshal)
- const objective=fieldObjective(b)
+ const counter=saltLine(b)
+ const objective=fieldObjective(b)||counter&&{label:counter.label,urgent:counter.need>0}
  const level=$('#level')
  level.classList.toggle('urgent',!!objective?.urgent&&!commander&&!b.clock)
  caption(level,commander?'Aldren · '+Math.ceil(100*commander.hp/commander.max)+'%':b.watch?(b.round?'Wave '+b.round:'First wave')+' · '+Math.ceil(b.wave)+'s':b.clock?(b.waiting?'Wagon ':b.defend?'Hold ':'Tide ')+clock(Math.max(0,b.clock-b.time)):objective?objective.label:reloadLabel(b)||(b.daily?'Daily':b.stage)+' · '+b.name)
@@ -1114,7 +1118,7 @@ function hud(){
  const musterKnight=b.stage===8&&b.duel&&!b.daily&&b.time<16&&b.can(4)&&
   !b.queue.some(q=>q.i===4)&&!b.units.some(u=>u.side===1&&u.type===4)
  const spearNeeded=b.stage===8&&(b.units.some(u=>u.rushing)&&!b.queue.some(q=>q.i===3)&&!b.units.some(u=>u.type===3&&u.side===1))
- const support=playing&&!b.result&&(b.shieldWarning()||b.capeRisk()?1:spearNeeded?3:musterKnight?4:wall?1:b.patrolCounter())
+ const support=playing&&!b.result&&(b.shieldWarning()||b.capeRisk()?1:spearNeeded?3:musterKnight?4:counter?(counter.highlight?1:0):wall&&(b.stage!==7||b.daily)?1:b.patrolCounter())
  recruits.forEach((v,i)=>{
  v.classList.toggle("support",support>0&&support===i)
  v.disabled=!b.can(i)
@@ -1151,7 +1155,7 @@ function hud(){
  }
  // Tactical instructions take precedence over persistent reminders.
  const quiet=!b.selected&&!$('#banner').textContent
- const reminder=wall&&!b.selected&&!shieldShot(b)?((b.stage===7||b.stage>=12&&b.stage<=14)&&b.skillReady>b.time?'Javelin in '+Math.ceil(b.skillReady-b.time)+'s · Send swords':b.stage>=12&&b.stage<=14?'Shield · Sword or javelin':b.stage===9||b.stage===10?'Shield · Two swords or a javelin':'Break shields · Swords or javelins'):
+ const reminder=b.stage===7&&wall&&!b.daily?'':wall&&!b.selected&&!shieldShot(b)?((b.stage===7||b.stage>=12&&b.stage<=14)&&b.skillReady>b.time?'Javelin in '+Math.ceil(b.skillReady-b.time)+'s · Send swords':b.stage>=12&&b.stage<=14?'Shield · Sword or javelin':b.stage===9||b.stage===10?'Shield · Two swords or a javelin':'Break shields · Swords or javelins'):
   objective&&(b.clock||commander)?objective.label:
   b.oath?(b.level===5?b.losses+' / 18 lost':oaths[b.level-1][2]):''
  caption($('#callout'),quiet?reminder:'')
@@ -1285,7 +1289,7 @@ function frame(now){
  if(name==='ram'){sound('watch');banner(fireReady(b)?'Drag Volley onto the ram for Fire arrows':'Tap a Knight, then the ram to intercept',3.3);continue}
  if(name==='ramHit'){sound('breach');burst('heavy',x+2,0);vibrate(28);banner('Ram struck your gate · −'+value+' HP',1.8);continue}
  if(name==='fall'&&victim?.ram){sound('breach');burst('heavy',x,z);if(!b.warning&&victim.logHit==null)banner('Ram destroyed',1.6);continue}
- if(name==='wall'){banner(b.stage>=12?'Tower shield · Use a sword or javelin':b.stage===9||b.stage===10?'Tower shield · Send two Swordsmen':'Tower shields · Train Swordsmen',3.3);sound('watch');continue}
+ if(name==='wall'){banner(b.stage===7?'Tower shields block arrows':b.stage>=12?'Tower shield · Use a sword or javelin':b.stage===9||b.stage===10?'Tower shield · Send two Swordsmen':'Tower shields · Train Swordsmen',3.3);sound('watch');continue}
  if(name==='deflected'){if(!b.warning)banner('Arrows blocked · Use swords or javelins',2);sound('block');continue}
  if(name==='shatter'){shieldBreak();continue}
  if(name==='coast'){sound('watch');banner('Four swords coming · Save ◆ 345 for a Knight',3.6);continue}
@@ -1365,6 +1369,10 @@ function frame(now){
   else if(!b.skillReady)banner(clash.close.length>1?'Tap Cleave · Both in reach':clash.close.length?(clash.approaching>1?'Wait a moment to hit both':'Tap Cleave · One in reach'):'Wait for the raiders to come closer',.16)
  }
  const shot=bridgeShot(b)||lookoutShot(b)||shieldShot(b)||(clash&&!b.selected&&b.coachSword?{bow:clash.sword}:null)
+ if(playing&&b.stage===7&&b.sent&&!b.captured&&b.time<b.muster+4&&!b.warning&&!b.selected&&!shot){
+  const line=saltLine(b)
+  if(line)banner('Shields block arrows · '+line.prompt,.18)
+ }
  if(playing&&shot?.shield&&!b.warning)banner(b.selected?'Tap the tower shield or Javelin':'Tap the marked Spearman to break a shield',.15)
  else if(playing&&shot?.lookout&&!b.warning){
   if(shot.target.ambusher)banner(b.selected?'Long shot · Fell the Woodsman':'Ambush · Tap an Archer to stop the axe',.15)
