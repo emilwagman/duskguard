@@ -42,6 +42,13 @@ export function encounter(b,dt,add){
    for(const [i,t] of [1,1,1,1,2].entries())add(-1,t,16+i*.9)
   }
  }
+ const iron=stage===11&&b.duel&&!b.daily
+ function ram(){
+  const u=add(-1,4,18)
+  u.ram=true;u.z=-1.7;u.hp=u.max=680;u.damage=190
+  b.events.push(['ram',u.x,u.z])
+ }
+ if(iron&&time>=12&&time-dt<12)ram()
  const crossing=b.crossing
  const reserve=crossing?({4:[1,1,2],7:[3,3],11:[4,2],14:[4,3]})[stage]:[null,null,[1,1],[2,1],[3],[1,2],[4,1]][level+Number(stage===15)]
  if(crossing&&!b.sent&&time>=b.muster-18){
@@ -56,6 +63,7 @@ export function encounter(b,dt,add){
  }
  if(reserve&&!b.sent&&time>=b.muster){
   b.sent=true
+  if(iron)ram()
   for(const [i,t] of reserve.entries())add(-1,t,20+i*.7)
   b.events.push(['reserve',20,0,reserve.join('')])
  }

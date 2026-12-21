@@ -277,3 +277,5 @@
 #hud #forts span+span::before{left:auto;right:0;background:#ff7462}
 #hud #title:has(#forts:not([hidden])) #level{flex:none;padding-block:0}
 #hud #title:has(#forts:not([hidden])) #map{flex:1}
+
+#hud #map .ram{z-index:2;top:17%;width:10px;height:66%;margin-left:-5px;background:#ff8269;clip-path:polygon(0 40%,50% 0,100% 40%,100% 100%,0 100%)}

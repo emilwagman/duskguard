@@ -50,6 +50,12 @@ export function recorder(source){
     if(last?.label==='First contact'&&tick-last.tick<60)moments.pop()
     moments.push({tick,x,label:aimedSkills[value]})
    }
+   if(kind==='ram')note('Battering ram',x)
+   if(kind==='ramHit'){
+    note('Ram struck the gate',x)
+    remember(4,x,'Ram at the gate','Lead a Knight and tap the ram. It rolls past your line even while under fire.')
+   }
+   if(kind==='fall'&&victim?.ram)note('Ram destroyed',x)
    if(kind==='volley')note('Volley · '+value+' hit',x)
    if(kind==='firstBow')moments.push({tick,x,label:'First enemy arrow'})
    if(kind==='countershot')remember(4,x,'Trebuchet hit','Your keep took a siege hit. Get two fighters across the centre before the shot.')

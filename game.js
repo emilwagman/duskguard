@@ -236,6 +236,7 @@ function guide(back,section=0){
   [
    ['At the gate','Both keeps fire. At stages 2–7 towers can target four close troops. At Stonebridge, half gate health ends the extra fire.'],
    ['Break the patrol','At a gold flag, hold two fighters across for four seconds during the countdown to cut off reinforcements.'],
+   ['Stop the ram','On Iron Hill in Standard and Veteran, tap a Knight and then the ram. It rolls past soldiers and hits the gate for 190. Capture the flag to stop a second ram.'],
    ['Guide the trebuchet','From stage 2, siege crews arrive at 2:00. Push two across the middle 1s before each shot to hit the gate for 16%.'],
    ['Artillery duel','From stage 2, untimed Standard and Veteran assaults enter a duel at 3:00. Keep two across or lose 25% gate health. Kingsford comes under fire at 1:00. No duels in oaths or raids.']
   ]
@@ -735,7 +736,7 @@ function commitTap({unit,x}){
   if(b.selected){
    lead('mark',b.units.indexOf(unit));banner('Pursuing '+name,1.3)
   }else{
-   const hint=unit.woodsman?'Aim Long shot to fell him':['','Counter with bows','Close with swords','Counter with swords','Counter with spears'][unit.type]
+   const hint=unit.ram?'Use Knights to smash the ram':unit.woodsman?'Aim Long shot to fell him':['','Counter with bows','Close with swords','Counter with swords','Counter with spears'][unit.type]
    banner(name+' · '+Math.ceil(unit.hp)+' HP · '+hint,2)
   }
  }else if(unit){
@@ -928,6 +929,9 @@ function frame(now){
   if(!calm)impactPause=.066
   vibrate(30);sound('breach');continue
  }
+ if(name==='ram'){sound('watch');banner('Tap a Knight, then the ram to intercept',3.3);continue}
+ if(name==='ramHit'){sound('breach');burst('heavy',x+2,0);vibrate(28);banner('Ram struck your gate · −'+value+' HP',1.8);continue}
+ if(name==='fall'&&victim?.ram){sound('breach');burst('heavy',x,z);if(!b.warning)banner('Ram destroyed',1.6);continue}
  if(name==='coast'){sound('watch');banner('Four swordsmen coming · Fire Volley when they group',3.6);continue}
  if(name==='woodsman'){sound('watch');if(!b.warning)banner('Woodsman coming · Aim Long shot at the axe',3.3);continue}
  if(name==='chop'){if(value>=2&&!b.warning)banner('Axe hit '+(value+1)+' · Train Archers',1.65);continue}
@@ -943,8 +947,8 @@ function frame(now){
  if(name==='riposte'){if(!b.warning)banner('Riposte · Sword strikes back',1.25);continue}
  if(name==='parry'){if(!b.warning&&!b.events.some(e=>e[0]==='riposte'))banner('Parried · Attacker staggered',1.25);if(!calm)impactPause=.059;vibrate(21)}
  if(name==='wagon'){banner('Last wagon on the pass · Spearmen and bows approaching',4);sound('rally');continue}
- if(name==='crossing'){banner('Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
- if(name==='cutoff'){banner('Road secured · Patrol cut off',3);sound('upgrade');continue}
+ if(name==='crossing'){banner(b.stage===11&&b.duel&&!b.daily?'Stop the next ram · Cross with two for 4s':'Send two soldiers past the flag for 4 seconds to cut off the patrol',4);sound('watch');continue}
+ if(name==='cutoff'){banner(b.stage===11&&b.duel&&!b.daily?'Road secured · Second ram cut off':'Road secured · Patrol cut off',3);sound('upgrade');continue}
  if(name==='ford'){sound('watch');banner('Enemy trebuchet · Send two past the flag in 19s',4);continue}
  if(name==='denied'){sound('upgrade');banner('Ford held · Enemy shot stopped',1.8);continue}
  if(name==='engine'){sound('rally');banner('Trebuchet ready · Send two soldiers past the centre to target the gate',5);continue}
@@ -956,6 +960,7 @@ function frame(now){
  if(name==='horn'){sound('rally');continue}
  if(name==='salvo'){if(victim)sound('watch');banner(value,2.1);continue}
  if(name==='reserve'&&b.stage<=3&&value==='21'){sound('watch');banner('Patrol incoming · Mix swords and bows',3);continue}
+ if(name==='reserve'&&b.events.some(e=>e[0]==='ram'))continue
  if(name==='reserve'){sound('watch');banner(captains[b.level-1][0]+' sends '+[...value].map(i=>roster[i][0]).join(' + '));continue}
  sound(name==='incoming'?'bow':name,(x-position().focus)/position().width*2)
  burst(name,x,z,value,victim)

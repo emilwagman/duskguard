@@ -58,7 +58,7 @@ function draw(i,c,x,y,z,w,h=w,d=w,r=0,a=0){
  obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(0,a,r);obj.updateMatrix()
  m.setMatrixAt(m.count,obj.matrix);m.setColorAt(m.count++,color.set(c))
  // Retain only the most recent pose, without meters and selection highlights.
- if(pose&&i!==5&&y>.09){
+ if(pose&&i!==5&&y>.09&&pose.count*10<pose.parts.length){
   const k=pose.count++*10,parts=pose.parts
   parts[k]=i;parts[k+1]=c;parts[k+2]=x-pose.x;parts[k+3]=y;parts[k+4]=z
   parts[k+5]=w;parts[k+6]=h;parts[k+7]=d;parts[k+8]=r;parts[k+9]=a
@@ -139,11 +139,17 @@ export function pick(e,b,padding=0,nearby=null){
  if(!u.type&&u!==marked)continue
  let at=actorPosition(u),p=new T.Vector3(at.x,!u.type?2.16:u.type===4?1.3:1.05,at.z).project(camera)
  let d=Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY)
+ if(u.ram){
+  for(const [x,y] of [[at.x,2.53],[at.x+1.97,1.24],[at.x-1.6,1.4]]){
+   p.set(x,y,at.z).project(camera)
+   d=Math.min(d,Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY))
+  }
+ }
  if(!u.type){
   p.set(at.x,2.98,at.z).project(camera)
   d=Math.min(d,Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY))
  }
- const radius=Math.max(26,innerHeight/height*1.25)
+ const radius=Math.max(26,innerHeight/height*(u.ram?1.66:1.25))
  if(nearby&&u.type>0&&d<=radius+20)nearby.push({u,d})
  if(d<best&&d<radius+padding){best=d;unit=u}
  }
@@ -161,7 +167,7 @@ function beginFighter(u,p){
  shadow(p.x,p.z,1.01*scale,.61*scale)
  if(still)return
  pose=poses.get(u)
- if(!pose){pose={parts:new Float32Array(1500)};poses.set(u,pose)}
+ if(!pose){pose={ram:u.ram,parts:new Float32Array(u.ram?2700:1500)};poses.set(u,pose)}
  pose.count=0;pose.x=p.x;pose.z=p.z;pose.side=u.side;pose.frame=frameId
  if(u.moving){
   const step=Math.floor(u.walk/PI)
@@ -190,6 +196,13 @@ function casualties(b,dt){
   if(age<1.17)shadow(x-p.side*drop,p.z,2+1.01*drop,1.09)
   for(let k=0;k<p.count*10;k+=10){
    const a=p.parts,xx=a[k+2],yy=a[k+3]
+   if(p.ram){
+    // Splinter the frame down onto the road instead of rotating a human pose.
+    const fall=clamp((age-.05*(k%7))/.52)
+    const sag=fall*fall
+    draw(a[k],a[k+1],p.x+xx*(1+.26*sag),yy*(1-.89*sag)+base,a[k+4],a[k+5],a[k+6],a[k+7],a[k+8]+.26*sag*sin(k),a[k+9])
+    continue
+   }
    draw(a[k],a[k+1],x+xx*cs-yy*sn,base+xx*sn+yy*cs,a[k+4],a[k+5],a[k+6],a[k+7],a[k+8]+angle,a[k+9])
   }
  }

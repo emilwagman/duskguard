@@ -17,7 +17,7 @@ export function volleyCenter(units){
  return center
 }
 export function troopName(u){
- return u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
+ return u?.ram?'Battering ram':u?.boss?'Commander':u?.woodsman?'Woodsman':u?.type===-1?'Gate':roster[u?.type]?.[0]
 }
 // Name, briefing, unlocked roster size, wave composition, interval, enemy power
 export const stages=[
@@ -70,6 +70,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  Object.assign(b,{oath:oath&&!watch,line:null,blocks:0,sent:false,muster:[0,0,45,56,61,72][level],salvo:stage===2?18:32,warning:0,targetX:0})
  b.duel=stage>=2&&!watch&&!b.defend&&!b.clock&&!b.oath&&difficulty>0
  if(stage===8&&b.duel)b.brief='Four swordsmen charge together. Use Volley on the group and send a Knight to break their line.'
+ if(stage===11&&b.duel)b.brief='A ram is coming. Attack it with Knights. Hold the flag with two troops to stop the second ram.'
  if(stage===13&&b.duel)b.brief='At 1:00 their trebuchet fires every 20s. Keep two fighters across the ford to stop it.'
  Object.assign(b,{engine:!watch&&!b.defend&&stage>=2,nextStone:140,locked:0,siegeHit:null,aimed:false,siegeX:21})
  b.control=0;b.captured=false;b.crossing=!watch&&[4,7,11,14].includes(stage)
@@ -220,7 +221,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   v.force=1;v.hp-=u.damage*factor
   v.flash=b.time
   if(u.type===2)b.shots.push({x:u.x,z:u.z,to:v,t:0})
-  if(u.type===3&&!gate&&!v.boss){
+  if(u.type===3&&!gate&&!v.boss&&!v.ram){
    cancel(v)
    v.x=Math.min(20.5,v.x+1.65)
    v.cd=Math.max(v.cd,1.15)
@@ -347,6 +348,19 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
     b.events.push(["gold",u.x,u.z,amount])
    }
    u.load=!u.load;u.cd=2.4
+  }
+  continue
+ }
+ if(u.ram){
+  const gate=b.bases[0]
+  if(u.x>gate.x+3.5)move(gate.x+3.4)
+  else if(u.cd<=0){
+   if(!u.impactAt){u.windAt=b.time;u.impactAt=b.time+1.15;u.aimX=gate.x}
+   if(b.time>=u.impactAt){
+    gate.hp-=u.damage;gate.flash=b.time
+    u.impactAt=null;u.hit=b.time;u.cd=2
+    b.events.push(['ramHit',gate.x,0,u.damage])
+   }
   }
   continue
  }

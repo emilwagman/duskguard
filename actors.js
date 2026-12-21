@@ -27,7 +27,7 @@ export const actorPosition=u=>formation.get(u)||u
 const lanes=[0,-1.78,1.88]
 const steps=[0,-.52,.52,-1.04,1.04,-1.56,1.56,-2.08,2.08,-2.6]
 function ranks({units,selected,marked}){
-  const front=units.filter(u=>u.type)
+  const front=units.filter(u=>u.type&&!u.ram)
   const priority=u=>u===selected?0:u===marked?1:u.boss?2:u.moving?4:3
   front.sort((a,b)=>priority(a)-priority(b))
   for(let i=0;i<front.length;i++){
@@ -146,6 +146,7 @@ function arrange(b,t){
     p.stride=stride
     p.placed=true
     p.x=u.x+p.dx
+    if(u.ram){p.x=u.x;p.z=u.z;continue}
     p.z=clamp(u.z*1.12*(1-.66*pit)+pit*1.12+p.dz,-1.85,2.1)
   }
 }
@@ -356,6 +357,82 @@ function gatehouse({b,draw,t,still},u){
       piece(1,masonry[j%6],Math.sin(a)*(1.77+fall),.31+(1-fall)*(2+j%3)+drop*.19,.48+Math.cos(a),.633,.561,.48,a+fall*2)
     }
   }
+}
+
+// The axle turns with distance. Chains suspend the oak beam so the iron
+// cap swings independently of the carriage during the final downswing.
+function batteringRam({draw,b,still},u,p){
+ const {x,z}=p
+ const box=(c,a,h,l,w,d,q,r=0)=>draw(0,c,x+a,h,z+l,w,d,q,r)
+ const wood=0x87512c,oak=0xb17a48,dark=0x402c23,iron=0x34343b
+ const phase=still?0:(18-x)/.43
+ const wind=u.impactAt?clamp((b.time-u.windAt)/1.15):0
+ const back=wind<.78?smooth(wind/.78):1-1.6*smooth((wind-.78)/.22)
+ const shift=still?0:.53*back-.318*(1-smooth((b.time-(u.hit??-1))/.4))
+ for(const s of sides){
+  const axle=s*.87
+  box(dark,axle,.47,0,.19,.18,1.71)
+  for(const side of sides){
+   const lane=side*.79
+   for(let j=0;j<12;j++){
+    const a=phase+j*tau/12
+    box(j%2?oak:wood,axle+.39*Math.cos(a),.46+.39*Math.sin(a),lane,.12,.246,.15,a)
+    box(iron,axle+.455*Math.cos(a),.46+.455*Math.sin(a),lane,.045,.244,.16,a)
+    if(j<4)box(wood,axle,.46,lane,.8,.059,.093,a*1.5)
+   }
+   box(iron,axle,.46,lane,.23,.23,.24,phase)
+   box(brass,axle,.46,lane+side*.13,.11,.11,.04,phase)
+  }
+  box(dark,0,.79,s*.56,2.93,.21,.23)
+  for(const a of sides){
+   box(wood,a*1.09,1.42,s*.55,.16,1.4,.15)
+   box(oak,a*.75,1.79,s*.55,.12,.86,.13,-a*.88)
+   box(iron,a*1.09,.92,s*.55,.2,.17,.19)
+   box(brass,a*1.09,.92,s*.66,.073,.073,.04)
+  }
+  box(iron,s*.76+shift*.5,1.78,0,.057,Math.hypot(.72,shift),.064,Math.atan2(shift,.72))
+ }
+ const lift=shift*shift*.55
+ box(wood,shift-.26,1.36+lift,0,3.54,.41,.42)
+ for(const a of [-1.76,-.8,.8,1.34])box(iron,shift+a,1.36+lift,0,.14,.49,.5)
+ box(steel,shift-2,1.36+lift,0,.46,.58,.55)
+ box(iron,shift-2.23,1.36+lift,0,.1,.66,.61)
+ for(const s of sides){
+  box(dark,0,2.09,s*.56,3.18,.21,.22)
+  for(let j=0;j<9;j++){
+   const h=2.2+j*.059
+   box(j%2?0x71322b:0x90352a,0,h,s*(.84-j*.098),3.29,.108,.146)
+  }
+  for(const a of [-1.2,0,1.2])box(iron,a,2.34,s*.91,.119,.41,.075)
+ }
+ box(oak,0,2.77,0,3.44,.14,.16)
+ // Two soldiers lean into the rear bar. The near man's arm works the beam
+ // when the wheels stop. Both are part of the ram's single hit target.
+ box(dark,1.52,1.34,0,.14,.15,1.83)
+ for(const lane of [-.54,.56]){
+  const stride=still||!u.moving?0:Math.sin(phase*1.6+lane*3)
+  const hip=2.16+shift*.32
+  const shoulder=hip-.24+shift*.3
+  const bounce=.05*Math.abs(stride)
+  const rod=(c,a,h,m,y,l,w)=>box(c,(a+m)/2,(h+y)/2,l,w,Math.hypot(a-m,h-y)+.045,w,-Math.atan2(m-a,y-h))
+  for(const leg of sides){
+   const foot=hip+.32*leg*stride+.09*leg
+   const knee=hip-.14+.16*leg*stride
+   const lift=.12*Math.max(0,stride*leg)
+   rod(dark,hip,.85+bounce,knee,.54,lane+leg*.11,.17)
+   rod(iron,knee,.54,foot,.17+lift,lane+leg*.11,.14)
+   box(black,foot-.035,.095+lift,lane+leg*.11,.27,.15,.17)
+  }
+  rod(0x9e2e24,hip,.85+bounce,shoulder,1.42+bounce,lane,.41)
+  box(dark,hip-.037,.92+bounce,lane,.46,.095,.46)
+  box(0xe4ac76,shoulder-.06,1.63+bounce,lane,.3,.31,.32)
+  box(iron,shoulder-.04,1.81+bounce,lane,.42,.18,.429)
+  box(steel,shoulder-.04,1.73+bounce,lane,.48,.071,.48)
+  const hand=u.moving?1.52:1.43+shift
+  rod(0xc03c26,shoulder,1.39+bounce,hand,1.37,lane+.19,.17)
+  box(0xe4ac76,hand,1.37,lane+.19,.155,.19,.156)
+ }
+ p.crown=2.98-z*.25
 }
 
 function fighter({draw,b,t,selected,still},u,p){
@@ -797,7 +874,7 @@ function indicators({draw,selected,b},visible){
       p.lostAt=b.time
     }
     p.life=ratio
-    if(u!==selected&&u!==b.marked&&!u.boss&&ratio>=1)continue
+    if(u!==selected&&u!==b.marked&&!u.boss&&!u.ram&&ratio>=1)continue
     // Keep unit order within each priority so moving ranks don't swap rows.
     p.priority=u===selected?0:u===b.marked?1:u.boss?2:ratio<.3?3:4
     labels.push(u)
@@ -806,7 +883,7 @@ function indicators({draw,selected,b},visible){
   const placed=[]
   for(const u of labels){
     const p=formation.get(u),x=p.x,chosen=u===selected||u===b.marked
-    const w=chosen?1.31:u.boss?1.57:.84,h=chosen?.139:u.boss?.13:.105
+    const w=chosen?1.31:u.ram?2:u.boss?1.57:.84,h=chosen?.139:u.boss?.13:.105
     let floor=p.crown
     for(const v of visible){
       const other=formation.get(v)
@@ -858,7 +935,8 @@ export function actors(context){
     if(Math.abs(p.x-focus)<width*.5+3.45){
       visible.push(u)
       context.beginFighter?.(u,p)
-      fighter(context,u,p)
+      if(u.ram)batteringRam(context,u,p)
+      else fighter(context,u,p)
       context.endFighter?.()
     }
   }

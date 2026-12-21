@@ -81,6 +81,7 @@ export function attack(b,u,target){
  const gate=target.type===-1
  let damage=u.damage
  if(gate)damage*=[0,.54,.36,.36,1.32][u.type]
+ else if(target.ram)damage*=[0,1,.5,1,1.8][u.type]
  else if(target.woodsman&&u.type===2)damage*=3.6
  else if(target.type===3)damage*=[1,1.65,.5,1,.55][u.type]
  else if(target.type===4&&u.type===3)damage*=2.45
@@ -183,7 +184,7 @@ export function guardCue(b){
  if(b.order!==2||b.time<b.guardReady||b.result||b.warning>0||b.aim)return null
  let first=null,soonest=.81
  for(const u of b.units){
-  if(u.side!==-1||u.hp<=0||!u.type||u.type===2||u.overhead)continue
+  if(u.side!==-1||u.hp<=0||!u.type||u.type===2||u.overhead||u.ram)continue
   if(u.marshal&&!u.impactAt&&b.time>=(u.nextHammer||0))continue
   let nearest=null,d=Math.abs(u.x-b.bases[0].x)
   for(const v of b.units){
