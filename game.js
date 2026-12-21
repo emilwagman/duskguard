@@ -11,7 +11,7 @@ import {checkpoints} from './checkpoints.js'
 import {daily} from './daily.js'
 import {finishFocus,scoutReturn,followPoint,panCamera,returnDirection,fightCue,fightCenter,tracksFight,keepDanger,mineOutnumbered} from './pan.js'
 import {installTouchGuard} from './touch.js'
-import {winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
+import {beaconLit,dockX,dockEnd,winterEscort,escortPrompt,axeSortie,mineOrder,minePrompt,oaths,captains,feat,fordSiege,holdsFord} from './orders.js'
 import {setupFullscreen} from './fullscreen.js'
 import {drill,practiceAfter,steelDrill,rescue,earnedDrills} from './drill.js'
 import {dress,bust,musterReport} from './hud.js'
@@ -270,7 +270,7 @@ function guide(back,section=0){
    ['Tidehaven and Ash Ridge','On Standard and Veteran, four Archers without melee cover can draw a tower shield. Get a melee fighter into the first training slot within nine seconds. If the shield arrives, send two Swordsmen or throw a javelin.'],
    ['Face Aldren','On Standard and Veteran in the final campaign battle, an exposed hammer hit calls guards. The first brings a tower shield. Break it with a sword or javelin. Hold to block. Tap Hold in the final 0.9 seconds with melee troops in front to stop tower fire for 6 seconds.'],
    ['Time a parry','When attacking, tap Hold as the shield turns gold. Block 88% of melee damage for 0.9s and stagger attackers. Recharges in 6s.'],
-   ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. The centre hits harder.'],
+   ['Aim a volley','Tap Volley for the largest group or drag it onto the road. Arrows land half a second later. At Tidehaven, tap Hit beacon to spend Volley on the fire before the raiders land.'],
    ['Survive a volley','At the horn, Hold until impact to block 88% of arrow damage, then Attack. At Westford this stops the counterattack and silences the tower for 9 seconds. From Windmill Hill, exposed hits can trigger a counterattack. At the mill, a second hit in a row can bring an extra sword. Hold to stop the raid or drag Long shot onto the Woodsman.']
   ],[],
   [
@@ -982,6 +982,13 @@ function logButton(el,s){
  caption(el,wait>0?'Log · '+wait+'s':targets?'Roll log ×'+s.terrain.logs:'Log · Wait')
  el.title=targets?'Roll through the front rank':'Wait for raiders to reach the mine'
 }
+const beacon=$('#beacon')
+beacon.onclick=()=>{
+ if(!playing||!beaconLit(b)||b.selected||b.mana<18||b.time+.5+1e-8>=dockEnd)return
+ pan.cancel()
+ if(Math.abs(position().focus-dockX)>position().width*.35)scout(dockX)
+ fireVolley(dockX)
+}
 const timber=$('#timber')
 timber.onclick=()=>{
  if(!playing||!b.rollLog())return
@@ -993,6 +1000,11 @@ timber.onclick=()=>{
  hud()
 }
 function hud(){
+ beacon.hidden=!playing||!!b.selected||!beaconLit(b)
+ if(!beacon.hidden){
+  beacon.disabled=b.mana<18||b.time+.5+1e-8>=dockEnd
+  caption(beacon,b.barrage?'Firing…':b.time+.5+18-b.mana+1e-8>=dockEnd?'Too late':b.mana<18?'Volley '+Math.ceil(18-b.mana)+'s':'Hit beacon')
+ }
  const logs=b.stage===12&&b.terrain?.logs
  timber.hidden=!logs||!playing||!!b.selected||!!b.result
  if(!timber.hidden){
@@ -1214,6 +1226,9 @@ function frame(now){
  if(name==='flank'){banner(value+' swords charging · Cover spears with bows',1.8);sound('rally');continue}
  if(name==='duel'){banner('Enemy trebuchet · Push two fighters past centre in 14s',4);sound('watch');continue}
  if(name==='countershot'){burst('heavy',x,z);sound('breach',-.62);banner('Your keep was hit · Push two fighters across',3);continue}
+ if(name==='harbour'){sound('watch');continue}
+ if(name==='harbourOut'){sound('upgrade');burst('heavy',x,-3);if(!b.warning)banner('Beacon out · Landing stopped',2.4);continue}
+ if(name==='landing'){sound('watch');if(!b.warning)banner('Raiders ashore',2.2);continue}
  if(name==='timber'){if(!b.warning)banner(value?'Log hit '+value+' raider'+(value===1?'':'s'):'Log missed',1.45);continue}
  if(name==='cover'){sound('rally');vibrate(21);continue}
  if(name==='terrain'){banner(value,2.4);sound(b.stage===6?'select':b.stage===14?'bell':'forge');continue}
@@ -1299,6 +1314,7 @@ function frame(now){
   if(cue!=null)banner(minePrompt(cue)+(b.time>=18?' · '+Math.ceil(22-b.time)+'s':''),.2)
   else if(b.time-b.terrain?.cover<1.6)banner(b.order===0?'Covering fire':'Covering fire · Miners returning',.2)
  }
+ if(playing&&beaconLit(b)&&!b.warning)banner((b.time+.5+18-b.mana+1e-8>=dockEnd&&!b.barrage?'Raiders land in ':b.selected?'Release to aim Volley · ':'Volley the beacon · ')+Math.ceil(dockEnd-b.time)+'s',.2)
  if(b.warning>0&&!b.result)banner((b.order===1?'Braced · Stay on Hold':b.stage===1?'Gate arrows · Tap Hold to block':b.stage===3&&axeSortie(b)&&b.bases[1].scouted?'Hold to stop a larger raid':axeSortie(b)?'Hold to stop arrows and the Woodsman':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
  const rush=(b.stage===4||b.stage===5||b.stage===8)&&b.units.find(u=>u.rushing&&u.impactAt)
  if(rush&&!b.result&&!b.aim){

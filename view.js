@@ -1,7 +1,7 @@
 import {inkPass} from './ink.js'
 import {campFrame,campProps} from './camp.js'
 import {volleyRadius} from './battle.js'
-import {fordSiege,holdsFord} from './orders.js'
+import {beaconLit,aimsAtBeacon,dockX,harbour,fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
 import {reach,ridgeGuard,shotRise} from './contact.js'
 import {convoy} from './convoy.js'
@@ -426,6 +426,23 @@ function projectiles(b,dt){
  if(salvo.length)salvo=salvo.filter(a=>a.age<.42)
 }
 function overlays(b,t){
+ if(harbour(b)&&b.time>=80){
+  const x=dockX,z=-3.2,lit=beaconLit(b)
+  for(const s of [-1,1]){
+   draw(0,0x563119,x+s*.43,1.46,z,.18,3,.23,s*.08)
+   draw(0,0x955734,x,1.5,z+.13,.12,2.52,.11,s*.34)
+  }
+  for(const y of [.42,2.68])draw(0,0x392722,x,y,z,1.28,.2,.4)
+  draw(6,0x362f32,x,2.95,z,1.45,.38,1.35)
+  if(lit){
+   const f=still?0:sin(t*9)
+   for(let i=-1;i<=1;i++)draw(7,0xf85c16,x+i*.32,3.54,z,.51,1.52-.54*Math.abs(i)+f*.16,.49,i*.22)
+   draw(7,0xffed91,x,3.46,z+.28,.5,1.04-f*.21,.48)
+   light(0xff8a26,x,3.48,z+.46,2.6+f*.23)
+   const aimed=aimsAtBeacon(b,b.previewVolley??b.barrage?.x)
+   for(const s of [-1,1])draw(5,aimed?0x9bffbe:0xffe491,x+s*.21,4.78+.09*f,z,.58,.15,.14,s*.62)
+  }
+ }
  const ford=fordSiege(b)
  if(b.crossing||ford){
   const color=(ford?holdsFord(b):b.captured)?0x376cc1:!ford&&b.sent?0x993028:0xf5c15b

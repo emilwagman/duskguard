@@ -17,6 +17,7 @@ export const captains=[
 ]
 // The briefing must describe the patrols that actually appear in Story.
 export function missionBrief(stage,brief,story){
+ if(!story&&stage===9)return 'Take the port in 155s. Hit the dock beacon with Volley to stop the landing.'
  if(!story&&stage===7)return 'Keep two troops past the flag for 4s to stop the tower shields. Swords and javelins break them.'
  if(!story)return brief
  return ({
@@ -67,6 +68,21 @@ export function equipWoodsman(u,power){
 export function axeSortie(b){
  return (b.stage===3||b.stage===6||b.stage===7)&&b.duel&&!b.daily
 }
+export function harbour(b){
+ return b.stage===9&&b.difficulty>0&&!b.watch&&!b.daily&&!b.oath&&!b.result&&b.bases[1].hp>0
+}
+export const dockX=13,dockEnd=104
+export function beaconLit(b){
+ return harbour(b)&&!b.bases[1].port&&b.time+1e-8>=80&&b.time+1e-8<dockEnd
+}
+export function aimsAtBeacon(b,x){
+ return beaconLit(b)&&Math.abs(x-dockX)<=2.5
+}
+export function hitBeacon(b,x){
+ if(!aimsAtBeacon(b,x))return
+ b.bases[1].port='dark'
+ b.events.push(['harbourOut',dockX,0])
+}
 export function encounter(b,dt,add,power){
  // Westford teaches the horn once, when the first push reaches the gate.
  const west=b.stage===1
@@ -104,6 +120,19 @@ export function encounter(b,dt,add,power){
   if(time>=5&&time-dt<5)b.events.push(['coast',18,0])
   if(time>=12&&time-dt<12){
    for(const [i,t] of [1,1,1,1,2].entries())add(-1,t,16+i*.9)
+  }
+ }
+ if(harbour(b)){
+  const gate=b.bases[1]
+  if(beaconLit(b)&&time-dt+1e-8<80)b.events.push(['harbour',dockX,0])
+  if(time+1e-8>=dockEnd&&time-dt+1e-8<dockEnd&&!gate.port){
+   gate.port='landed'
+   let slots=17-b.units.filter(u=>u.side<0&&u.hp>0).length
+   for(const [i,t] of [3,2,2,1,1].entries()){
+    if(slots--<=0)break
+    add(-1,t,16+i*.78)
+   }
+   b.events.push(['landing',16,0])
   }
  }
  const iron=stage===11&&b.duel&&!b.daily

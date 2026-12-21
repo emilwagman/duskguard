@@ -109,6 +109,11 @@ export function recorder(source){
    if(kind==='escorted')note('Pass clear',x)
    if(kind==='detour')note('Wagon moving again',x)
    if(kind==='cover')note('Covering fire',x)
+   if(kind==='harbourOut')note('Landing stopped',x)
+   if(kind==='landing'){
+    note('Raiders ashore',x)
+    remember(3,x,'Raiders ashore','Save Volley for the dock fire. Tap Hit beacon while the countdown is running. Allow half a second for the arrows to land.')
+   }
    if(kind==='timber')note('Rolling log · '+value+' hit',-12)
    if(kind==='volley')note('Volley · '+value+' hit',x)
    if(kind==='firstBow')moments.push({tick,x,label:'First enemy arrow'})
