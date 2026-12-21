@@ -20,7 +20,7 @@ export function scoutStrip(container){
    container.insertBefore(node,camera)
   }
   count++
-  const cls=(u.side===1?'friend':'enemy')+(u.type===-1?' keep':u.type===0?' miner':u.ram?' ram':u.boss?' leader':'')
+  const cls=(u.side===1?'friend':'enemy')+(u.type===-1?' keep':u.type===0?' miner':u.ram?' ram':u.boss||u.rushing?' leader':'')
   if(node.className!==cls)node.className=cls
   if(node.hidden)node.hidden=false
   place(node,u.x)

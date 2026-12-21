@@ -36,6 +36,11 @@ export function encounter(b,dt,add){
   for(const [i,type] of [3,3,2,2,1].entries())add(-1,type,17+i*.75)
   b.events.push(['wagon',18,0])
  }
+ if(stage===4&&b.duel&&!b.daily&&time>=5&&time-dt<5){
+  const u=add(-1,4,17)
+  u.rushing=u.vanguard=true
+  b.events.push(['ridgeStart',u.x,u.z])
+ }
  if(stage===8&&b.duel&&!b.daily){
   if(time>=5&&time-dt<5)b.events.push(['coast',18,0])
   if(time>=12&&time-dt<12){

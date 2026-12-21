@@ -2,7 +2,7 @@ import {assist} from './allies.js'
 // Durations are in simulation seconds. Recovery and wind-up together take
 // the weapon's normal attack interval. Moving out of reach can spoil a swing.
 const windup=[0,.17,.22,.23,.43]
-const preparation=u=>u.woodsman?.58:windup[u.type]
+const preparation=u=>u.rushing?1.35:u.woodsman?.58:windup[u.type]
 function hurt(b,v,damage,kind){
  if(v.hp<=0)return
  v.flash=b.time
@@ -10,6 +10,19 @@ function hurt(b,v,damage,kind){
  if(kind==='block'||kind==='parry')v.blocked=b.time
  v.hp-=damage
  b.events.push([kind,v.x,v.z,v.side,v])
+}
+// The first Knight commits to a single running blow. A spear within
+// the front rank can cover a comrade, even when the sword is targeted.
+export function ridgeGuard(b,u){
+ return b.units.find(v=>v.side===1&&v.type===3&&v.hp>0&&Math.abs(v.x-u.x)<=4.4)
+}
+function stopRush(b,u,how){
+ cancel(u)
+ u.rushing=false
+ u.staggerUntil=b.time+2.35
+ u.blocked=u.hit=b.time
+ u.cd=2.35
+ b.events.push(['ridge',u.x,u.z,how])
 }
 export function loose(b,from,to,damage,high=false){
  const duration=.105+Math.abs(from.x-to.x)*.023
@@ -22,6 +35,7 @@ export function flight(b,dt){
   if(a.t<1)return true
   if(a.damage&&a.to.hp>0){
    hurt(b,a.to,a.damage,a.to.type===3?'block':'shaft')
+   if(a.javelin&&a.to.rushing)stopRush(b,a.to,'throw')
    if(a.signal&&a.to.signal){
     a.to.signal=false;a.to.dropped=b.time;a.to.quietUntil=b.time+9
     b.events.push(['silenced',a.to.x,0])
@@ -44,6 +58,7 @@ export function attack(b,u,target){
  if(!u.impactAt){
   if(u.cd>0)return
   u.windAt=b.time
+  if(u.rushing)b.events.push(['ridgeRaise',u.x,u.z])
   if(u.marshal&&target.type>0&&b.time>=(u.nextHammer||0)&&b.warning<=0){
    u.overhead=true
    b.events.push(['windup',u.x,u.z])
@@ -57,6 +72,31 @@ export function attack(b,u,target){
  u.impactAt=null
  u.hit=b.time
  u.cd=u.delay-preparation(u)
+ if(u.rushing){
+  const spear=b.order===1&&ridgeGuard(b,u)
+  if(spear){
+   stopRush(b,u,'brace')
+   spear.blocked=b.time
+   hurt(b,u,spear.damage*1.6,'hit')
+   b.events.push(['block',spear.x,spear.z,1,spear])
+   return
+  }
+  u.rushing=false
+  u.cd=1.6
+  for(const v of b.units){
+   if(v.side<0||v.hp<=0||Math.abs(v.x-target.x)>2.35)continue
+   if(v.type===1&&b.order===1&&b.guardUntil>b.time){
+    hurt(b,v,u.damage*1.8*.12,'parry')
+    b.parries++
+    continue
+   }
+   hurt(b,v,u.damage*(v===target?1.8:1.16),'heavy')
+   cancel(v);v.x=Math.max(-20,v.x-1.6)
+  }
+  if(target.type===-1)hurt(b,target,u.damage*1.8,'heavy')
+  b.events.push(['ridge',u.x,u.z,'hit'])
+  return
+ }
  if(u.overhead){
   u.overhead=false
   u.nextHammer=b.time+7
@@ -134,7 +174,7 @@ export function attack(b,u,target){
 // frame after resuming a checkpoint. Reviews retain their chosen speed.
 export function liveRate(b,preferred){
  if(b.aim)return .35
- return preferred===2&&b.stage===15&&b.units.some(u=>u.overhead)?1:preferred
+ return preferred===2&&(b.stage===15||b.stage===4)&&b.units.some(u=>u.overhead||u.rushing&&u.impactAt)?1:preferred
 }
 
 // A drag commits to one projectile or to a point on the road. Only the
@@ -190,6 +230,7 @@ export function guardCue(b){
  let first=null,soonest=.81
  for(const u of b.units){
   if(u.side!==-1||u.hp<=0||!u.type||u.type===2||u.overhead||u.ram)continue
+  if(u.staggerUntil>b.time)continue
   if(u.marshal&&!u.impactAt&&b.time>=(u.nextHammer||0))continue
   let nearest=null,d=Math.abs(u.x-b.bases[0].x)
   for(const v of b.units){

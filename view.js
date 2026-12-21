@@ -1,7 +1,7 @@
 import {volleyRadius} from './battle.js'
 import {fordSiege,holdsFord} from './orders.js'
 import {followPoint,aimFocus} from './pan.js'
-import {reach} from './contact.js'
+import {reach,ridgeGuard} from './contact.js'
 import {convoy} from './convoy.js'
 import {weather} from './weather.js'
 import {blades} from './trails.js'
@@ -405,10 +405,10 @@ function overlays(b,t){
   for(let j=-4;j<=4;j++)draw(5,0xb3daff,line,.06,j*.68,.096,.037,.41)
   for(const v of [-1,1])draw(5,0xe4eeff,line+v*.176,.083,3.124,.45,.055,.116,0,v*.65)
  }
- const marshal=b.stage===15&&b.units.find(u=>u.overhead)
+ const marshal=(b.stage===15||b.stage===4)&&b.units.find(u=>u.overhead||u.rushing&&u.impactAt)
  if(marshal){
-  const progress=clamp(1-(marshal.impactAt-b.time)/1.8)
-  const tint=b.order===1?0x86caff:progress>.56?0xff6549:0xffbd63
+  const progress=clamp(1-(marshal.impactAt-b.time)/(marshal.impactAt-marshal.windAt))
+  const tint=b.order===1&&(!marshal.rushing||ridgeGuard(b,marshal))?0x86caff:progress>.56?0xff6549:0xffbd63
   for(const s of [-1,1]){
    const edge=marshal.aimX+2.35*s
    for(let j=-4;j<=4;j++)draw(5,tint,edge,.077,j*.68,.105,.04,.47)

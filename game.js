@@ -1,7 +1,7 @@
 import {journey,march} from './convoy.js'
 import {allies,available,enlist} from './allies.js'
 import {aimControl,lineControl} from './aim.js'
-import {guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
+import {ridgeGuard,guardCue,liveRate,commitAim,aimedSkills} from './contact.js'
 import {fortMeters,fortPercent,scoutStrip,scoutTarget} from './scout.js'
 import {collection,emblem} from './heraldry.js'
 import {dispatch as fieldLetter} from './letters.js'
@@ -450,7 +450,7 @@ function openingShot(){
  return !playing&&b.stage===2&&!b.time&&!b.oath&&!b.watch&&!b.daily
 }
 function begin(){
- if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Keep swords in front of your Archers.':b.stage===3?'Tap Hold when the shield turns gold to strike back.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
+ if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Keep swords in front of your Archers.':b.stage===4&&b.duel&&!b.daily?'Keep a Spearman near the front.':b.stage===3?'Tap Hold when the shield turns gold to strike back.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
 }
 function finish(){
  volleyDrag.cancel();lineDrag.cancel();aiming.cancel()
@@ -604,7 +604,7 @@ function results(){
  }
  let win=b.result===1,final=win&&b.stage===15
  let heading=final?'The capital is yours':win?b.defend&&b.bases[1].hp>0?'Line held':'Victory':b.stage===9&&b.time>=155?'The tide rose':'Keep lost'
- let tips=b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
+ let tips=b.stage===4&&b.duel?'Train a Spearman early. Hold near the Knight or drag Bash onto him to throw a javelin.':b.stage===10?'Hold at the mine. Train an Archer first, then add miners while the line holds.':b.stage===15?'Protect your first miners with a Swordsman. Build a spear line before sending in the Knights.':b.stage===12?'Keep the army at the mine. Train Spearmen and Archers and save Volley for the double waves.':b.stage===9?'Knights break the port gate. Train Spearmen between Knights and push before the first minute ends.':b.stage===1?'Train two Miners. Hold until you have a line of Swordsmen, then attack together.':b.stage>=8?'Try a Spearman and Archers behind it. Keep a Knight ready for the enemy gate.':'Hold your ground while training a second Miner. Attack with a mixed line.'
  const setback=recording.setback()
  if(setback)tips=clock(setback.time)+' · '+setback.advice
  const dispatch={3:'The mill turns again. Night Watch unlocked.',6:'The last sleigh crosses the pass.',9:'The grain fleet catches the tide.',12:'Iron rims carry the carts to Kingsford.'}
@@ -746,7 +746,8 @@ function commitTap({unit,x}){
    hud();return
   }
   begin()
-  if(unit.type===2&&b.bases[1].signal&&unit.x>=8)banner('Drag Long shot to the red banner · Fewer arrows for 9s',2.8)
+  if(unit.type===3&&b.units.some(v=>v.rushing))banner('Drag Bash to the Knight to throw a javelin',2.4)
+  else if(unit.type===2&&b.bases[1].signal&&unit.x>=8)banner('Drag Long shot to the red banner · Fewer arrows for 9s',2.8)
   else if(unit.type===2)banner(position().width<26?'Drag Long shot to aim · Hold at the edge to pan':'Drag Long shot past the front line · Tap for a quick shot',2.8)
   else if(unit.type===1)banner('Tap past a nearby foe to flank · Drag Cleave to lunge',2.4)
   else banner('Tap to '+skills[unit.type]+' · Drag for '+aimedSkills[unit.type],2.4)
@@ -816,7 +817,7 @@ function hud(){
    mineAlertAt=b.time
   }
  }
- if(!shelter&&playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)){
+ if(!shelter&&playing&&!b.result&&!b.warning&&b.time-mineAlertAt>10&&mineOutnumbered(b)&&!b.units.some(u=>u.rushing&&u.impactAt)){
   banner('Mine under threat · Fall back to save miners',2.2)
   mineAlertAt=b.time
  }
@@ -920,6 +921,7 @@ function frame(now){
  }
  if(name==='ally')continue
  if(name==='direct'){
+  if(value===3&&victim?.staggerUntil>b.time)continue
   if(victim?.outrider&&victim.hp<=0){sound('upgrade');banner('Archer down · Your line can advance',2.2)}
   else if(!b.warning&&!b.units.some(u=>u.overhead))banner(aimedSkills[value]+(victim?.woodsman&&victim.hp<=0?' · Woodsman down':' · Hit'),1.1)
   if(!calm)impactPause=.05
@@ -928,6 +930,15 @@ function frame(now){
  if(name==='flanked'){
   if(!b.warning)banner('Flanked · Guard staggered',1)
   sound('block');vibrate(14);burst('block',x,z,value,victim);continue
+ }
+ if(name==='ridgeStart'){sound('watch');banner(b.units.some(u=>u.type===3&&u.side===1)?'Knight coming · Hold or throw a javelin':'Knight coming · Train a Spearman',2.6);continue}
+ if(name==='ridgeRaise'){sound('rally');continue}
+ if(name==='ridge'){
+  const stopped=value!=='hit'
+  banner(value==='brace'?'Spears held · Attack now':stopped?'Javelin stopped the charge':'Knight broke through',1.8)
+  sound(stopped?'upgrade':'breach');vibrate(stopped?19:30)
+  if(!calm)impactPause=.067
+  continue
  }
  if(name==='windup'){sound('rally');continue}
  if(name==='repel'){banner('Parried · Aldren is staggered · Attack',2);sound('upgrade');continue}
@@ -990,13 +1001,19 @@ function frame(now){
   banner((ahead?(b.nextStone<=120?'Ford held':'Their gate targeted'):'Your gate targeted')+' · '+Math.ceil(b.nextStone-b.time)+'s',.15)
  }
  if(b.warning>0&&!b.result)banner((b.order===1?'Shields up':b.stage>=4&&b.duel&&!b.daily?'Hold to stop arrows + swords':'Incoming arrows · Tap Hold')+' · '+Math.ceil(b.warning)+'s',.2)
+ const rush=b.stage===4&&b.units.find(u=>u.rushing&&u.impactAt)
+ if(rush&&!b.result&&!b.aim){
+  const guard=ridgeGuard(b,rush)
+  const prompt=guard?(b.order===1?'Spear braced':'Tap Hold to brace'):'No spear in front'
+  banner('Knight · '+prompt+' · '+Math.max(.1,rush.impactAt-b.time).toFixed(1)+'s',.12)
+ }
  const marshal=b.stage===15&&b.units.find(u=>u.overhead)
  if(marshal&&!b.result){
   const remaining=marshal.impactAt-b.time
   const prompt=b.order===1?'Shields raised':b.guardReady>=marshal.impactAt?'Hold to block':remaining<.9?'Hold now':'Prepare to Hold'
   banner('Aldren · '+prompt+' · '+Math.max(.1,remaining).toFixed(1)+'s',.12)
  }
- $('#hud').classList.toggle('danger',!!(b.warning>0||marshal)&&b.order!==1&&!b.result)
+ $('#hud').classList.toggle('danger',!!(b.warning>0||marshal||rush)&&b.order!==1&&!b.result)
  if(ending>0){ending-=dt;if(ending<=0){if(b.fresh&&practiceAfter(b)){openLesson();return}results()}}
  if(timer>0&&(timer-=dt)<=0)$('#banner').textContent=''
  pan.frame(dt)

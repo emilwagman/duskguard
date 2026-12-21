@@ -69,6 +69,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  }
  Object.assign(b,{oath:oath&&!watch,line:null,blocks:0,sent:false,muster:[0,0,45,56,61,72][level],salvo:stage===2?18:32,warning:0,targetX:0})
  b.duel=stage>=2&&!watch&&!b.defend&&!b.clock&&!b.oath&&difficulty>0
+ if(stage===4&&b.duel)b.brief='Train a Spearman. Hold against the charging Knight or throw a javelin before he strikes.'
  if(stage===8&&b.duel)b.brief='Four swordsmen charge together. Use Volley on the group and send a Knight to break their line.'
  if(stage===11&&b.duel)b.brief='A ram is coming. Attack it with Knights. Hold the flag with two troops to stop the second ram.'
  if(stage===13&&b.duel)b.brief='At 1:00 their trebuchet fires every 20s. Keep two fighters across the ford to stop it.'
@@ -347,7 +348,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
  if(u.hp<=0)continue
  u.cd-=dt;if(u.special>0)u.special-=dt;u.moving=false
  if(u.charge!=null){advanceCharge(b,u,dt);continue}
- const move=x=>{cancel(u);let dx=x-u.x;if(Math.abs(dx)>.09){u.moving=true;u.walk+=dt*10;u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*[2.8,3,2.4,1.8,1.45][u.type])}}
+ const move=x=>{cancel(u);let dx=x-u.x;if(Math.abs(dx)>.09){u.moving=true;u.walk+=dt*10;u.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*(u.rushing?2.85:[2.8,3,2.4,1.8,1.45][u.type]))}}
  if(!u.type){
   miners++
   const goal=u.load?-20:shelter?-22.3+u.z*.28:-16+u.z*.32
@@ -362,6 +363,7 @@ export function battle(stage,perks=[0,0,0],difficulty=1,watch=false,oath=false,i
   }
   continue
  }
+ if(u.staggerUntil>b.time)continue
  if(u.ram){
   const gate=b.bases[0]
   if(u.x>gate.x+3.5)move(gate.x+3.4)

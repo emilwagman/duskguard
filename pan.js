@@ -66,6 +66,18 @@ export function followPoint(b,width){
   const t=Math.max(0,(b.time-1.45)/5.55)
   return -10.85+(end+10.85)*t*t*(3-2*t)
  }
+ // On a narrow screen, leave the mine gradually as the first Knight
+ // closes. Keep the spear and hammer together until the duel is over.
+ if(b.stage===4&&width<24&&b.order===1&&b.line==null&&(!b.selected||b.selected.type===3)){
+  const knight=b.units.find(u=>u.vanguard&&u.hp>0)
+  if(knight){
+   const home=b.selected?b.selected.x+1:width<17?-17:-15
+   const front=b.selected?.x??Math.max(-18,...b.units.filter(v=>v.side===1&&v.type&&v.hp>0).map(v=>v.x))
+   const t=Math.max(0,Math.min(1,(front+14-knight.x)/6))
+   const mid=front+Math.max(0,Math.min(width*.24,(knight.x-front)*.5))
+   return home+(mid-home)*t*t*(3-2*t)
+  }
+ }
  if(b.selected)return b.selected.x+1
  const home=width<17?-17:-15
  if(b.order===2||b.order===0||b.line!=null&&b.order===1){
@@ -121,6 +133,8 @@ export function mineOutnumbered(b){
  let workers=0,guards=0,raiders=0
  for(const u of b.units){
   if(u.hp<=0||u.x>-3)continue
+  // A staggered Knight is no longer an immediate threat to the mine.
+  if(u.side===-1&&u.staggerUntil>b.time)continue
   if(u.side===-1)raiders++
   else if(!u.type)workers++
   else guards++

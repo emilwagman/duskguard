@@ -50,6 +50,10 @@ export function recorder(source){
     if(last?.label==='First contact'&&tick-last.tick<60)moments.pop()
     moments.push({tick,x,label:aimedSkills[value]})
    }
+   if(kind==='ridge'){
+    note(value==='hit'?'Knight broke through':value==='brace'?'Spears held':'Charge stopped',x)
+    if(value==='hit')remember(4,x,'Knight charge','Keep a Spearman at the front. Hold before the blow or drag Bash onto the Knight to throw a javelin.')
+   }
    if(kind==='ram')note('Battering ram',x)
    if(kind==='ramHit'){
     note('Ram struck the gate',x)

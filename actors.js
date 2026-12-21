@@ -95,7 +95,7 @@ function arrange(b,t){
     }else if(u.moving&&Math.abs(u.x-p.lastX)>.0001)p.facing=Math.sign(u.x-p.lastX)
     // Keep facing the target through recovery, even if it fell on contact.
     else if(!u.moving&&time-(u.hit??-10)>.36)p.facing=u.saluteAt!=null&&time-u.saluteAt>.18?-1:u.side
-    const hold=order===1&&line!=null&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
+    const hold=order===1&&(line!=null||u.type===3&&b.stage===4&&b.units.some(v=>v.rushing&&v.impactAt&&Math.abs(v.x-u.x)<=4.4))&&u.side===1&&(u.type===1||u.type===3)&&!u.moving
     p.brace+=((hold?1:0)-p.brace)*(1-Math.exp(-dt*12))
     const travel=u.x-p.lastX
     p.time=t;p.lastX=u.x
@@ -502,7 +502,7 @@ function fighter({draw,b,t,selected,still},u,p){
   const stab=blade&&(u.swing%3===0&&!special||aimed||bound||driven<.4)
   // After a successful counter the Marshal buckles and uses his hammer
   // as a prop. blocked and hit coincide only on his repelled overhead.
-  const stagger=u.marshal&&u.blocked!=null&&u.hit===u.blocked?
+  const stagger=u.staggerUntil>0?smooth((b.time-u.staggerUntil+2.35)/.2)*(1-smooth((b.time-u.staggerUntil+.42)/.42)):u.marshal&&u.blocked!=null&&u.hit===u.blocked?
     smooth(blocked/.27)*(1-smooth((blocked-2.36)/.64)):0
   const bash=guard&&special&&!thrown?hit:0
   const sling=guard&&aimed?1:thrown?1-smooth(driven/.29):0
@@ -718,12 +718,12 @@ function fighter({draw,b,t,selected,still},u,p){
   // Paired grips on long tools, high string hand for a longbow draw.
   const extend=guard?.16:heavy?.062:stab?.216:.115
   const reach=extend+.21*distance
-  const overhead=heavy&&u.overhead?wind:0
+  const overhead=heavy&&(u.overhead||u.rushing)?wind:0
   const gx=.427+.145*thrust+lean+(guard?.069:0)+reach*hit-.192*wind-.076*step-.058*sweep-.21*overhead-.398*wind*sling-.308*bash
   const gy=1.169-.23*thrust+bob+wind*(heavy?.746:guard?.043:reverse?-.117:stab?.103:.594)+.149*hit+.046*step+(reverse?.198:-.098)*sweep+.342*parry+.68*sling+.23*overhead+.358*stagger
   const angle=miner?(mining?-.27+2.52*dig:.411):
     counter?.69+.97*thrust:blade?.429+1.068*hit+(reverse?-.737:stab?.04:.58)*sweep+(reverse?1.893:stab?.882:-1.19)*wind+.125*step-.414*parry:
-    guard?.557+.536*p.ready-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
+    guard?.557+.536*p.ready+brace*.43*(1-hit)*(1-sling)-.162*wind+hit*(.977-.536*p.ready)+.04*step-.821*bash+sling*wind*(.965-.536*p.ready):
     (.518+1.028*hit+.655*sweep-1.42*wind+.092*step-.736*parry)*(1-stagger)+2.498*stagger
   const dx=Math.sin(angle),dy=Math.cos(angle)
   const drawstring=aimed?1:winding?smooth(charge/.89):1-smooth(elapsed/.045)
