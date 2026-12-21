@@ -119,7 +119,7 @@ export function prepare(level){
 export function track(){follow=true}
 export function scout(x){follow=false;focus=x}
 export function position(){return {focus,width,follow}}
-export function pick(e,b,padding=0){
+export function pick(e,b,padding=0,nearby=null){
  const innerWidth=canvas.clientWidth,innerHeight=canvas.clientHeight
  const marked=richMiner(b)
  let best=Infinity,unit
@@ -131,7 +131,9 @@ export function pick(e,b,padding=0){
   p.set(at.x,2.98,at.z).project(camera)
   d=Math.min(d,Math.hypot((p.x+1)*innerWidth/2-e.clientX,(1-p.y)*innerHeight/2-e.clientY))
  }
- if(d<best&&d<Math.max(26,innerHeight/height*1.25)+padding){best=d;unit=u}
+ const radius=Math.max(26,innerHeight/height*1.25)
+ if(nearby&&u.type>0&&d<=radius+20)nearby.push({u,d})
+ if(d<best&&d<radius+padding){best=d;unit=u}
  }
  return {unit,x:Math.max(-20,Math.min(20,focus+(e.clientX/innerWidth-.5)*width))}
 }

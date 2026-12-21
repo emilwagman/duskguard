@@ -555,3 +555,26 @@ body.fighting:not(:has(dialog[open])),body.fighting>canvas,body.fighting #hud,bo
 #hud #keep-alert svg{display:block;margin:0 auto;width:32px;height:17px;stroke:none;fill:currentColor}
 #hud #keep-alert span{display:block;line-height:17px}
 #hud:has(#keep-alert:not([hidden])) #banner{max-width:min(550px,calc(100% - 120px))}
+#nearby{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;
+ overflow-y:auto;max-height:min(56dvh,410px);overscroll-behavior:contain;touch-action:pan-y
+}
+#panel #nearby button{
+ display:flex;align-items:center;text-align:left;gap:6px;padding:4px 8px;
+ font:600 12px/1.35 system-ui;color:#ffe0a6;min-height:57px;touch-action:pan-y
+}
+#panel #nearby strong{display:block;color:#fffbef;font:700 16px Georgia,serif}
+#panel #nearby .blue{background:linear-gradient(115deg,#244c86,#101b31)}
+#panel #nearby .red{background:linear-gradient(115deg,#813226,#32171c)}
+#panel #nearby svg{width:37px;height:40px;flex:none;margin:0}
+#panel #nearby .red svg{width:29px;stroke:#ffcd9c;fill:none;stroke-width:2}
+@media(max-width:400px){
+ #panel #nearby button{font-size:11px;padding:3px;gap:2px}
+ #panel #nearby strong{font-size:14px}
+ #panel #nearby svg{width:28px}
+}
+@media(max-width:350px){
+ #panel:has(#nearby) .training-list h1{font-size:17px}
+ #panel #nearby strong{font-size:13px}
+ #panel #nearby .red svg{width:24px}
+}

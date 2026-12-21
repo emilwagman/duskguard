@@ -220,8 +220,8 @@ function guide(back,section=0){
  ]
  let html='<section class="fieldbook"><div class="book-head"><small>Field guide</small><button id="back">Back</button></div><div class="book-tabs">'+nav+'</div>'
  if(section===1){
-  html+='<p>Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
-  const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes.','Punishes swords. Snipe reaches a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
+  html+='<p>Press and hold a crowd to choose a fighter. Tap a blue fighter, then open ground to move or a red soldier to pursue. Tap a skill for a quick strike or drag it onto a foe to lunge, shoot, throw a javelin or charge. Release on empty ground to cancel. All fighters share a seven-second skill cooldown. Release returns your fighter to formation.</p>'
+  const tips=['Tap a miner marked ◆ for +12 on delivery. Three rich loads per battle. Extra miners earn less. Limit four.','Tap open ground beyond a nearby enemy to sprint past. Staggers one foot soldier. The gold ring refills in 6s. Cleave hits up to three foes.','Punishes swords. Drag Long shot to reach a bowman behind the line.','Shields against arrows and stops Knights. Bash pushes enemies back. Keep spears below 60% of fighters to avoid sword rushes on Standard and Veteran.','Crush breaks gates and hits up to four targets. Watch for spears.']
   roster.forEach(([name,cost],i)=>html+='<div class="wide">'+icon(i)+'<span><strong>'+name+' · ◆ '+cost+'</strong>'+tips[i]+'</span></div>')
  }else html+='<div class="book-grid">'+pages[section].map(([heading,text])=>'<article><strong>'+heading+'</strong><p>'+text+'</p></article>').join('')+'</div>'
  buttons(html+'</section>',{back,guide0:()=>guide(back),guide1:()=>guide(back,1),guide2:()=>guide(back,2)})
@@ -358,7 +358,7 @@ function start(n,restore=null,watch=restore?.watch||false,oath=restore?.oath||fa
  if(restore){playing=true;banner('Battle restored',2);render(b,sceneTime,.1);pause()}
 }
 function begin(){
- if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Tap your blue Archer to lead the first shot.':b.stage===3?'Switch to Hold just before a blow to parry.':'Tap a fighter to lead it. Flick to scout.',2.8)}
+ if(!playing){playing=true;music(b.level);banner(b.terrain?terrainHint(b.stage):b.stage===1?'Tap a miner under ◆ for extra gold.':b.stage===2&&!b.oath&&!b.daily?'Tap your blue Archer to lead the first shot.':b.stage===3?'Switch to Hold just before a blow to parry.':'Tap a fighter to lead. Hold a crowd to choose.',2.8)}
 }
 function finish(){
  aiming.cancel()
@@ -554,17 +554,45 @@ canvas.addEventListener('webglcontextlost',e=>{
  $('#error').textContent='Graphics paused. Waiting for the device to recover…'
 })
 canvas.addEventListener('webglcontextrestored',()=>{$('#error').textContent=''})
+// Resolve taps where the finger landed. During a press the formation can
+// change, so keep unit references and look up live indices only on commit.
+let landing
+function chooseSoldier(nearby){
+ if(!visible||b.result||panel.open||review||lesson||procession||b.aim)return
+ const group=nearby.filter(({u})=>u.hp>0&&b.units.includes(u))
+ if(!group.length)return
+ group.sort((a,c)=>c.u.side-a.u.side||a.d-c.d)
+ const actions={resume}
+ const cards=group.map(({u},i)=>{
+  const ally=u.side===1
+  const verb=ally?'Lead':b.selected?'Pursue':'View'
+  const name=u.boss?'Commander':roster[u.type][0]
+  actions['choose'+i]=()=>{resume();commitTap({unit:u})}
+  return '<button id="choose'+i+'" class="'+(ally?'blue':'red')+'">'+
+   (ally?bust(u.type,b.stage):icon(u.type))+'<span><strong>'+name+'</strong>'+
+   verb+' · '+Math.ceil(u.hp)+' HP</span></button>'
+ }).join('')
+ aiming.cancel();music(0);vibrate(10)
+ buttons('<section class="training-list"><header><div><small>Paused · '+clock(b.time)+'</small><h1>Nearby troops</h1></div><button id="resume">Cancel</button></header><div id="nearby">'+cards+'</div></section>',actions)
+}
+canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
- if(!b||b.result||review||procession)return
+ if(!e.isPrimary){pan.cancel();return}
+ if(!b||b.result||review||lesson||procession||e.button!==0||b.aim)return
  if(!playing&&timer===Infinity)timer=.12
- pan.down(e,canvas.clientWidth)
- if(e.isPrimary)canvas.setPointerCapture(e.pointerId)
+ const nearby=[]
+ landing=pick(e,b,0,nearby)
+ pan.down(e,canvas.clientWidth,nearby.length>=2?()=>chooseSoldier(nearby):null)
+ canvas.setPointerCapture(e.pointerId)
 }
 canvas.onpointermove=pan.move
 canvas.onpointercancel=pan.cancel
 canvas.onpointerup=e=>{
  if(!pan.up(e)||b.result)return
- let {unit,x}=pick(e,b)
+ commitTap(landing)
+}
+function commitTap({unit,x}){
+ if(unit&&(unit.hp<=0||!b.units.includes(unit)))return
  if(unit?.type===0){
   const i=b.units.indexOf(unit)
   if(b.prospect(i)){

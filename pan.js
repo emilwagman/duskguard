@@ -10,13 +10,14 @@ export function panCamera(read,write,reduced=false){
   if(end!==x)velocity=0
  }
  function cancel(){drag=null;velocity=0}
- function down(e,pixels){
+ function down(e,pixels,onHold){
   cancel()
   if(!e.isPrimary||!pixels)return
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,t:e.timeStamp,speed:0,moved:false,scale:read().width/pixels}
+  drag={onHold,elapsed:0,id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,t:e.timeStamp,speed:0,moved:false,scale:read().width/pixels}
  }
  function move(e){
   if(!drag||drag.id!==e.pointerId)return
+  if(Math.abs(e.clientY-drag.y)>=10){drag.onHold=null;drag.vertical=true}
   const dx=drag.last-e.clientX,dt=Math.max(1,e.timeStamp-drag.t)
   if(!drag.moved&&Math.abs(drag.x-e.clientX)<6)return
   if(!dx)return
@@ -34,13 +35,18 @@ export function panCamera(read,write,reduced=false){
   move(e)
   const d=drag
   drag=null
-  if(!d.moved)return Math.abs(e.clientY-d.y)<10
+  if(!d.moved)return !d.vertical
   if(!reduced&&e.timeStamp-d.t<85&&Math.abs(d.speed)>.22){
    velocity=clamp(d.speed*sensitivity*1000*Math.max(.123,d.scale*2),200)
   }
   return false
  }
  function frame(dt){
+  if(drag?.onHold&&!drag.moved&&(drag.elapsed+=dt)>=.38){
+   const open=drag.onHold
+   cancel()
+   open()
+  }
   if(!velocity)return
   const decay=Math.exp(-dt/.18)
   slide(velocity*.18*(1-decay))
